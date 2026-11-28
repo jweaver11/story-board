@@ -1088,5 +1088,5 @@ class Story(ft.View):
             ),
         ]
 
-        self.page.update()
+        #self.page.update()
     

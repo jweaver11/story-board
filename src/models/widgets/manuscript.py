@@ -247,7 +247,7 @@ class Manuscript(Widget):
             controller_id=self.data.get('id', None),
             text_data=self.data.get('manuscript_data', [{"insert": "Hello World!\n"}]),   # Pass in data
             placeholder_text=f"Start your {str(self.data.get('title', 'your manuscript')).lower()} here...",
-            expand=True, min_height=MANUSCRIPT_HEIGHT
+            expand=True, min_height=MANUSCRIPT_HEIGHT,
         )
 
         
@@ -275,10 +275,20 @@ class Manuscript(Widget):
                 bgcolor=ft.Colors.SURFACE, 
                 alignment=ft.Alignment.CENTER_LEFT, 
                 padding=ft.Padding.only(left=4),
+                theme_mode=self.page.theme_mode,
+                theme=self.page.theme,
+                dark_theme=self.page.dark_theme,
             ),
             ft.Divider(2, 2),
             ft.Row([
-                ft.Container(editor_container, expand=True, padding=ft.Padding.symmetric(horizontal=MANUSCRIPT_HORIZONTAL_MARGIN / 2, vertical=MANUSCRIPT_VERTICAL_MARGIN / 2)),
+                ft.Container(
+                    editor_container,
+                    expand=True, 
+                    theme_mode=self.page.theme_mode,
+                    theme=self.page.theme,
+                    dark_theme=self.page.dark_theme,
+                    padding=ft.Padding.symmetric(horizontal=MANUSCRIPT_HORIZONTAL_MARGIN / 2, vertical=MANUSCRIPT_VERTICAL_MARGIN / 2)
+                ),
                 self.toggle_sidebar_visibility_button, 
                 self.sidebar,
             ], spacing=0, expand=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),

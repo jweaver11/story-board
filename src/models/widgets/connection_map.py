@@ -12,6 +12,7 @@ from styles.icons import connection_icons
 from styles.colors import colors
 from constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT
 import flet_shadcn_ui as shad
+from styles.tooltip import Tooltip
 
 NODE_STACK_PADDING = 125
 
@@ -576,6 +577,7 @@ class ConnectionMap(Widget):
             self.widget2_id = data.get('widget2_id')
             self.color = data.get('color', "#FFFFFF")
             self.icon = data.get('icon', '')
+            self.notes = data.get('notes', '')
             self.widget = widget
             super().__init__(
                 data=data,
@@ -624,24 +626,24 @@ class ConnectionMap(Widget):
                         edge.draw_connection()
                         edge.update()
 
-            def toggle_new_popover(e: ft.Event):
-                new_popover.open = not new_popover.open
+            def toggle_icon_popover(e: ft.Event):
+                icon_popover.open = not icon_popover.open
                 self.update()
             def toggle_color_popover(e: ft.Event):
                 color_popover.open = not color_popover.open
                 self.update()
             def close_popovers(e=None):
-                new_popover.open = False
+                icon_popover.open = False
                 color_popover.open = False
-                new_popover.update()
+                icon_popover.update()
                 color_popover.update()
 
             return [
-                new_popover := shad.Popover(
+                icon_popover := shad.Popover(
                     shad.MenuItem(
                         leading=ft.Icon(ft.Icons.LINK, self.data.get('color', "primary"), size=20),
                         content=ft.Row([ft.Text("Icon"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                        on_click=toggle_new_popover,
+                        on_click=toggle_icon_popover,
                         close_on_click=False,
                     ),
                     ft.Column([
@@ -670,7 +672,12 @@ class ConnectionMap(Widget):
                     ], tight=True, spacing=0, width=100, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO),
                     on_dismiss=close_popovers
                 ),
-
+                shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+                shad.MenuItem(
+                    leading=ft.Icon(ft.Icons.EDIT_NOTE_OUTLINED, self.color, size=20), 
+                    content="Open Notes", 
+                    on_click=self.toggle_notes,
+                ),
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                 shad.MenuItem(
                     "Delete",
@@ -702,15 +709,58 @@ class ConnectionMap(Widget):
                 if update:
                     self.update()
 
+        async def toggle_notes(self, e=None):
+            self.notes_popover.open = not self.notes_popover.open
+            self.notes_popover.update()
+            await self.notes_text.focus()
+
         def build_icon(self):
             self.set_position(False)
-            self.content = shad.ContextMenu(
-                ft.Container(
-                    ft.Icon(connection_icons.get(self.icon, ft.Icons.ERROR), self.color, size=30),
-                    shape=ft.BoxShape.CIRCLE,
-                    bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-                    padding=ft.Padding.all(6)
+
+            async def update_notes(e=None):
+                self.notes = self.notes_text.value
+                for connection in self.widget.data['connections']:
+                    if (connection['widget1_id'] == self.widget1_id and connection['widget2_id'] == self.widget2_id) or (connection['widget1_id'] == self.widget2_id and connection['widget2_id'] == self.widget1_id):
+                        connection['notes'] = self.notes
+                        self.widget.update_data(**{'connections': self.widget.data['connections']})
+                
+                self.tooltip = Tooltip(message=self.notes)
+                self.update()
+
+            self.notes_text = shad.Textarea(
+                value=self.notes, on_blur=update_notes, width=300, autofocus=True,
+                label=ft.Row([
+                    ft.Text("Notes"), 
+                    shad.Button(
+                        ft.Icon(ft.Icons.CLOSE, ft.Colors.OUTLINE, size=16), 
+                        height=24, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.GHOST, 
+                        on_click=self.toggle_notes, gap=0
+                    )
+                ], width=300, alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+                resizable=False,
+            )
+
+            self.notes_popover = shad.Popover(
+                ft.IconButton(
+                    ft.Icons.EDIT_NOTE_OUTLINED, self.color, 20, height=24, width=24,
+                    on_click=self.toggle_notes, padding=0,
+                    style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=4), padding=0),
+                    visible=False
                 ),
+                self.notes_text,
+            )
+
+            self.tooltip = Tooltip(message=self.notes)
+            self.content = shad.ContextMenu(
+                ft.Row([
+                    ft.Container(
+                        ft.Icon(connection_icons.get(self.icon, ft.Icons.ERROR), self.color, size=30),
+                        shape=ft.BoxShape.CIRCLE,
+                        bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
+                        padding=ft.Padding.all(6)
+                    ),
+                    self.notes_popover
+                ]),
                 self._get_menu_options(),
                 open_on_tap=True
             )
@@ -857,6 +907,13 @@ class ConnectionMap(Widget):
 
         # Canvas that shows the drawn lines between widgets for their connections and icons
         self.edges_canvas = cv.Canvas(
+            content=shad.ContextMenu(
+                #self.iv,
+                content=ft.Container(width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT),
+                items=self.get_menu_options(),
+                expand=True,
+                width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT
+            ),
             expand=True, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT
         )
 
@@ -890,11 +947,7 @@ class ConnectionMap(Widget):
 
 
         self.content = ft.Stack([
-            shad.ContextMenu(
-                self.iv,
-                self.get_menu_options(),
-                expand=True,
-            ),
+            self.iv,
             ft.Row(
                 [self.toggle_sidebar_visibility_button, self.sidebar], 
                 spacing=0, expand=True, alignment=ft.MainAxisAlignment.END, 
