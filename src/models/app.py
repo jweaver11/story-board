@@ -75,6 +75,10 @@ class App:
         self.stories[story_id] = story
         return story
 
+    def get_active_story(self) -> Story:
+        ''' Returns the currently active story '''
+        return self.settings.story if hasattr(self.settings, 'story') else None
+
     def delete_story(self, story_id: str) -> str:
         ''' Deletes the story with this id locally (registry entry and its folder). Returns its title '''
         story = self.stories.pop(story_id)

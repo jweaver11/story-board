@@ -908,7 +908,6 @@ class ConnectionMap(Widget):
         # Canvas that shows the drawn lines between widgets for their connections and icons
         self.edges_canvas = cv.Canvas(
             content=shad.ContextMenu(
-                #self.iv,
                 content=ft.Container(width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT),
                 items=self.get_menu_options(),
                 expand=True,
