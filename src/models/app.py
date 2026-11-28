@@ -24,9 +24,6 @@ class App:
         # Dict of all our stories.
         self.stories = {}
 
-        # If we are connected to the cloud. Checked locally (no network) so it works offline
-        self.is_cloud_authenticated: bool = google_drive.is_authenticated()
-
         self.ignore_settings_change = True  # Ignore settings changes when page is loading itself and saving incorrect changes
 
     async def push_cloud(self) -> int:
@@ -74,6 +71,10 @@ class App:
         story = Story(data.get('title', story_id), data)
         self.stories[story_id] = story
         return story
+
+    def is_cloud_authed(self) -> bool:
+        ''' Returns True if the app is authenticated with the cloud (Google Drive) '''
+        return google_drive.is_authenticated()
 
     def get_active_story(self) -> Story:
         ''' Returns the currently active story '''

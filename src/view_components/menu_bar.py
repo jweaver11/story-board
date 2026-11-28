@@ -19,6 +19,7 @@ from constants import STORIES_DIRECTORY_PATH
 from styles.snack_bar import SnackBar
 from utils import google_drive
 import flet_shadcn_ui as shad
+from styles.tooltip import Tooltip
 
 
 
@@ -114,7 +115,7 @@ class MenuBar(ft.Container):
 
             cloud_stories = []
             
-            #cloud_column = ft.Column(tight=True, controls=[], visible=app.is_cloud_authenticated)
+            #cloud_column = ft.Column(tight=True, controls=[], visible=app.is_cloud_authed())
     
             # Returns a list of all story titles available to open
             def get_stories_list() -> ft.Control:
@@ -133,8 +134,8 @@ class MenuBar(ft.Container):
                 ctrls.append(shad.Separator(ft.Margin.only(top=6, bottom=4), width=450))
                 ctrls.append(ft.Text("Cloud Stories", color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500))
 
-                ctrls.append(ft.Text("Connect to Google Drive to access your cloud stories.", visible=not app.is_cloud_authenticated))
-                ctrls.append(ft.ProgressRing(width=24, height=24, stroke_width=3, visible=app.is_cloud_authenticated))
+                ctrls.append(ft.Text("Connect to Google Drive to access your cloud stories.", visible=not app.is_cloud_authed()))
+                ctrls.append(ft.ProgressRing(width=24, height=24, stroke_width=3, visible=app.is_cloud_authed()))
                 
     
                 return ctrls
@@ -227,7 +228,7 @@ class MenuBar(ft.Container):
             # Opens our dialog
             ft.context.page.show_dialog(dlg)
 
-            if app.is_cloud_authenticated == True:
+            if app.is_cloud_authed() == True:
                 await load_cloud_stories()
 
         def handle_rename_story(e: ft.Event=None):
@@ -240,7 +241,7 @@ class MenuBar(ft.Container):
                 story.rename(title_tf.value)
 
                 # Keep the cloud copy in step, but only if this story is already saved there
-                if app.is_cloud_authenticated == True:
+                if app.is_cloud_authed() == True:
                     try:
                         await story.save_file()
                         await asyncio.to_thread(google_drive.push_story_if_in_cloud, story.data.get('directory_path'))
@@ -259,7 +260,7 @@ class MenuBar(ft.Container):
             )
 
             rename_controls = [title_tf]
-            if app.is_cloud_authenticated == True:
+            if app.is_cloud_authed() == True:
                 rename_controls.append(ft.Text(
                     "If this story is saved in your Google Drive, the cloud copy will be renamed too.",
                     italic=True, size=12, color=ft.Colors.OUTLINE,
@@ -305,7 +306,7 @@ class MenuBar(ft.Container):
                     ft.context.page.pop_dialog()
 
                     story_id = self.story.data.get('id')
-                    delete_cloud = delete_from_cloud_switch.value and app.is_cloud_authenticated == True
+                    delete_cloud = delete_from_cloud_switch.value and app.is_cloud_authed() == True
 
                     # Local delete first, so the UI doesn't wait on the network
                     title = app.delete_story(story_id)
@@ -336,8 +337,8 @@ class MenuBar(ft.Container):
 
             delete_from_cloud_switch = shad.Switch(
                 label="Delete from cloud as well",
-                value=app.is_cloud_authenticated == True,
-                visible=app.is_cloud_authenticated == True,
+                value=app.is_cloud_authed() == True,
+                visible=app.is_cloud_authed() == True,
             )
 
             dlg = shad.Dialog(
@@ -425,13 +426,12 @@ class MenuBar(ft.Container):
             
             if self.page.route == "/tutorial":
                 return self.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
-            if app.is_cloud_authenticated == True:
+            if app.is_cloud_authed() == True:
                 return
             
             try:
                 ft.context.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
                 await asyncio.to_thread(google_drive.authenticate)
-                app.is_cloud_authenticated = True
                 ft.context.page.show_dialog(shad.Toast("Google account connected."))
                 set_cloud_button()
                 self.cloud_button.update()
@@ -531,7 +531,7 @@ class MenuBar(ft.Container):
             )
 
         def set_cloud_button() -> list[ft.PopupMenuItem]:
-            if app.is_cloud_authenticated == True:
+            if app.is_cloud_authed() == True:
                 self.cloud_button.icon = ft.Icon(ft.Icons.CLOUD_DONE_OUTLINED, ft.Colors.PRIMARY)
                 self.cloud_button.items = [
                     ft.PopupMenuItem(
@@ -547,7 +547,8 @@ class MenuBar(ft.Container):
                             ),
                         icon=ft.Icon(ft.Icons.CLOUD_UPLOAD_OUTLINED, ft.Colors.PRIMARY), on_click=handle_push_clicked,
                         padding=10,
-                        disabled=not self.story
+                        disabled=not self.story,
+                        mouse_cursor=ft.MouseCursor.CLICK
                     ),
                     ft.PopupMenuItem(ft.Divider(), height=10, disabled=True),
                     ft.PopupMenuItem(
@@ -563,7 +564,8 @@ class MenuBar(ft.Container):
                         ), 
                         ft.Icon(ft.Icons.CLOUD_DOWNLOAD_OUTLINED, ft.Colors.PRIMARY), 
                         on_click=handle_pull_clicked, expand=True, padding=10,
-                        disabled=not self.story
+                        disabled=not self.story,
+                        mouse_cursor=ft.MouseCursor.CLICK
                     )
                 ]
             else:
@@ -581,16 +583,17 @@ class MenuBar(ft.Container):
                             width=220   # Bind the width, since popupmenuitems styling are jacked up otherwise.
                         ), 
                         ft.Icon(ft.Icons.CLOUD_DOWNLOAD_OUTLINED, ft.Colors.PRIMARY), 
-                        on_click=handle_connect_clicked, expand=True, padding=10
+                        on_click=handle_connect_clicked, expand=True, padding=10,
+                        mouse_cursor=ft.MouseCursor.CLICK
                     )
                 ]
 
         
 
         self.cloud_button = ft.PopupMenuButton(
-            icon=ft.Icons.CLOUD_DONE_OUTLINED if app.is_cloud_authenticated == True else ft.Icons.CLOUD_OUTLINED,
+            icon=ft.Icons.CLOUD_DONE_OUTLINED if app.is_cloud_authed() == True else ft.Icons.CLOUD_OUTLINED,
             icon_color="primary",
-            tooltip="Google Drive options",
+            tooltip=Tooltip("Google Drive options"),
             #disabled=is_connecting,
             #items=get_cloud_sync_
             style=ft.ButtonStyle(mouse_cursor=ft.MouseCursor.CLICK, shape=ft.RoundedRectangleBorder(radius=6)),
@@ -624,11 +627,11 @@ class MenuBar(ft.Container):
                 ft.Row([        # Row that has alpha text, info button, and settings button
                     ft.Text(
                         "Alpha", color=ft.Colors.PRIMARY, weight=ft.FontWeight.BOLD, 
-                        tooltip="Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs"
+                        tooltip=Tooltip("Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs")
                     ),  # Feedback button
                     ft.Icon(
                         ft.Icons.INFO_OUTLINED, color=ft.Colors.PRIMARY, scale=.5, 
-                        tooltip="Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs"
+                        tooltip=Tooltip("Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs")
                     ),
                     ft.Column([
                         self.cloud_button,

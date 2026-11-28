@@ -16,6 +16,7 @@ from styles.snack_bar import SnackBar
 import os
 import flet_shadcn_ui as shad
 import asyncio
+from styles.tooltip import Tooltip
 
 # Class is created in main on program startup
 class ActiveRail(ft.Container):
@@ -190,12 +191,19 @@ class ActiveRail(ft.Container):
         self.story.tree_view_rail.reload_rail()
 
     def new_item_options(self) -> list[ft.Control]:
+
+        def show_cloud_dialog(e=None):
+            self.page.show_dialog(
+                shad.Toast("Connect to Google Drive to create a new document.", variant=shad.ToastVariant.DESTRUCTIVE)
+            )
+
         return [
             shad.MenuItem(      # Folders
                 leading=ft.Icon(ft.Icons.FOLDER_OUTLINED, ft.Colors.PRIMARY, size=20), content="Folder", 
                 data="folder", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new folder to organize your story",
             ), 
+            
             shad.MenuItem(      # Manuscripts
                 leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, ft.Colors.PRIMARY, size=20),
                 content="Manuscript",
@@ -242,7 +250,7 @@ class ActiveRail(ft.Container):
                 leading=ft.Icon(ft.Icons.MAP_OUTLINED, ft.Colors.PRIMARY, size=20), 
                 trailing=ft.Icon(
                     ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
-                    tooltip="Drawing capabilities coming soon."),
+                    tooltip=Tooltip("Drawing capabilities coming soon.")),
                 data="map", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new Map to visualize the locations of your story and the layout of your world",
             ),
@@ -261,6 +269,16 @@ class ActiveRail(ft.Container):
                 data="connection_map", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Visualize the connections between the characters in your story"
             ),  
+            shad.MenuItem(      # Manuscripts
+                leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, ft.Colors.PRIMARY, size=20),
+                content="Google Doc",
+                trailing=ft.Icon(
+                    ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
+                    tooltip=Tooltip("Connect to Google Drive to create a new document.")),
+                data="google_doc", on_click=self.new_item_clicked if app.is_cloud_authed() else show_cloud_dialog, close_on_click=True,
+                tooltip=Tooltip("Create a new google document for text chapters or scenes in your story"),
+                disabled=not app.is_cloud_authed()
+            ), 
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.WEB_OUTLINED, ft.Colors.PRIMARY, size=20), content="Web View", 
                 data="web_view", on_click=self.new_item_clicked, close_on_click=True,

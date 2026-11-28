@@ -1531,13 +1531,12 @@ class Settings(ft.View):
         
 
         async def _connect_clicked(e=None):
-            if app.is_cloud_authenticated:
+            if app.is_cloud_authed():
                 try:
                     await asyncio.to_thread(google_drive.disconnect)
                 except (OSError, google_drive.SecureStorageError) as ex:
                     self.page.show_dialog(shad.Toast(google_drive.describe_error(ex)))
                     return
-                app.is_cloud_authenticated = False
                 self.update_data(**{'sync_with_cloud_on_close': False, 'sync_with_cloud_on_launch': False})
                 await self.save_file()
                 self._settings_category_changed()
@@ -1546,7 +1545,6 @@ class Settings(ft.View):
             try:
                 self.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
                 await asyncio.to_thread(google_drive.authenticate)
-                app.is_cloud_authenticated = True
                 self._settings_category_changed()
                 self.page.show_dialog(shad.Toast("Google account connected."))
             except Exception as ex:
@@ -1633,7 +1631,7 @@ class Settings(ft.View):
                 _do_pull_settings,
             )
 
-        authed = app.is_cloud_authenticated
+        authed = app.is_cloud_authed()
         
         connect_button = ft.IconButton(
             ft.Icons.CLOUD_DONE_OUTLINED if authed else ft.Icons.CLOUD_OFF_OUTLINED,
