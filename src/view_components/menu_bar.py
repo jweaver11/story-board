@@ -186,20 +186,6 @@ class MenuBar(ft.Container):
 
                 source, _, story_id = selected_story.partition(":")
 
-                if source == "cloud":
-                    title = next((s['title'] for s in cloud_stories if s['id'] == story_id), "this story")
-                    if story_id in app.stories:
-                        _confirm_cloud_action(
-                            "Overwrite local story?",
-                            f"'{title}' also exists on this device. Opening the cloud version replaces the local version, and local changes will be lost."
-                            "\n\nAre you sure you want to proceed?",
-                            "Confirm",
-                            lambda: pull_story_from_cloud(story_id), "Opening from Google Drive...", "Opened from Google Drive",
-                        )
-                    else:
-                        await _run_cloud_action(lambda: pull_story_from_cloud(story_id), "Opening from Google Drive...", "Opened from Google Drive")
-                    return
-
                 await ft.context.page.push_route(app.stories[story_id].route)
                 app.settings.story = app.stories[story_id]  # Gives our settings widget the story reference it needs
                 ft.context.page.pop_dialog()
@@ -414,202 +400,7 @@ class MenuBar(ft.Container):
 
 
 
-
-
-
-
-        # DRAW MODE STUFFF -----------------------------------------------------
-
-
-        async def handle_connect_clicked(e=None):
-            ''' Opens the browser so the user can connect their Google account '''
-            
-            if self.page.route == "/tutorial":
-                return self.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
-            if app.is_cloud_authed() == True:
-                return
-            
-            try:
-                ft.context.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
-                await asyncio.to_thread(google_drive.authenticate)
-                ft.context.page.show_dialog(shad.Toast("Google account connected."))
-                set_cloud_button()
-                self.cloud_button.update()
-            except Exception as ex:
-                ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
-            #finally:
-                #set_is_connecting(False)
-
-        async def _run_cloud_action(action, busy_text: str, done_text: str, restart_after: bool = False):
-            #set_is_connecting(True)
-            ft.context.page.pop_dialog()
-            try:
-                if restart_after:
-                    # Leave the story view first so its components unmount (and flush any saves) BEFORE the files are replaced
-                    ft.context.page.navigate("/loading")
-                    await asyncio.sleep(0.3)
-
-                count = await action()
-
-                if restart_after:
-                    app.stories.clear()
-                    app.settings.story = None
-                    await app.load_previous_story(ft.context.page)
-
-                ft.context.page.show_dialog(shad.Toast(f"{done_text} ({count - 1} files)"))
-            except Exception as ex:
-                ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
-                if restart_after:
-                    await ft.context.page.push_route("/")
-            #finally:
-                #set_is_connecting(False)
-
-        def _confirm_cloud_action(title: str, message: str, confirm_label: str, action, busy_text: str, done_text: str, restart_after: bool = False):
-            ft.context.page.show_dialog(ft.AlertDialog(
-                modal=True,
-                title=title,
-                content=ft.Text(message, size=16),
-                actions=[
-                    ft.TextButton("Cancel", on_click=lambda: ft.context.page.pop_dialog(), style=ft.ButtonStyle(mouse_cursor="click", color=ft.Colors.ERROR)),
-                    ft.TextButton(
-                        confirm_label, style=ft.ButtonStyle(color=ft.Colors.PRIMARY, mouse_cursor="click"),
-                        on_click=lambda: ft.context.page.run_task(_run_cloud_action, action, busy_text, done_text, restart_after),
-                    ),
-                ],
-            ))
-
-        def handle_push_clicked(e=None):
-            if self.story is None:
-                ft.context.page.show_dialog(shad.Toast("No story is open to push."))
-                return
-            story = self.story
-            async def push_action():
-                page = ft.context.page
-                await page.push_route("/pushing_to_cloud")
-                try:
-                    return await app.push_story_cloud(story)
-                finally:
-                    await page.push_route(story.route)
-            _confirm_cloud_action(
-                "Push to Google Drive?",
-                f"This saves {story.data.get('title', '')} to your Google Drive from your current device."
-                "\nThis will overwrite the existing cloud, so make sure this device has the most up-to-date version of your story."
-                "\n\nAre you sure you want to proceed?",
-                "Confirm", push_action, "Pushing to Google Drive...", "Pushed to Google Drive",
-            )
-
-        async def pull_story_from_cloud(story_id: str) -> int:
-            ''' Replaces the local copy of a story with its cloud copy and opens it '''
-            # Leave the story view first so its components unmount (and flush any saves) BEFORE the files are replaced
-            await ft.context.page.push_route("/pulling_from_cloud")
-            await asyncio.sleep(0.3)
-            old_story = app.stories.get(story_id)
-            try:
-                story = await app.pull_story_cloud(story_id)
-            except Exception:
-                if old_story is not None:
-                    await ft.context.page.push_route(old_story.route)
-                else:
-                    await ft.context.page.push_route("/")
-                raise
-            app.settings.story = story
-            await ft.context.page.push_route(story.route)
-            return len([f for _, _, files in os.walk(story.data.get('directory_path')) for f in files])
-
-        def handle_pull_clicked(e=None):
-            if self.story is None:
-                ft.context.page.show_dialog(shad.Toast("No story is open to pull."))
-                return
-            story_id = self.story.data.get('id')
-            async def pull_action():
-                return await pull_story_from_cloud(story_id)
-            _confirm_cloud_action(
-                "Pull from cloud?",
-                f"This pulls {self.story.data.get('title', '')} from your Google Drive to this device.\nThis will overwrite any local data, so make sure the cloud has the latest version." 
-                "\n\nAre you sure you want to proceed?",
-                "Confirm", pull_action, "Pulling from Google Drive...", "Pulled from Google Drive",
-            )
-
-        def set_cloud_button() -> list[ft.PopupMenuItem]:
-            if app.is_cloud_authed() == True:
-                self.cloud_button.icon = ft.Icon(ft.Icons.CLOUD_DONE_OUTLINED, ft.Colors.PRIMARY)
-                self.cloud_button.items = [
-                    ft.PopupMenuItem(
-                        ft.Text(
-                                spans=[
-                                    ft.TextSpan("Push to Google Drive\n"),
-                                    ft.TextSpan(
-                                        "Saves current story to your Google Drive, overwriting any existing cloud data. Use this as a backup, or to pick up where you left off on another device.",
-                                        style=ft.TextStyle(color=ft.Colors.OUTLINE, size=12), expand=True, 
-                                    ),
-                                ],
-                                width=220   # Bind the width, since popupmenuitems styling are jacked up otherwise.
-                            ),
-                        icon=ft.Icon(ft.Icons.CLOUD_UPLOAD_OUTLINED, ft.Colors.PRIMARY), on_click=handle_push_clicked,
-                        padding=10,
-                        disabled=not self.story,
-                        mouse_cursor=ft.MouseCursor.CLICK
-                    ),
-                    ft.PopupMenuItem(ft.Divider(), height=10, disabled=True),
-                    ft.PopupMenuItem(
-                        ft.Text(
-                            spans=[
-                                ft.TextSpan("Pull from Google Drive\n"),
-                                ft.TextSpan(
-                                    "Pull the current story from your Google Drive to this device. This will overwrite any local data, so make sure the cloud has the latest version.", 
-                                    style=ft.TextStyle(color=ft.Colors.OUTLINE, size=12)
-                                )
-                            ],
-                            width=220   # Bind the width, since popupmenuitems styling are jacked up otherwise.
-                        ), 
-                        ft.Icon(ft.Icons.CLOUD_DOWNLOAD_OUTLINED, ft.Colors.PRIMARY), 
-                        on_click=handle_pull_clicked, expand=True, padding=10,
-                        disabled=not self.story,
-                        mouse_cursor=ft.MouseCursor.CLICK
-                    )
-                ]
-            else:
-                self.cloud_button.icon = ft.Icon(ft.Icons.CLOUD_OUTLINED, ft.Colors.PRIMARY)
-                self.cloud_button.items = [
-                    ft.PopupMenuItem(
-                        ft.Text(
-                            spans=[
-                                ft.TextSpan("Connect to Google Drive\n"),
-                                ft.TextSpan(
-                                    "Connect your device to Google Drive to enable cloud sync.", 
-                                    style=ft.TextStyle(color=ft.Colors.OUTLINE, size=12)
-                                )
-                            ],
-                            width=220   # Bind the width, since popupmenuitems styling are jacked up otherwise.
-                        ), 
-                        ft.Icon(ft.Icons.CLOUD_DOWNLOAD_OUTLINED, ft.Colors.PRIMARY), 
-                        on_click=handle_connect_clicked, expand=True, padding=10,
-                        mouse_cursor=ft.MouseCursor.CLICK
-                    )
-                ]
-
         
-
-        self.cloud_button = ft.PopupMenuButton(
-            icon=ft.Icons.CLOUD_DONE_OUTLINED if app.is_cloud_authed() == True else ft.Icons.CLOUD_OUTLINED,
-            icon_color="primary",
-            tooltip=Tooltip("Google Drive options"),
-            #disabled=is_connecting,
-            #items=get_cloud_sync_
-            style=ft.ButtonStyle(mouse_cursor=ft.MouseCursor.CLICK, shape=ft.RoundedRectangleBorder(radius=6)),
-            menu_padding=0,
-            popup_animation_style=ft.AnimationStyle(
-                ft.Duration(milliseconds=200),
-                ft.Duration(milliseconds=200),
-                ft.AnimationCurve.DECELERATE, 
-                ft.AnimationCurve.DECELERATE
-            )
-            #popup_animation_style=ft.AnimationStyle.no_animation()
-        )
-
-        cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=False)
-        
-        set_cloud_button()
 
         settings_button = ft.IconButton(
             ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY,
@@ -633,10 +424,7 @@ class MenuBar(ft.Container):
                         ft.Icons.INFO_OUTLINED, color=ft.Colors.PRIMARY, scale=.5, 
                         tooltip=Tooltip("Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs")
                     ),
-                    ft.Column([
-                        self.cloud_button,
-                        cloud_loading,
-                    ], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+                    app.cloud_setter,
                     settings_button,   # Settings button
                 ], tight=True, spacing=0, )
             ]
@@ -654,10 +442,7 @@ class MenuBar(ft.Container):
                     ft.Icons.INFO_OUTLINED, color=ft.Colors.PRIMARY, scale=.5, 
                     tooltip="Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs"
                 ),
-                ft.Column([
-                    self.cloud_button,
-                    cloud_loading,
-                ], spacing=0),
+                app.cloud_setter,
                 settings_button,   # Settings button
             ]
         ) if self.page.platform.is_mobile() else None

@@ -1,5 +1,5 @@
 '''
-Our model for our app. Contains settings and stories, as well as methods to load them from files on startup (called in main)
+Our model for our self. Contains settings and stories, as well as methods to load them from files on startup (called in main)
 '''
 
 from models.views.story import Story
@@ -11,66 +11,46 @@ import asyncio
 from utils.route_change import route_change
 from constants import SETTINGS_FILE_PATH, STORIES_DIRECTORY_PATH
 from utils import google_drive
-
+from styles.tooltip import Tooltip
+import flet_shadcn_ui as shad
 
 class App:
 
     # Constructor
     def __init__(self):
 
-        # Declares settings and workspace rail here, but we create/load them later in main
-        self.settings: ft.View = ft.Container()
-        
-        # Dict of all our stories.
+        # Dictionary to store all stories by their ID
         self.stories = {}
-
         self.ignore_settings_change = True  # Ignore settings changes when page is loading itself and saving incorrect changes
 
-    async def push_cloud(self) -> int:
-        ''' Pushes all settings (except 'page') and the active story to Google Drive. Raises on failure '''
-        story_dir = self.settings.story.data.get('directory_path') if self.settings.story else None
-        if self.settings.story:
-            await self.settings.story.save_file()
-        await self.settings.save_file()
-        return await asyncio.to_thread(google_drive.push_all, self.settings.data, story_dir)
+        # Controls that the app uses for reference or other parts of the program use
+        self.settings: ft.View = None       # Settings View
 
-    async def pull_cloud(self) -> int:
-        ''' Pulls settings (keeping this device's 'page' settings) and stories from Google Drive. Raises on failure '''
-        cloud_settings, count = await asyncio.to_thread(google_drive.pull_all)
-        if cloud_settings is not None:
-            cloud_settings['page'] = self.settings.data.get('page', {})
-            self.settings.data = cloud_settings
-            await self.settings.save_file()
-        return count
+        # Cloud controls
+        self.cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=False)  # Progress bar to indicate cloud operations (e.g., push/pull)
 
-    async def push_story_cloud(self, story: Story) -> int:
-        ''' Pushes only the given story to Google Drive. Raises on failure '''
-        if story is None:
-            raise ValueError("No story is open.")
-        await story.save_file()
-        return await asyncio.to_thread(google_drive.push_story, story.data.get('directory_path'))
+        self.cloud_button: ft.PopupMenuButton = ft.PopupMenuButton( # Cloud menu button for Google Drive actions on the menu bar
+            icon=ft.Icons.CLOUD_DONE_OUTLINED if self.is_cloud_authed() == True else ft.Icons.CLOUD_OUTLINED,
+            icon_color="primary",
+            tooltip=Tooltip("Google Drive options"),
+            style=ft.ButtonStyle(mouse_cursor=ft.MouseCursor.CLICK, shape=ft.RoundedRectangleBorder(radius=6)),
+            menu_padding=0,
+            popup_animation_style=ft.AnimationStyle(
+                ft.Duration(milliseconds=200),
+                ft.Duration(milliseconds=200),
+                ft.AnimationCurve.DECELERATE, 
+                ft.AnimationCurve.DECELERATE
+            )
+        )    
 
-    async def pull_story_cloud(self, story_id: str) -> Story:
-        ''' Pulls only the story with this id from Google Drive, replacing the local copy, and registers it. Raises on failure '''
-        story_dir = os.path.join(STORIES_DIRECTORY_PATH, story_id)
-        await asyncio.to_thread(google_drive.pull_story, story_dir)
+        # The control that holds the cloud buttons functionality and the loading bar underneath
+        self.cloud_setter = ft.Column([
+            self.cloud_button,
+            self.cloud_loading,
+        ], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
-        story_file = next((f for f in os.listdir(story_dir) if f.endswith(".json")), None)
-        if story_file is None:
-            raise FileNotFoundError("The cloud copy of this story has no story file.")
-        with open(os.path.join(story_dir, story_file), "r", encoding='utf-8') as f:
-            data = json.load(f)
-
-        # Paths saved on another device are not valid here
-        data['id'] = story_id
-        data['directory_path'] = story_dir
-        data['content_directory_path'] = os.path.join(story_dir, "content")
-        data['canvas_directory_path'] = os.path.join(story_dir, "canvas")
-        data['file_path'] = os.path.join(story_dir, story_file)
-
-        story = Story(data.get('title', story_id), data)
-        self.stories[story_id] = story
-        return story
+        # Set the initial state of the cloud button based on authentication status
+        self.reload_cloud_button(False)
 
     def is_cloud_authed(self) -> bool:
         ''' Returns True if the app is authenticated with the cloud (Google Drive) '''
@@ -91,6 +71,157 @@ class App:
 
         shutil.rmtree(os.path.normcase(os.path.normpath(story_dir_path)))
         return title
+
+    def reload_cloud_button(self, update: bool=True):
+
+        async def handle_connect_cloud(e=None):
+            ''' Opens the browser so the user can connect their Google account '''
+            
+            if ft.context.page.route == "/tutorial":    # Catch tutorial errors
+                return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+            
+            if self.is_cloud_authed() == True:  # Already authenticated, no need to connect again (should be impossible)
+                return
+
+            # Attempt to connect to Google Drive
+            try:
+                ft.context.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
+                await asyncio.to_thread(google_drive.authenticate)  
+                ft.context.page.show_dialog(shad.Toast("Google account connected."))
+                self.reload_cloud_button()  # Refresh the cloud button state
+            except Exception as ex:
+                ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE)) # Show error if authentication fails
+            
+
+        def handle_push_story(e=None):
+            ''' Handles the push story action to Google Drive '''
+
+            story = self.get_active_story()
+            if not story:
+                ft.context.page.show_dialog(shad.Toast("No story is open to push."))
+                return
+            
+            async def push_story():
+                page = ft.context.page
+                await page.push_route("/pushing_to_cloud")
+                try:
+                    return await google_drive.push_story_cloud(self, story)
+                finally:
+                    await page.push_route(story.route)
+
+            story_title = story.data.get('title', '')
+
+            ft.context.page.show_dialog(
+                shad.Dialog(
+                    title=F"Push {story_title} to Google Drive?",
+                    description=f"This saves {story_title} to your Google Drive from your current device. Make sure this device has the most up-to-date version of your story.",
+                    actions=[
+                        shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.OUTLINE),
+                        shad.Button("Confirm", on_click=push_story, color=ft.Colors.PRIMARY, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.OUTLINE),
+                    ],
+                )
+            )
+
+       
+
+        def handle_pull_story(e=None):
+            story = self.get_active_story()
+            if not story:
+                ft.context.page.show_dialog(shad.Toast("No story is open to pull."))
+                return
+            story_id = story.data.get('id')
+            story_title = story.data.get('title', '')
+
+            async def pull_story():
+
+                # Leave the story view first so its components unmount (and flush any saves) BEFORE the files are replaced
+                await ft.context.page.push_route("/pulling_from_cloud")
+                await asyncio.sleep(0.3)
+                old_story = self.stories.get(story_id)
+                try:
+                    story = await google_drive.pull_story_cloud(app, story_id)
+                except Exception:
+                    if old_story is not None:
+                        await ft.context.page.push_route(old_story.route)
+                    else:
+                        await ft.context.page.push_route("/")
+                    raise
+                self.settings.story = story
+                await ft.context.page.push_route(story.route)
+                return len([f for _, _, files in os.walk(story.data.get('directory_path')) for f in files])
+
+            ft.context.page.show_dialog(
+                shad.Dialog(
+                    title=f"Pull {story_title} from cloud?",
+                    description=ft.Text(f"This pulls {story_title} from your Google Drive to this device. This will overwrite any local data, so make sure the cloud has the most up-to-date version of your story."),
+                    actions=[
+                        shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.OUTLINE),
+                        shad.Button("Confirm", on_click=pull_story, color=ft.Colors.PRIMARY, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.OUTLINE)
+                    ]
+                )
+            )
+            
+        if self.is_cloud_authed() == True:
+            self.cloud_button.icon = ft.Icon(ft.Icons.CLOUD_DONE_OUTLINED, ft.Colors.PRIMARY)
+            self.cloud_button.items = [
+                ft.PopupMenuItem(
+                    ft.Text(
+                        spans=[
+                            ft.TextSpan("Push to Google Drive\n"),
+                            ft.TextSpan(
+                                "Saves current story to your Google Drive, overwriting any existing cloud data. Use this as a backup, or to pick up where you left off on another device.",
+                                style=ft.TextStyle(color=ft.Colors.OUTLINE, size=12), expand=True, 
+                            ),
+                        ],
+                        width=220   # Bind the width, since popupmenuitems styling are jacked up otherwise.
+                    ),
+                    icon=ft.Icon(ft.Icons.CLOUD_UPLOAD_OUTLINED, ft.Colors.PRIMARY), 
+                    on_click=handle_push_story,
+                    padding=10,
+                    #disabled=not self.get_active_story(),
+                    mouse_cursor=ft.MouseCursor.CLICK
+                ),
+                ft.PopupMenuItem(ft.Divider(), height=10, disabled=True),
+                ft.PopupMenuItem(
+                    ft.Text(
+                        spans=[
+                            ft.TextSpan("Pull from Google Drive\n"),
+                            ft.TextSpan(
+                                "Pull the current story from your Google Drive to this device. This will overwrite any local data, so make sure the cloud has the latest version.", 
+                                style=ft.TextStyle(color=ft.Colors.OUTLINE, size=12)
+                            )
+                        ],
+                        width=220   # Bind the width, since popupmenuitems styling are jacked up otherwise.
+                    ), 
+                    ft.Icon(ft.Icons.CLOUD_DOWNLOAD_OUTLINED, ft.Colors.PRIMARY), 
+                    on_click=handle_pull_story, 
+                    expand=True, padding=10,
+                    #disabled=not self.get_active_story(),
+                    mouse_cursor=ft.MouseCursor.CLICK
+                )
+            ]
+        else:
+            self.cloud_button.icon = ft.Icon(ft.Icons.CLOUD_OUTLINED, ft.Colors.PRIMARY)
+            self.cloud_button.items = [
+                ft.PopupMenuItem(
+                    ft.Text(
+                        spans=[
+                            ft.TextSpan("Connect to Google Drive\n"),
+                            ft.TextSpan(
+                                "Connect your device to Google Drive to enable cloud sync.", 
+                                style=ft.TextStyle(color=ft.Colors.OUTLINE, size=12)
+                            )
+                        ],
+                        width=220   # Bind the width, since popupmenuitems styling are jacked up otherwise.
+                    ), 
+                    ft.Icon(ft.Icons.CLOUD_DOWNLOAD_OUTLINED, ft.Colors.PRIMARY), 
+                    on_click=handle_connect_cloud, expand=True, padding=10,
+                    mouse_cursor=ft.MouseCursor.CLICK
+                )
+            ]
+
+        if update:
+            self.cloud_setter.update()
 
     # Called on app startup in main
     def load_settings(self, page: ft.Page):
@@ -126,7 +257,7 @@ class App:
             settings_data = None  # If there's an error, we will create default settings
 
         # Sets our app settings to our loaded settings. If none were loaded (I.E. first launch), Settings with create its own defaults
-        app.settings = Settings(data=settings_data)
+        self.settings = Settings(data=settings_data)
 
 
         ''' Page styling '''
@@ -137,22 +268,22 @@ class App:
         #page.padding = ft.Padding.all(10) if page.platform.is_mobile() else ft.Padding.all(0)
 
         # Sets our themes and which one we use. Default to dark mode with blue
-        page.theme = ft.Theme(color_scheme_seed=app.settings.data.get('page', {}).get('theme_color', "blue"))  
-        page.dark_theme = ft.Theme(color_scheme_seed=app.settings.data.get('page', {}).get('theme_color', "blue")) 
-        page.theme_mode = app.settings.data.get('page', {}).get('theme_mode', "dark")  # Default to dark mode
+        page.theme = ft.Theme(color_scheme_seed=self.settings.data.get('page', {}).get('theme_color', "blue"))  
+        page.dark_theme = ft.Theme(color_scheme_seed=self.settings.data.get('page', {}).get('theme_color', "blue")) 
+        page.theme_mode = self.settings.data.get('page', {}).get('theme_mode', "dark")  # Default to dark mode
     
         # Sets the title of our app, padding, and maximizes the window
         page.padding = ft.Padding.only(top=0, left=0, right=0, bottom=0)    
 
 
         # Set the window size as maximized or not
-        if app.settings.data.get('page', {}).get('is_maximized', False):
+        if self.settings.data.get('page', {}).get('is_maximized', False):
             page.window.maximized = True
         else:
-            width = app.settings.data.get('page', {}).get('width', 1920)
-            height = app.settings.data.get('page', {}).get('height', 1080)
-            left = app.settings.data.get('page', {}).get('left', 0)
-            top = app.settings.data.get('page', {}).get('top', 0)
+            width = self.settings.data.get('page', {}).get('width', 1920)
+            height = self.settings.data.get('page', {}).get('height', 1080)
+            left = self.settings.data.get('page', {}).get('left', 0)
+            top = self.settings.data.get('page', {}).get('top', 0)
             if width is not None:
                 page.window.width = width
             if height is not None:
@@ -163,7 +294,7 @@ class App:
                 page.window.top = top
 
         # Set our logic when page window is resized
-        page.on_resize = app.settings.page_resized
+        page.on_resize = self.settings.page_resized
 
         # Intercept the close event BEFORE the window tears down so canvas.capture() still works.
         # prevent_close stops the OS from closing the window immediately; we close manually after saving.
@@ -172,10 +303,10 @@ class App:
         # Intercept the close event BEFORE the window tears down so canvas.capture() still works.
         async def _on_window_event(e: ft.WindowEvent):
             if e.type == ft.WindowEventType.CLOSE:
-                if app.settings.story:
-                    app.settings.story.block_page()
-                    await app.settings.save_story()
-                await app.settings.save_file()
+                if self.settings.story:
+                    self.settings.story.block_page()
+                    await self.settings.save_story()
+                await self.settings.save_file()
                 
                 page.window.prevent_close = False
                 await page.window.destroy()
@@ -184,7 +315,7 @@ class App:
         page.window.on_event = _on_window_event
         page.on_route_change = route_change 
 
-        #print("Settings loaded with data: ", app.settings.data)
+        #print("Settings loaded with data: ", self.settings.data)
         page.fonts = {
             "Arial": None,
             "Open Sans": "/fonts/OpenSans-VariableFont_wdth,wght.ttf",
@@ -195,7 +326,7 @@ class App:
         }       
 
         # Load our custom fonts
-        for saved_font in app.settings.data.get('text_options', {}).get('fonts', []):
+        for saved_font in self.settings.data.get('text_options', {}).get('fonts', []):
             font_name = saved_font.get('font_name')
             file_name = saved_font.get('file_name')
             if font_name and file_name:
@@ -239,7 +370,7 @@ class App:
                         story_title = story_data.get("title", file_path.replace(".json", ""))
                         story_id = story_data.get("id", file_path.replace(".json", ""))
                             
-                        app.stories[story_id] = Story(story_title, story_data)
+                        self.stories[story_id] = Story(story_title, story_data)
 
                         break
                     # Else, continue through the next story folder
@@ -251,10 +382,10 @@ class App:
             
 
         # Initialize and load all our stories data and UI elements
-        for story in app.stories.values():
+        for story in self.stories.values():
             # Sets our active story to the page route. The route change function will load the stories data and UI
-            if story.route == app.settings.data.get('page', {}).get('route', None):
-                app.settings.story = story  # Gives our settings widget the story reference it needs
+            if story.route == self.settings.data.get('page', {}).get('route', None):
+                self.settings.story = story  # Gives our settings widget the story reference it needs
                 await page.push_route(story.route)
                 self.ignore_settings_change = False
                 return

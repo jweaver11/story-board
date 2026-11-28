@@ -4,6 +4,7 @@ All functions here are blocking; call them with asyncio.to_thread from the UI.
 '''
 
 import io
+import asyncio
 import hashlib
 import json
 import os
@@ -405,6 +406,25 @@ def push_all(settings_data: dict, story_dir: str | None = None) -> int:
     return count
 
 
+async def push_cloud(app) -> int:
+    ''' Pushes all settings (except 'page') and the active story to Google Drive. Raises on failure '''
+    story_dir = app.settings.story.data.get('directory_path') if app.settings.story else None
+    if app.settings.story:
+        await app.settings.story.save_file()
+    await app.settings.save_file()
+    return await asyncio.to_thread(push_all, app.settings.data, story_dir)
+
+
+async def pull_cloud(app) -> int:
+    ''' Pulls settings (keeping this device's 'page' settings) and stories from Google Drive. Raises on failure '''
+    cloud_settings, count = await asyncio.to_thread(pull_all)
+    if cloud_settings is not None:
+        cloud_settings['page'] = app.settings.data.get('page', {})
+        app.settings.data = cloud_settings
+        await app.settings.save_file()
+    return count
+
+
 def _collect_remote(service, children: dict, folder_id: str, rel: str, files: dict, dirs: set) -> None:
     for item in children.get(folder_id, []):
         item_rel = os.path.join(rel, item["name"]) if rel else item["name"]
@@ -495,6 +515,38 @@ def pull_story(story_dir: str) -> int:
         with open(path, "wb") as f:
             f.write(data)
     return len(files)
+
+
+async def push_story_cloud(app, story) -> int:
+    ''' Pushes only the given story to Google Drive. Raises on failure '''
+    if story is None:
+        raise ValueError("No story is open.")
+    await story.save_file()
+    return await asyncio.to_thread(push_story, story.data.get('directory_path'))
+
+
+async def pull_story_cloud(app, story_id: str):
+    ''' Pulls only the story with this id from Google Drive, replacing the local copy, and registers it. Raises on failure '''
+    story_dir = os.path.join(STORIES_DIRECTORY_PATH, story_id)
+    await asyncio.to_thread(pull_story, story_dir)
+
+    story_file = next((f for f in os.listdir(story_dir) if f.endswith(".json")), None)
+    if story_file is None:
+        raise FileNotFoundError("The cloud copy of this story has no story file.")
+    with open(os.path.join(story_dir, story_file), "r", encoding='utf-8') as f:
+        data = json.load(f)
+
+    # Paths saved on another device are not valid here
+    data['id'] = story_id
+    data['directory_path'] = story_dir
+    data['content_directory_path'] = os.path.join(story_dir, "content")
+    data['canvas_directory_path'] = os.path.join(story_dir, "canvas")
+    data['file_path'] = os.path.join(story_dir, story_file)
+
+    from models.views.story import Story
+    story = Story(data.get('title', story_id), data)
+    app.stories[story_id] = story
+    return story
 
 
 def list_cloud_stories() -> list[dict]:

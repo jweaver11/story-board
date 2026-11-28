@@ -56,8 +56,6 @@ class Settings(ft.View):
                 
                 
                 'is_first_launch': True,    # If this is the first time the app has been launched or not
-                'sync_with_cloud_on_close': False,   # If the app should sync with Google Drive on close
-                'sync_with_cloud_on_launch': False,   # If the app should sync with Google Drive on launch
 
                 # Settings about the page
                 'page': {
@@ -1537,7 +1535,7 @@ class Settings(ft.View):
                 except (OSError, google_drive.SecureStorageError) as ex:
                     self.page.show_dialog(shad.Toast(google_drive.describe_error(ex)))
                     return
-                self.update_data(**{'sync_with_cloud_on_close': False, 'sync_with_cloud_on_launch': False})
+                app.reload_cloud_button()
                 await self.save_file()
                 self._settings_category_changed()
                 self.page.show_dialog(shad.Toast("Disconnected from Google Drive."))
@@ -1545,6 +1543,7 @@ class Settings(ft.View):
             try:
                 self.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
                 await asyncio.to_thread(google_drive.authenticate)
+                app.reload_cloud_button()
                 self._settings_category_changed()
                 self.page.show_dialog(shad.Toast("Google account connected."))
             except Exception as ex:
@@ -1636,7 +1635,7 @@ class Settings(ft.View):
         connect_button = ft.IconButton(
             ft.Icons.CLOUD_DONE_OUTLINED if authed else ft.Icons.CLOUD_OFF_OUTLINED,
             icon_color=ft.Colors.PRIMARY,# if authed else ft.Colors.ERROR,
-            on_click=_connect_clicked,  mouse_cursor="click", bgcolor=ft.Colors.SURFACE,
+            on_click=_connect_clicked, mouse_cursor="click", bgcolor=ft.Colors.SURFACE,
             style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=4)),
             tooltip="Connect to Google Drive" if not authed else "Disconnect from Google Drive"
         )
