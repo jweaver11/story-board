@@ -38,6 +38,7 @@ else:
 SCOPES = ["https://www.googleapis.com/auth/drive.file"]
 DRIVE_FOLDER_NAME = "StoryBoard"
 FOLDER_MIME = "application/vnd.google-apps.folder"
+GOOGLE_DOC_MIME = "application/vnd.google-apps.document"
 SETTINGS_FILE_NAME = "settings.json"
 STORIES_FOLDER_NAME = "stories"
 
@@ -421,6 +422,50 @@ def push_story(story_dir: str) -> int:
     return _push_dir(service, children, story_dir, story_id, False)
 
 
+def create_doc(story_dir: str, title: str) -> dict:
+    ''' Creates a blank Google Doc in the story's cloud-only docs folder. '''
+    if not isinstance(story_dir, str) or not story_dir.strip():
+        raise ValueError("The story has no directory path.")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("The document must have a title.")
+    if title in (".", "..") or "/" in title or "\\" in title:
+        raise ValueError("The document title cannot be a path or contain slashes.")
+
+    service = _service()
+    children = _list_all(service)
+    root_id = _find_root(service) or _create_folder(service, DRIVE_FOLDER_NAME, None)
+    stories_id = _ensure_folder(service, children, root_id, STORIES_FOLDER_NAME)
+    story_id = _ensure_folder(service, children, stories_id, os.path.basename(os.path.normpath(story_dir)))
+    docs_id = _ensure_folder(service, children, story_id, "docs")
+
+    return service.files().create(
+        body={"name": title, "parents": [docs_id], "mimeType": GOOGLE_DOC_MIME},
+        fields="id, webViewLink",
+    ).execute()
+
+
+def rename_doc(file_id: str, title: str) -> None:
+    ''' Renames a Google Doc in the cloud. '''
+    if not isinstance(file_id, str) or not file_id.strip():
+        raise ValueError("The document file ID is missing.")
+    if not isinstance(title, str) or not title.strip():
+        raise ValueError("The document must have a title.")
+    if title in (".", "..") or "/" in title or "\\" in title:
+        raise ValueError("The document title cannot be a path or contain slashes.")
+
+    service = _service()
+    service.files().update(fileId=file_id, body={"name": title}).execute()
+
+
+def delete_doc(file_id: str) -> None:
+    ''' Deletes (trashes) a Google Doc in the cloud. '''
+    if not isinstance(file_id, str) or not file_id.strip():
+        raise ValueError("The document file ID is missing.")
+
+    service = _service()
+    _trash(service, file_id)
+
+
 def push_all(settings_data: dict, story_dir: str | None = None) -> int:
     ''' Pushes settings (minus 'page') and, if given, the current story '''
     service = _service()
@@ -456,7 +501,7 @@ async def pull_cloud(app) -> int:
 
 def _collect_remote(service, children: dict, folder_id: str, rel: str, files: dict, dirs: set, documents: list) -> None:
     for item in children.get(folder_id, []):
-        if (item["mimeType"] != FOLDER_MIME and not _is_json_file(item)
+        if (item["mimeType"] not in (FOLDER_MIME, GOOGLE_DOC_MIME) and not _is_json_file(item)
                 and not item["name"].lower().endswith(".docx")):
             continue
         if item["name"] in ("", ".", "..") or "/" in item["name"] or "\\" in item["name"]:
@@ -472,14 +517,14 @@ def _collect_remote(service, children: dict, folder_id: str, rel: str, files: di
             parsed = json.loads(data.decode("utf-8"))
             if not isinstance(parsed, dict) or parsed.get("tag") != "google_doc":
                 files[item_rel] = data
-        elif item["name"].lower().endswith(".docx"):
+        elif item["mimeType"] == GOOGLE_DOC_MIME or item["name"].lower().endswith(".docx"):
             documents.append((rel, item))
 
 
 def _write_story_files(story_dir: str, files: dict, dirs: set, documents: list) -> int:
     for rel, item in documents:
         folder = rel if rel == "content" or rel.startswith("content" + os.sep) else os.path.join("content", rel)
-        title = item["name"][:-5]
+        title = item["name"] if item["mimeType"] == GOOGLE_DOC_MIME else item["name"][:-5]
         widget_id = str(uuid.uuid5(uuid.NAMESPACE_URL, "google-drive:" + item["id"]))
         safe_title = return_safe_name(title)[:150].rstrip(" .") or "untitled"
         filename = f"{safe_title}_google_doc_{widget_id}.json"
@@ -570,7 +615,7 @@ def pull_settings() -> dict:
 
 
 def pull_story(story_dir: str) -> int:
-    ''' Replaces local story JSON files and rebuilds Google Doc widgets from cloud .docx files. '''
+    ''' Replaces local story JSON files and rebuilds widgets from cloud documents. '''
     service = _service()
     root_id = _find_root(service)
     story_name = os.path.basename(os.path.normpath(story_dir))

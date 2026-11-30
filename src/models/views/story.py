@@ -804,10 +804,9 @@ class Story(ft.View):
                 widget = None
                 print(f"Error creating widget {title}: Invalid tag {tag}")
 
-        # TODO Here:
-        # For google doc, make sure creates in cloud before proceeding. use the run_cloud_action method in google_doc widget
+        # For google doc, make sure creates in cloud before proceeding. 
         if widget and widget.data.get('tag', '') == 'google_doc':
-            
+            self.page.show_dialog(shad.Toast(f"Creating Google Doc {title} in the cloud..."))
             success, error = await widget.run_cloud_action('create')
             if not success:
                 self.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))

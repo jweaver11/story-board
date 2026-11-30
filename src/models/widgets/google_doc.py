@@ -1,11 +1,17 @@
 ''' Class for the Google Doc widget, which for now only stores a link to the document, which opens that document in a browser '''
 
 import flet as ft
+import asyncio
+import httplib2
+from google.auth.exceptions import RefreshError, TransportError
+from googleapiclient.errors import HttpError
 from models.views.story import Story
 from models.widget import Widget
 from models.app import app
+from utils import google_drive
 import webbrowser
 import flet_shadcn_ui as shad
+from utils.safe_string_checker import return_safe_name
 
 class GoogleDoc(Widget):
 
@@ -25,10 +31,8 @@ class GoogleDoc(Widget):
         if self.is_new == True:
             self.data.update({ 
                 'tag': "google_doc", 
-                'color': app.settings.data.get('widget_defaults', {}).get('google_doc', {}).get('color'),
+                'color': app.settings.data.get('widget_defaults', {}).get('google_doc', {}).get('color', 'primary'),
                 'visible': False,
-
-                'web_link': f"https://drive.google.com...{title}",     # The link we will open when the user tries to open this widget (id only)
             })
 
     # Overwrite rename so we can only do it when authed
@@ -46,7 +50,9 @@ class GoogleDoc(Widget):
                 return
 
         # Run the cloud rename first. If we have errors, cancel the rename
-        result, error = await self.run_cloud_action('rename')
+        ft.context.page.show_dialog(shad.Toast(f"Renaming {self.data.get('title', '')} in Google Drive..."))
+        title = return_safe_name(e.control.value)
+        result, error = await self.run_cloud_action('rename', title=title)
         if not result:
             ft.context.page.show_dialog(shad.Toast(f"Error renaming {self.data.get('title', '')} in the cloud: {error}"))
             return
@@ -60,12 +66,37 @@ class GoogleDoc(Widget):
             ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {self.data.get('title', '')}"))
             return
 
-        result, error = await self.run_cloud_action('delete')
-        if not result:
-            ft.context.page.show_dialog(shad.Toast(f"Error deleting {self.data.get('title', '')} in the cloud: {error}"))
-            return
+        async def _delete_confirmed(_=None):
+            ''' Deletes the widget after confirmation '''
+            ft.context.page.pop_dialog()
+            ft.context.page.show_dialog(shad.Toast(f"Deleting {self.data.get('title', '')} from Google Drive..."))
 
-        super().delete_clicked(e)
+            # Delete from cloud first
+            result, error = await self.run_cloud_action('delete')
+            if not result:
+                ft.context.page.show_dialog(shad.Toast(f"Error deleting {self.data.get('title', '')} in the cloud: {error}"))
+                return
+            
+            if await self.delete_file():
+                self.story.widgets.pop(self.data.get('id', ''), None)   # Remove ourselves from the story's widgets
+                
+            self.story.tree_view_rail.reload_rail()    # Reload the rail to reflect the deletion
+            ft.context.page.show_dialog(shad.Toast(f"Deleted {self.data.get('title', '')} from Google Drive"))
+
+
+        # Append an overlay to confirm the deletion
+        dlg = shad.Dialog(
+            title=f"Are you sure you want to delete {self.data.get('title', '')} forever? This cannot be undone!",
+            actions=[
+                shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                shad.Button(f"Delete '{self.data.get('title', '')}'", on_click=_delete_confirmed, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
+            ]
+        )
+
+        ft.context.page.show_dialog(dlg)
+        
+
+        
 
     # Overwrite show_widget to open the link in the browser
     async def show_widget(self, e=None):
@@ -77,23 +108,47 @@ class GoogleDoc(Widget):
         if not result: 
             ft.context.page.show_dialog(shad.Toast(f"Error opening {self.data.get('title', '')} in the cloud: {error}"))
 
-    async def run_cloud_action(self, action: str) -> (bool | str):
+    async def run_cloud_action(self, action: str, title: str="Invalid Name") -> (bool | str):
         ''' Runs a cloud action for this Google Doc widget, returning a bool of the cloud actions success '''
 
         match action:
             case 'create':
-                # Implement create logic here
-                return (False, "Invalid action")
+                try:
+                    document = await asyncio.to_thread(
+                        google_drive.create_doc,
+                        self.story.data.get('directory_path'),
+                        self.data.get('title'),
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    return (False, google_drive.describe_error(error))
+                link = document.get('webViewLink') or f"https://drive.google.com/file/d/{document['id']}/view"
+                self.data.update({'drive_file_id': document['id'], 'link': link, 'web_link': link})
+                return (True, "")
             case 'rename':
-                # Implement rename logic here
-                return (False, "Invalid action")
+                try:
+                    await asyncio.to_thread(
+                        google_drive.rename_doc,
+                        self.data.get('drive_file_id'),
+                        title,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    return (False, google_drive.describe_error(error))
+                return (True, "")
             case 'delete':
-                # Implement delete logic here
-                return (False, "Invalid action")
+                try:
+                    await asyncio.to_thread(
+                        google_drive.delete_doc,
+                        self.data.get('drive_file_id'),
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    return (False, google_drive.describe_error(error))
+                return (True, "")
             case 'show':
                 # Implement show logic here
-                return (webbrowser.open("www.google.com"), "")
-                #webbrowser.open(self.data.get('web_link'))
+                return (webbrowser.open(self.data.get('web_link')), "")
             case _:
                 return (False, "Invalid action")
 
@@ -102,10 +157,3 @@ class GoogleDoc(Widget):
         ''' Reloads/Rebuilds our widget based on current data '''
 
         super().build()
-
-        
-        #self.content = ft.Column([card_row], expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO)
-
-# TODO: 
-# Make sure creating this widget in story successfully replicates to cloud first. Use dialogs to inform creating/success/failure
-# Same with rename and delete

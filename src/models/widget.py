@@ -344,7 +344,7 @@ class Widget(ft.Container):
     async def submit_rename(self, e: ft.Event[ft.TextField]):
         ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''          
 
-        name = e.control.value
+        name = return_safe_name(e.control.value)
                                                 
         # Update our live title, and associated data
         if await self.delete_file():

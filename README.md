@@ -36,8 +36,10 @@ Google Drive sign-in is saved on the device; expired access tokens are refreshed
 automatically when cloud features are used. Reconnect if access is revoked.
 Story sync mirrors JSON files without deleting other files or folders. Google
 Doc widget JSON is not pushed; pulling rebuilds those widgets from accessible
-`.docx` files in the cloud story. Drive access remains limited to files the app
-can access, and the Google Doc widget UI is not yet implemented.
+Google Docs and `.docx` files in the cloud story. New Google Doc widgets create
+a blank Google Doc in the story's cloud `docs` folder, without saving it locally. Drive
+access remains limited to files the app can access; other Google Doc actions
+are not yet implemented.
 Google credentials are encrypted on disk using a key in the operating system
 credential store (Windows Credential Locker, macOS Keychain, or Linux Secret
 Service). Linux requires an available, unlocked Secret Service keyring. Existing
