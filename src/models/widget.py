@@ -165,7 +165,9 @@ class Widget(ft.Container):
         # If didn't move, don't run logic
         if new_directory == self.data.get('directory_path', ''):
             return False
-    
+
+        ft.context.page.show_dialog(shad.Toast(f"Moving {self.data.get('title', '')}..."))
+
         # Delete our old file
         if await self.delete_file():
  
@@ -176,8 +178,10 @@ class Widget(ft.Container):
 
             # Reload the rail to apply changes
             self.story.tree_view_rail.reload_rail()
+            ft.context.page.pop_dialog()
             return True
         else:
+            ft.context.page.show_dialog(shad.Toast(f"Failed to move {self.data.get('title', '')}"))
             return False
         
     # Called when mouse hovers over the tab part of the widget

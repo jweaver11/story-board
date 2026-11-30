@@ -108,11 +108,11 @@ class Story(ft.View):
         ft.context.page.run_task(self.create_template_content)
 
     def get_directory_path(self, title: str='untitled', id: str='noid') -> str:
-        return os.path.join(constants.STORIES_DIRECTORY_PATH, f"{return_safe_name(title)}_story_{id}")
+        return os.path.join(constants.STORIES_DIRECTORY_PATH, f"story_{id}")
 
     # Returns our filename for comparison or file saving purposes (title+tag+id)
     def get_filename(self) -> str:
-        return f"{return_safe_name(self.data.get('title', 'untitled'))}_{self.data.get('tag', 'untagged')}_{self.data.get('id', 'noid')}.json"
+        return f"story_{self.data.get('id', 'noid')}.json"
 
           
     # Isolates stories from page.update calls. Needed for keeping performance when opening menus

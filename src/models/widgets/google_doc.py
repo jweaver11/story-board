@@ -40,7 +40,7 @@ class GoogleDoc(Widget):
 
         # Make sure we're authenticated
         if not app.is_cloud_authed():
-            ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to rename {self.data.get('title', '')}"))
+            ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to rename {self.data.get('title', '')}", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
         # Since we have normal (non-id containing names), make sure we are unique
@@ -63,7 +63,7 @@ class GoogleDoc(Widget):
     # Overwrite delete so we can only do it when authed
     async def delete_clicked(self, e=None):
         if not app.is_cloud_authed():
-            ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {self.data.get('title', '')}"))
+            ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {self.data.get('title', '')}", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
         async def _delete_confirmed(_=None):
