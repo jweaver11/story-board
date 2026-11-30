@@ -391,10 +391,10 @@ class Widget(ft.Container):
         return color_controls
     
     # Called when the delete button is clicked in the menu options
-    def delete_clicked(self, e: ft.Event):
+    def delete_clicked(self, e=None):
         ''' Deletes this file from the story '''
 
-        async def _delete_confirmed(_=ft.Event):
+        async def _delete_confirmed(_=None):
             ''' Deletes the widget after confirmation '''
             
             if await self.delete_file():

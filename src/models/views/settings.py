@@ -154,6 +154,9 @@ class Settings(ft.View):
                     },
                     'kanban': {
                         'color': "primary",
+                    },
+                    'google_doc': {
+                        'color': "primary",
                     }
                 },
 
