@@ -33,6 +33,8 @@ class GoogleDoc(Widget):
 
     # Overwrite rename so we can only do it when authed
     async def submit_rename(self, e: ft.Event[ft.TextField]):
+
+        # Make sure we're authenticated
         if not app.is_cloud_authed():
             ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to rename {self.data.get('title', '')}"))
             return
@@ -43,6 +45,7 @@ class GoogleDoc(Widget):
                 ft.context.page.show_dialog(shad.Toast(f"A Google Doc with the title {e.control.value} already exists"))
                 return
 
+        # Run the cloud rename first. If we have errors, cancel the rename
         result, error = await self.run_cloud_action('rename')
         if not result:
             ft.context.page.show_dialog(shad.Toast(f"Error renaming {self.data.get('title', '')} in the cloud: {error}"))
