@@ -25,6 +25,7 @@ import math
 from styles.text_fields import SectionFieldTextField
 from styles.colors import dark_gradient
 from styles.tooltip import Tooltip
+import webbrowser
  
 class Settings(ft.View):
 
@@ -1393,7 +1394,6 @@ class Settings(ft.View):
             await self.page.push_route("/tutorial")
 
         async def _discord_clicked(e=None):
-            import webbrowser
             webbrowser.open("https://discord.gg/FMXPwxB5G3")
 
         

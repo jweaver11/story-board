@@ -4,13 +4,8 @@ import flet as ft
 from models.views.story import Story
 from models.widget import Widget
 from models.app import app
-from styles.text_fields import TextField, UnderlinedTextField, NoLabelTextField
-from styles.menu_option_style import MenuOptionStyle
-import asyncio
-from styles.colors import colors
+import webbrowser
 import flet_shadcn_ui as shad
-from styles.highlight_button import HighlightButton
-import math
 
 class GoogleDoc(Widget):
 
@@ -33,13 +28,17 @@ class GoogleDoc(Widget):
                 'color': app.settings.data.get('widget_defaults', {}).get('note', {}).get('color'),
                 'visible': False,
 
-                'link': "",     # The link we will open when the user tries to open this widget
+                'link': "https://drive.google.com",     # The link we will open when the user tries to open this widget
             })
+
+    def is_opening_dialog(self):
+        return shad.Toast(f"Opening {self.data.get('title', '')} in your browser...")
 
 
     async def show_widget(self, e=None):
         ''' Displays the widget, for now just opens the link '''
-        #await self.open_link()
+        ft.context.page.show_dialog(self.is_opening_dialog())
+        webbrowser.open(self.data.get('link'))
 
     # Called after any changes happen to the data that need to be reflected in the UI, usually just ones that require a rebuild
     def build(self):

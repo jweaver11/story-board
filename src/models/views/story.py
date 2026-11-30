@@ -441,6 +441,7 @@ class Story(ft.View):
         from models.widgets.plot_chart import PlotChart
         from models.widgets.kanban import Kanban
         from models.widgets.web_view import WebView
+        from models.widgets.google_doc import GoogleDoc
 
         # If we are being re-loaded after settings or another story, clear our content so we can load it fresh
         self.widgets.clear()
@@ -583,6 +584,13 @@ class Story(ft.View):
                                 )
                             case "web_view":
                                 widget = WebView(
+                                    title=widget_data.get('title', 'Untitled Manuscript'),
+                                    directory_path=dir_path,
+                                    story=self,
+                                    data=widget_data,
+                                )
+                            case "google_doc":
+                                widget = GoogleDoc(
                                     title=widget_data.get('title', 'Untitled Manuscript'),
                                     directory_path=dir_path,
                                     story=self,
@@ -740,12 +748,11 @@ class Story(ft.View):
         from models.widgets.plot_chart import PlotChart
         from models.widgets.kanban import Kanban
         from models.widgets.web_view import WebView
+        from models.widgets.google_doc import GoogleDoc
 
         
         if directory_path is None:
             directory_path = self.data.get('content_directory_path',  '')
-
-        widget = None
 
         match tag:
             case "manuscript":
@@ -785,11 +792,14 @@ class Story(ft.View):
                 widget = Kanban(title, directory_path, self, data, True)
             case "web_view":
                 widget = WebView(title, directory_path, self, data, True)
+            case "google_doc":
+                widget = GoogleDoc(title, directory_path, self, data, True)
             case _:
+                widget = None
                 print(f"Error creating widget {title}: Invalid tag {tag}")
 
         # Force a file write for newly created widgets
-        if widget is not None:
+        if widget:
             widget.needs_file_write = True
             await widget.save_file()
         
@@ -797,12 +807,15 @@ class Story(ft.View):
         self.widgets[widget.data['id']] = widget        
 
         if update:
-            # Finish tasks creating widget to make sure the file has enough time to save
-            await self.workspace.add_widget_to_workspace(widget)  # Add the new widget to the workspace and select it
+            if widget.data.get('tag', '') == 'google_doc':  # Google docs are special, and get opened in a new tab rather than the workspace
+                await widget.show_widget()
+            else:   # All other widgets are added to the workspace
+                await self.workspace.add_widget_to_workspace(widget)  
 
-            # Apply the UI changes
-            #if self.data.get('selected_rail', "content") != "canvas":
+            # Reload the rail to reflect the newly added widget
             self.tree_view_rail.reload_rail()
+
+
     
        
 
@@ -822,6 +835,7 @@ class Story(ft.View):
         from models.widgets.plot_chart import PlotChart
         from models.widgets.kanban import Kanban
         from models.widgets.web_view import WebView
+        from models.widgets.google_doc import GoogleDoc
 
         tag = widget.data.get('tag', None)
         new_widget = None
@@ -959,6 +973,14 @@ class Story(ft.View):
                 )
             case "web_view":
                 new_widget = WebView(
+                    title=widget.data.get('title', 'Untitled Manuscript'),
+                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
+                    story=self,
+                    data=widget.data,
+                    is_new=widget.is_new
+                )
+            case "google_doc":
+                new_widget = GoogleDoc(
                     title=widget.data.get('title', 'Untitled Manuscript'),
                     directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
                     story=self,

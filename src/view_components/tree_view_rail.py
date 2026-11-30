@@ -203,7 +203,15 @@ class ActiveRail(ft.Container):
                 data="folder", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new folder to organize your story",
             ), 
-            
+            shad.MenuItem(      # Manuscripts
+                leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, ft.Colors.PRIMARY, size=20),
+                content="Google Doc",
+                trailing=ft.Icon(
+                    ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
+                    tooltip=Tooltip("Connect to Google Drive to create a new document.")),
+                data="google_doc", on_click=self.new_item_clicked if app.is_cloud_authed() else show_cloud_dialog, close_on_click=True,
+                tooltip=Tooltip("Create a new google document for text chapters or scenes in your story"),
+            ), 
             shad.MenuItem(      # Manuscripts
                 leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, ft.Colors.PRIMARY, size=20),
                 content="Manuscript",
@@ -269,16 +277,7 @@ class ActiveRail(ft.Container):
                 data="connection_map", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Visualize the connections between the characters in your story"
             ),  
-            shad.MenuItem(      # Manuscripts
-                leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, ft.Colors.PRIMARY, size=20),
-                content="Google Doc",
-                trailing=ft.Icon(
-                    ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
-                    tooltip=Tooltip("Connect to Google Drive to create a new document.")),
-                data="google_doc", on_click=self.new_item_clicked if app.is_cloud_authed() else show_cloud_dialog, close_on_click=True,
-                tooltip=Tooltip("Create a new google document for text chapters or scenes in your story"),
-                disabled=not app.is_cloud_authed()
-            ), 
+            
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.WEB_OUTLINED, ft.Colors.PRIMARY, size=20), content="Web View", 
                 data="web_view", on_click=self.new_item_clicked, close_on_click=True,
