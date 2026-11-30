@@ -43,11 +43,11 @@ class GoogleDoc(Widget):
             ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to rename {self.data.get('title', '')}", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
-        # Since we have normal (non-id containing names), make sure we are unique
-        for widget in self.story.widgets.values():
-            if widget.data.get('title', '') == e.control.value and widget.title.get('tag', '') == "google_doc" and widget.data.get('id', '') != self.data.get('id', ''):
-                ft.context.page.show_dialog(shad.Toast(f"A Google Doc with the title {e.control.value} already exists"))
-                return
+        # Make sure the new title is unique before touching the cloud copy
+        from utils.check_unique import check_widget_unique
+        if not check_widget_unique(self.story, return_safe_name(e.control.value), self.data.get('id'), self.data.get('tag')):
+            ft.context.page.show_dialog(shad.Toast(f"A Google Doc with the title {e.control.value} already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+            return
 
         # Run the cloud rename first. If we have errors, cancel the rename
         ft.context.page.show_dialog(shad.Toast(f"Renaming {self.data.get('title', '')} in Google Drive..."))
@@ -96,7 +96,24 @@ class GoogleDoc(Widget):
         ft.context.page.show_dialog(dlg)
         
 
-        
+    # Called when moving widget files
+    async def move_file(self, new_directory: str) -> bool:
+        ''' Deletes our old file and updates our directory, then saves the new file there '''
+
+        # If didn't move, don't run logic
+        if new_directory == self.data.get('directory_path', ''):
+            return False
+
+        if not app.is_cloud_authed():
+            ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to move {self.data.get('title', '')}", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+
+        result, error = await self.run_cloud_action('move', new_directory=new_directory)
+        if not result:
+            ft.context.page.show_dialog(shad.Toast(f"Error moving {self.data.get('title', '')} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+
+        return await super().move_file(new_directory)
 
     # Overwrite show_widget to open the link in the browser
     async def show_widget(self, e=None):
@@ -108,22 +125,25 @@ class GoogleDoc(Widget):
         if not result: 
             ft.context.page.show_dialog(shad.Toast(f"Error opening {self.data.get('title', '')} in the cloud: {error}"))
 
-    async def run_cloud_action(self, action: str, title: str="Invalid Name") -> (bool | str):
+    async def run_cloud_action(self, action: str, title: str="Invalid Name", new_directory: str="") -> (bool | str):
         ''' Runs a cloud action for this Google Doc widget, returning a bool of the cloud actions success '''
 
         match action:
             case 'create':
+                # Docs share the widget's safe name, so the Drive name matches "<title>" next to "Google doc <title>.json"
+                safe_title = return_safe_name(self.data.get('title'))
                 try:
                     document = await asyncio.to_thread(
                         google_drive.create_doc,
                         self.story.data.get('directory_path'),
-                        self.data.get('title'),
+                        safe_title,
+                        self.data.get('directory_path'),
                     )
                 except (OSError, ValueError, google_drive.SecureStorageError,
                         RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
                     return (False, google_drive.describe_error(error))
                 link = document.get('webViewLink') or f"https://drive.google.com/file/d/{document['id']}/view"
-                self.data.update({'drive_file_id': document['id'], 'link': link, 'web_link': link})
+                self.data.update({'title': safe_title, 'drive_file_id': document['id'], 'link': link, 'web_link': link})
                 return (True, "")
             case 'rename':
                 try:
@@ -147,8 +167,20 @@ class GoogleDoc(Widget):
                     return (False, google_drive.describe_error(error))
                 return (True, "")
             case 'show':
-                # Implement show logic here
+                
                 return (webbrowser.open(self.data.get('web_link')), "")
+            case 'move':
+                try:
+                    await asyncio.to_thread(
+                        google_drive.move_doc,
+                        self.story.data.get('directory_path'),
+                        self.data.get('drive_file_id'),
+                        new_directory,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    return (False, google_drive.describe_error(error))
+                return (True, "")
             case _:
                 return (False, "Invalid action")
 

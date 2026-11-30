@@ -34,12 +34,16 @@ card chips toggle strikethrough or delete cards. Drag a column or card to
 reorder it. Changes are saved with the widget.
 Google Drive sign-in is saved on the device; expired access tokens are refreshed
 automatically when cloud features are used. Reconnect if access is revoked.
-Story sync mirrors JSON files without deleting other files or folders. Google
-Doc widget JSON is not pushed; pulling rebuilds those widgets from accessible
-Google Docs and `.docx` files in the cloud story. New Google Doc widgets create
-a blank Google Doc in the story's cloud `docs` folder, without saving it locally. Drive
-access remains limited to files the app can access; other Google Doc actions
-are not yet implemented.
+Story sync replaces the destination's content JSON and mirrors content folders;
+non-JSON files are preserved. The story metadata JSON is also synced so the
+story can be discovered on another device. Google Doc widget JSON is synced
+like other widgets. Sync only uploads/replaces JSON files and never deletes other files.
+New Google Doc widgets create a blank Google Doc in the cloud folder matching the widget's JSON; moving a widget moves its doc, and each push re-files any doc that is out of place.
+Push from the device with the latest changes, then pull on the other device;
+sync does not merge changes or resolve conflicts. Drive access remains limited
+to files the app can access. Non-JSON assets are not transferred between
+devices. Keep backups before overwriting a story, especially if both devices
+have been edited independently.
 Google credentials are encrypted on disk using a key in the operating system
 credential store (Windows Credential Locker, macOS Keychain, or Linux Secret
 Service). Linux requires an available, unlocked Secret Service keyring. Existing

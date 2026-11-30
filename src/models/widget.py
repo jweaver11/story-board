@@ -115,7 +115,7 @@ class Widget(ft.Container):
 
     # Returns our filename for comparison or file saving purposes (title+tag+id)
     def get_filename(self) -> str:
-        return f"{return_safe_name(self.data.get('title', 'untitled'))}_{self.data.get('tag', 'untagged')}_{self.data.get('id', 'noid')}.json"
+        return f"{str(self.data.get('tag', 'untagged')).replace('_', ' ').title()} {return_safe_name(self.data.get('title', 'untitled'))}.json"
 
     # Writes our current data to the correct json file if we are dirty
     async def save_file(self):
@@ -348,7 +348,14 @@ class Widget(ft.Container):
     async def submit_rename(self, e: ft.Event[ft.TextField]):
         ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''          
 
+        from utils.check_unique import check_widget_unique
+
         name = return_safe_name(e.control.value)
+
+        # Widgets of the same tag share a filename pattern, so the new title must be unique per tag
+        if not check_widget_unique(self.story, name, self.data.get('id'), self.data.get('tag')):
+            e.page.show_dialog(shad.Toast(f"A {str(self.data.get('tag', 'widget')).replace('_', ' ')} named '{name}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+            return
                                                 
         # Update our live title, and associated data
         if await self.delete_file():

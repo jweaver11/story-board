@@ -51,8 +51,9 @@ class MenuBar(ft.Container):
                 ''' Creates a new story with the given title '''
     
                 title = story_title_field.value.strip()
-    
-                app.create_new_story(title, ft.context.page, template=template.value) # Needs the story object
+
+                if app.create_new_story(title, ft.context.page, template=template.value) is None:
+                    return  # Title was invalid or already used. Keep the dialog open
                 ft.context.page.pop_dialog()
     
             # Create a reference to the text field so we can access its value
@@ -185,10 +186,22 @@ class MenuBar(ft.Container):
                     return
 
                 source, _, story_id = selected_story.partition(":")
-
-                await ft.context.page.push_route(app.stories[story_id].route)
-                app.settings.story = app.stories[story_id]  # Gives our settings widget the story reference it needs
                 ft.context.page.pop_dialog()
+
+                if source == "cloud":
+                    page = ft.context.page
+                    previous_route = page.route
+                    await page.push_route("/pulling_from_cloud")
+                    try:
+                        story = await google_drive.pull_story_cloud(app, story_id)
+                    except Exception as ex:
+                        await page.push_route(previous_route)
+                        page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
+                        return
+                else:
+                    story = app.stories[story_id]
+                app.settings.story = story  # Gives our settings widget the story reference it needs
+                await ft.context.page.push_route(story.route)
                 ft.context.page.update()
 
     
@@ -224,15 +237,19 @@ class MenuBar(ft.Container):
 
             async def rename_story(e=None):
                 story = self.story
-                story.rename(title_tf.value)
+                old_name = os.path.basename(os.path.normpath(story.data.get('directory_path')))
 
-                # Keep the cloud copy in step, but only if this story is already saved there
+                if not await story.rename(title_tf.value):
+                    return
+
+                # Keep the cloud copy in step: rename its folder if authed. Otherwise the old cloud folder is left alone and the next push uploads this as a new story
                 if app.is_cloud_authed() == True:
                     try:
-                        await story.save_file()
+                        new_name = os.path.basename(os.path.normpath(story.data.get('directory_path')))
+                        await asyncio.to_thread(google_drive.rename_story_folder, old_name, new_name)
                         await asyncio.to_thread(google_drive.push_story_if_in_cloud, story.data.get('directory_path'))
-                    except Exception as e:
-                        print("Renamed locally, but failed to update cloud copy: ", e)
+                    except Exception as ex:
+                        print("Renamed locally, but failed to update cloud copy: ", ex)
 
             title_tf = ft.TextField(
                 value=self.story.data.get('title', ''),

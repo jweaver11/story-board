@@ -26,7 +26,8 @@ def create_home_view(page: ft.Page) -> ft.View:
 
             title = story_title_field.value.strip()
 
-            app.create_new_story(title, ft.context.page, template=template.value) # Needs the story object
+            if app.create_new_story(title, ft.context.page, template=template.value) is None:
+                return  # Title was invalid or already used. Keep the dialog open
             ft.context.page.pop_dialog()
 
         # Create a reference to the text field so we can access its value
@@ -77,11 +78,13 @@ def create_home_view(page: ft.Page) -> ft.View:
             ft.Container(
                 expand=True,
                 alignment=ft.Alignment.CENTER,
+                gradient=dark_gradient,
                 content=ft.FloatingActionButton(
                     "Create New Story",
                     ft.Icons.ADD_OUTLINED,
                     on_click=handle_create_story,
                     bgcolor=ft.Colors.SURFACE,
+                    
                     scale=1.5,
                     mouse_cursor=ft.MouseCursor.CLICK,
                     shape=ft.RoundedRectangleBorder(radius=10),  

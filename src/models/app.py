@@ -91,7 +91,12 @@ class App:
             # Attempt to connect to Google Drive
             try:
                 ft.context.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
-                await asyncio.to_thread(google_drive.authenticate)  
+                await asyncio.to_thread(google_drive.authenticate)   
+                old_route = ft.context.page.route
+                await ft.context.page.push_route("/loading")
+                await asyncio.sleep(0.2)
+                await ft.context.page.push_route(old_route)
+                
                 ft.context.page.show_dialog(shad.Toast("Google account connected."))
                 self.reload_cloud_button()  # Refresh the cloud button state
             except Exception as ex:
@@ -358,7 +363,7 @@ class App:
             try:
                 
                 # Check every item (folder and file) in this story folder
-                for item in os.listdir(story_directory):
+                for item in sorted(os.listdir(story_directory), key=lambda n: n != "metadata.json"):
 
                     # Check for the story json data file. If it is, we'll load our story around this file data
                     if item.endswith(".json"):
@@ -406,6 +411,14 @@ class App:
     # Called when app creates a new story. Accepts our title, page reference, a template, and a type
     def create_new_story(self, title: str, page: ft.Page, template: str = "default") -> Story:
         ''' Creates the new story object and has it run its 'startup' method. Changes route so our view displays the new story '''
+        from utils.check_unique import check_story_unique
+        if not title or not check_story_unique(title, None):
+            page.show_dialog(shad.Toast(
+                "Story title cannot be empty" if not title else f"A story named '{title}' already exists",
+                variant=shad.ToastVariant.DESTRUCTIVE,
+            ))
+            return None
+
         story = Story(title, template=template)
         page.run_task(story.save_file)  # Save it to data
         
@@ -416,7 +429,7 @@ class App:
         asyncio.create_task(page.push_route(story.route))
         self.settings.update_data(**{'page': {'route': story.route}})
         self.settings.story = story
-        
+        return story
     
 # Sets our global app object that main uses and some functions call
 app: App = App()

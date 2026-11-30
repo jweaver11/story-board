@@ -1569,8 +1569,7 @@ class Settings(ft.View):
             story = self.story
 
             async def work():
-                await story.save_file()
-                count = await asyncio.to_thread(google_drive.push_story, story.data.get('directory_path'))
+                count = await google_drive.push_story_cloud(app, story)
                 return f"Pushed story to Google Drive ({count} files)"
             await _run_with_route("/saving_to_cloud", work)
 
@@ -1600,12 +1599,9 @@ class Settings(ft.View):
             story = self.story
 
             async def work():
-                count = await asyncio.to_thread(google_drive.pull_story, story.data.get('directory_path'))
-                with open(story.data.get('file_path'), "r", encoding='utf-8') as f:
-                    new_story = Story(story.data.get('title'), json.load(f))
-                app.stories[story.data.get('id')] = new_story
+                new_story = await google_drive.pull_story_cloud(app, story.data.get('id'))
                 self.story = new_story
-                return f"Pulled story from Google Drive ({count} files)"
+                return "Pulled story from Google Drive"
             await _run_with_route("/pulling_from_cloud", work)
 
         async def _do_pull_settings():

@@ -52,8 +52,8 @@ class Story(ft.View):
                 'id': id,
 
                 # Directory paths and file paths
-                'directory_path': self.get_directory_path(title, id),
-                'content_directory_path': os.path.join(self.get_directory_path(title, id), "content"),   # Path to store widget json files
+                'directory_path': self.get_directory_path(title),
+                'content_directory_path': os.path.join(self.get_directory_path(title), "content"),   # Path to store widget json files
                 'created_at': time.time(),
 
                 'selected_rail': "content",
@@ -107,13 +107,12 @@ class Story(ft.View):
 
         ft.context.page.run_task(self.create_template_content)
 
-    def get_directory_path(self, title: str='untitled', id: str='noid') -> str:
-        return os.path.join(constants.STORIES_DIRECTORY_PATH, f"story_{id}")
+    def get_directory_path(self, title: str='untitled') -> str:
+        return os.path.join(constants.STORIES_DIRECTORY_PATH, return_safe_name(f"{title}"))
 
     # Returns our filename for comparison or file saving purposes (title+tag+id)
     def get_filename(self) -> str:
-        return f"story_{self.data.get('id', 'noid')}.json"
-
+        return "metadata.json"
           
     # Isolates stories from page.update calls. Needed for keeping performance when opening menus
     def is_isolated(self): 
@@ -352,15 +351,45 @@ class Story(ft.View):
         await self.save_file()
         return True
 
-    def rename(self, new_title: str):
-        ''' Renames the story '''
+    async def rename(self, new_title: str) -> bool:
+        ''' Renames the story, moves its folder to the new safe name, and repoints every path that lived inside it. Returns False (changing nothing) on failure '''
+        from utils.check_unique import check_story_unique
+
+        new_title = (new_title or "").strip()
+        if not new_title:
+            self.page.show_dialog(shad.Toast("Story title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+        if not check_story_unique(new_title, self.data.get('id')):
+            self.page.show_dialog(shad.Toast(f"A story named '{new_title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+
+        old_dir = self.data.get('directory_path')
+        new_dir = self.get_directory_path(new_title)
+
+        if os.path.normpath(old_dir) != os.path.normpath(new_dir):
+            old_content = self.data.get('content_directory_path')
+            try:
+                # Moves the folder first, so a failure here leaves everything untouched
+                self.rename_folder(old_dir, new_dir)
+            except OSError as ex:
+                self.page.show_dialog(shad.Toast(f"Could not rename story folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
+
+            rel_content = os.path.relpath(old_content, old_dir) if old_content else "content"
+            self.update_data(**{
+                'directory_path': new_dir,
+                'content_directory_path': os.path.join(new_dir, rel_content),
+            })
+
         self.update_data(**{'title': new_title})
+        for widget in self.widgets.values():
+            await widget.save_file()
+        await self.save_file()
+
         self.page.title = f"StoryBoard (alpha) - {new_title}"
-        self.route=return_safe_name(f"/{new_title}_story")
         self.page.pop_dialog()
         self.page.update()
-
-        # Settings route is wrong.
+        return True
 
     def rename_folder(self, old_path: str, new_path: str):
         ''' Renames the folder in our story structure '''
@@ -754,11 +783,11 @@ class Story(ft.View):
         if directory_path is None:
             directory_path = self.data.get('content_directory_path',  '')
 
-        # Check google docs are unique
-        for w in self.widgets.values():
-            if w.data.get('title', '') == title and tag == "google_doc":
-                ft.context.page.show_dialog(shad.Toast(f"A Google Doc with the title {title} already exists"))
-                return
+        # Widgets of the same tag share a filename pattern, so titles must be unique per tag
+        from utils.check_unique import check_widget_unique
+        if not check_widget_unique(self, title, None, tag):
+            ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+            return
 
         match tag:
             case "manuscript":
