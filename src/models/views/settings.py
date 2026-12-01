@@ -13,6 +13,9 @@ from view_components.menu_bar import MenuBar
 from models.dataclasses.character_template import default_character_template_data
 from models.dataclasses.item_template import default_item_template_data
 from models.dataclasses.world_template import default_world_template_data
+from models.dataclasses.weapon_template import default_weapon_template_data
+from models.dataclasses.armor_template import default_armor_template_data
+from models.dataclasses.macguffin_template import default_macguffin_template_data
 from models.dataclasses.templates import TEMPLATE_DEFAULTS, get_template
 import asyncio
 import base64
@@ -26,6 +29,7 @@ from styles.text_fields import SectionFieldTextField
 from styles.colors import dark_gradient
 from styles.tooltip import Tooltip
 import webbrowser
+from styles.icons import widget_icons
  
 class Settings(ft.View):
 
@@ -75,6 +79,12 @@ class Settings(ft.View):
                     'show_canvas_rail': True,   # If the canvas rail is hidden or not
                     'rail_sort_method': "alphabetical",   # Method to sort items in the rail. Defaul lets OS decide, alphabetically, color, creation date
                 },
+                'character_template': default_character_template_data(),
+                'world_template': default_world_template_data(),
+                'item_template': default_item_template_data(),
+                'weapon_template': default_weapon_template_data(),
+                'armor_template': default_armor_template_data(),
+                'macguffin_template': default_macguffin_template_data(),
 
                 # Default settings for the newly created widgets. All have a color, but can have additional settings specific to each widget type.
                 'widget_defaults': {
@@ -157,6 +167,15 @@ class Settings(ft.View):
                     },
                     'google_doc': {
                         'color': "primary",
+                    },
+                    'weapon': {
+                        'color': "primary",
+                    },
+                    'armor': {
+                        'color': "primary",
+                    },
+                    'macguffin': {
+                        'color': "primary",
                     }
                 },
 
@@ -216,9 +235,7 @@ class Settings(ft.View):
                     'baseline': "alphabetic",  # How text is rendered - Options: alphabetic or ideographic
                 },
 
-                'character_template': default_character_template_data(),
-                'world_template': default_world_template_data(),
-                'item_template': default_item_template_data(),
+                
 
             }
             
@@ -1141,9 +1158,9 @@ class Settings(ft.View):
 
             # Section column containing the fields and the new field controls
             section_column = ft.ReorderableListView(
-                spacing=100, expand=True,
+                spacing=100, #expand=True,
                 scroll=ft.ScrollMode.HIDDEN,
-                footer=ft.Row([new_field_button, new_field_tf], margin=ft.Margin.only(top=10)),
+                footer=ft.Row([new_field_button, new_field_tf], margin=ft.Margin.only(top=10), tight=True),
                 on_reorder=reorder_fields,
                 controls=[build_field_ctrl(section_name, field_name, field_value) for field_name, field_value in section_data.items()]
             )
@@ -1250,7 +1267,7 @@ class Settings(ft.View):
                 items=get_tab_items()
             )
 
-        types = ("character", "world", "item")
+        types = ("character", "world", "weapon", "armor", "item", "macguffin")
         
         section_idx = 0
 
@@ -1344,19 +1361,34 @@ class Settings(ft.View):
             on_change=handle_section_change,
             destinations=[
                 ft.NavigationRailDestination(
-                    icon=ft.Icons.PERSON_OUTLINED, 
+                    icon=widget_icons.get('character', ft.Icons.ERROR), 
                     selected_icon=ft.Icon(ft.Icons.PERSON, ft.Colors.PRIMARY),
                     label="Character"
                 ),
                 ft.NavigationRailDestination(
-                    icon=ft.Icons.PUBLIC_OUTLINED, 
+                    icon=widget_icons.get('world', ft.Icons.ERROR), 
                     selected_icon=ft.Icon(ft.Icons.PUBLIC, ft.Colors.PRIMARY),
                     label="World"
                 ),
                 ft.NavigationRailDestination(
-                    icon=ft.Icons.STAR_OUTLINE_ROUNDED, 
-                    selected_icon=ft.Icon(ft.Icons.STAR_ROUNDED, ft.Colors.PRIMARY),
+                    icon=widget_icons.get('weapon', ft.Icons.ERROR), 
+                    selected_icon=ft.Icon(ft.Icons.GAVEL, ft.Colors.PRIMARY),
+                    label="Weapon"
+                ),
+                ft.NavigationRailDestination(
+                    icon=widget_icons.get('armor', ft.Icons.ERROR), 
+                    selected_icon=ft.Icon(ft.Icons.SHIELD, ft.Colors.PRIMARY),
+                    label="Armor"
+                ),
+                ft.NavigationRailDestination(
+                    icon=widget_icons.get('item', ft.Icons.ERROR), 
+                    selected_icon=ft.Icon(ft.Icons.DIAMOND, ft.Colors.PRIMARY),
                     label="Item"
+                ),
+                ft.NavigationRailDestination(
+                    icon=widget_icons.get('macguffin', ft.Icons.ERROR), 
+                    selected_icon=ft.Icon(ft.Icons.STAR_ROUNDED, ft.Colors.PRIMARY),
+                    label="MacGuffin"
                 ),
             ],
         )

@@ -493,7 +493,7 @@ class Story(ft.View):
                             directory_path=directory_path, 
                             story=self, 
                             data=widget_data, 
-                            is_new=True
+                            is_new=False
                         )
 
                         if widget is not None and id != "":

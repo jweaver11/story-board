@@ -243,8 +243,23 @@ class ActiveRail(ft.Container):
                 tooltip="New Items and Equipment for your story", 
             ),  
             shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('weapon', 'error'), ft.Colors.PRIMARY, size=20), content="Weapon", 
+                data="weapon", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('armor', 'error'), ft.Colors.PRIMARY, size=20), content="Armor", 
+                data="armor", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
                 leading=ft.Icon(widget_icons.get('item', 'error'), ft.Colors.PRIMARY, size=20), content="Item", 
                 data="item", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('macguffin', 'error'), ft.Colors.PRIMARY, size=20), content="MacGuffin", 
+                data="macguffin", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="New Items and Equipment for your story"
             ),  
             shad.MenuItem(

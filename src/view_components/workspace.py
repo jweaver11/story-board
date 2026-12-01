@@ -277,7 +277,7 @@ class Workspace(ft.Container):
     def build(self):
 
         # Grab only the visible widgets and sort them by their index
-        visible_widgets: list = [w for w in self.story.widgets.values() if w.data.get('visible', False)]
+        visible_widgets: list = [w for w in self.story.widgets.values() if w.data.get('visible', False) == True]
         sorted_visible_widgets: list = sorted(visible_widgets, key=lambda w: w.data.get('index', 0))
 
         # Current selected index
