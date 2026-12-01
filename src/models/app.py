@@ -92,10 +92,6 @@ class App:
             try:
                 ft.context.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
                 await asyncio.to_thread(google_drive.authenticate)   
-                old_route = ft.context.page.route
-                await ft.context.page.push_route("/loading")
-                await asyncio.sleep(0.2)
-                await ft.context.page.push_route(old_route)
                 
                 ft.context.page.show_dialog(shad.Toast("Google account connected."))
                 self.reload_cloud_button()  # Refresh the cloud button state

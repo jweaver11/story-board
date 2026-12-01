@@ -17,6 +17,7 @@ import os
 import flet_shadcn_ui as shad
 import asyncio
 from styles.tooltip import Tooltip
+from styles.icons import widget_icons
 
 # Class is created in main on program startup
 class ActiveRail(ft.Container):
@@ -134,6 +135,10 @@ class ActiveRail(ft.Container):
         if tag == "canvas":
             self.page.show_dialog(new_canvas_alert_dlg(self.page, self.story))
             return
+        elif tag == "google_doc":
+            if not app.is_cloud_authed():
+                self.page.show_dialog(shad.Toast("Connect to Google Drive to create a new Google Doc", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
 
         hint_text = tag.capitalize().replace("_", " ") + " Name"
         self.new_item_tf.hint_text = hint_text
@@ -192,10 +197,7 @@ class ActiveRail(ft.Container):
 
     def new_item_options(self) -> list[ft.Control]:
 
-        def show_cloud_dialog(e=None):
-            self.page.show_dialog(
-                shad.Toast("Connect to Google Drive to create a new document.", variant=shad.ToastVariant.DESTRUCTIVE)
-            )
+        
 
         return [
             shad.MenuItem(      # Folders
@@ -204,58 +206,55 @@ class ActiveRail(ft.Container):
                 tooltip="Create a new folder to organize your story",
             ), 
             shad.MenuItem(      # Manuscripts
-                leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, ft.Colors.PRIMARY, size=20),
+                leading=ft.Icon(widget_icons.get('google_doc', 'error'), ft.Colors.PRIMARY, size=20),
                 content="Google Doc",
-                trailing=ft.Icon(
-                    ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
-                    tooltip=Tooltip("Connect to Google Drive to create a new document.")),
-                data="google_doc", on_click=self.new_item_clicked if app.is_cloud_authed() else show_cloud_dialog, close_on_click=True,
+                data="google_doc", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip=Tooltip("Create a new google document for text chapters or scenes in your story"),
             ), 
             shad.MenuItem(      # Manuscripts
-                leading=ft.Icon(ft.Icons.DESCRIPTION_OUTLINED, ft.Colors.PRIMARY, size=20),
+                leading=ft.Icon(widget_icons.get('manuscript', 'error'), ft.Colors.PRIMARY, size=20),
                 content="Manuscript",
                 data="manuscript", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new manuscript for text chapters or scenes in your story",
             ), 
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.PERSON_OUTLINED, ft.Colors.PRIMARY, size=20), content="Character",
+                leading=ft.Icon(widget_icons.get('character', 'error'), ft.Colors.PRIMARY, size=20), content="Character",
                 data="character", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new character for your story."
             ),
             shad.MenuItem(      
-                leading=ft.Icon(ft.Icons.LIBRARY_BOOKS_OUTLINED, ft.Colors.PRIMARY, size=20), content="Note", 
+                leading=ft.Icon(widget_icons.get('note', 'error'), ft.Colors.PRIMARY, size=20), content="Note", 
                 data="note", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new note for Ideas, Themes, Research, Points of Interest, etc.",
             ), 
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.VIEW_KANBAN_OUTLINED, ft.Colors.PRIMARY, size=20), content="Kanban",
+                leading=ft.Icon(widget_icons.get('kanban', 'error'), ft.Colors.PRIMARY, size=20), content="Kanban",
                 data="kanban", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new Kanban board for your story."
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.TIMELINE_OUTLINED, ft.Colors.PRIMARY, size=20), content="Plotline",
+                leading=ft.Icon(widget_icons.get('plotline', 'error'), ft.Colors.PRIMARY, size=20), content="Plotline",
                 data="plotline", on_click=self.new_item_clicked, close_on_click=True, 
                 tooltip="Create a new plotline to visualize and expand upon your sequence of events in your story"
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.ACCOUNT_TREE_OUTLINED, ft.Colors.PRIMARY, size=20), content="Plot Chart", 
+                leading=ft.Icon(widget_icons.get('plot_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Plot Chart", 
                 data="plot_chart", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="New Items and Equipment for your story", 
             ),  
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.STAR_OUTLINE_ROUNDED, ft.Colors.PRIMARY, size=20), content="Item", 
+                leading=ft.Icon(widget_icons.get('item', 'error'), ft.Colors.PRIMARY, size=20), content="Item", 
                 data="item", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="New Items and Equipment for your story"
             ),  
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.PUBLIC_OUTLINED, ft.Colors.PRIMARY, size=20), content="World",
+                leading=ft.Icon(widget_icons.get('world', 'error'), ft.Colors.PRIMARY, size=20), content="World",
                 data="world", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new world for your story."
             ),
             shad.MenuItem(
                 content="Map",
-                leading=ft.Icon(ft.Icons.MAP_OUTLINED, ft.Colors.PRIMARY, size=20), 
+                leading=ft.Icon(widget_icons.get('map', 'error'), ft.Colors.PRIMARY, size=20), 
                 trailing=ft.Icon(
                     ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
                     tooltip=Tooltip("Drawing capabilities coming soon.")),
@@ -263,23 +262,23 @@ class ActiveRail(ft.Container):
                 tooltip="Create a new Map to visualize the locations of your story and the layout of your world",
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.CupertinoIcons.COMPASS, ft.Colors.PRIMARY, size=20), content="Radar Chart",
+                leading=ft.Icon(widget_icons.get('radar_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Radar Chart",
                 data="radar_chart", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new world for your story. Choose from templates or create a default world."
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.INSERT_CHART_OUTLINED_OUTLINED, ft.Colors.PRIMARY, size=20), content="Bar Chart",
+                leading=ft.Icon(widget_icons.get('bar_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Bar Chart",
                 data="bar_chart", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new world for your story. Choose from templates or create a default world."
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.LINK_OUTLINED, ft.Colors.PRIMARY, size=20), content="Connection Map", 
+                leading=ft.Icon(widget_icons.get('connection_map', 'error'), ft.Colors.PRIMARY, size=20), content="Connection Map", 
                 data="connection_map", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Visualize the connections between the characters in your story"
             ),  
             shad.MenuItem(
                 content="Canvas Board",
-                leading=ft.Icon(ft.Icons.SPACE_DASHBOARD_OUTLINED, ft.Colors.PRIMARY, size=20), 
+                leading=ft.Icon(widget_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
                 trailing=ft.Icon(
                     ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
                     tooltip=Tooltip("Create a new Canvas Board to organize your panels and plan your story visually (coming soon)")),
@@ -287,7 +286,7 @@ class ActiveRail(ft.Container):
                 disabled=True
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.WEB_OUTLINED, ft.Colors.PRIMARY, size=20), content="Web View", 
+                leading=ft.Icon(widget_icons.get('web_view', 'error'), ft.Colors.PRIMARY, size=20), content="Web View", 
                 data="web_view", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Embed external web content within your story",
                 visible=False
@@ -303,20 +302,20 @@ class ActiveRail(ft.Container):
             ),
             shad.MenuItem(
                 content="Canvas",
-                leading=ft.Icon(ft.Icons.BRUSH_OUTLINED, ft.Colors.PRIMARY, size=20),
+                leading=ft.Icon(widget_icons.get('canvas', 'error'), ft.Colors.PRIMARY, size=20),
                 data="canvas", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new Canvas for sketching, drawing, or visual note taking",
                 disabled=True, visible=False
             ),
             shad.MenuItem(
                 content="Canvas Board",
-                leading=ft.Icon(ft.Icons.SPACE_DASHBOARD_OUTLINED, ft.Colors.PRIMARY, size=20), 
+                leading=ft.Icon(widget_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
                 data="canvas_board", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new Canvas Board to organize your panels and plan your story visually",
                 disabled=True, visible=False
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.SLIDESHOW_OUTLINED, ft.Colors.PRIMARY, size=20), content="Comic Preview", 
+                leading=ft.Icon(widget_icons.get('comic_preview', 'error'), ft.Colors.PRIMARY, size=20), content="Comic Preview", 
                 data="comic_preview", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Preview the panels in your story as a comic strip",
                 disabled=True, visible=False
