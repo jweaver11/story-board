@@ -277,40 +277,49 @@ class ActiveRail(ft.Container):
                 data="connection_map", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Visualize the connections between the characters in your story"
             ),  
-            
+            shad.MenuItem(
+                content="Canvas Board",
+                leading=ft.Icon(ft.Icons.SPACE_DASHBOARD_OUTLINED, ft.Colors.PRIMARY, size=20), 
+                trailing=ft.Icon(
+                    ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
+                    tooltip=Tooltip("Create a new Canvas Board to organize your panels and plan your story visually (coming soon)")),
+                data="canvas_board", on_click=self.new_item_clicked, close_on_click=True,
+                disabled=True
+            ),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.WEB_OUTLINED, ft.Colors.PRIMARY, size=20), content="Web View", 
                 data="web_view", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Embed external web content within your story",
                 visible=False
             ),
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4), visible=False),
             ft.Row(
                 [
                     ft.Text(f"Comic", italic=True),
                     ft.Text("(coming soon)", italic=True, color=ft.Colors.OUTLINE)
                 ], 
-                alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)
+                alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4),
+                visible=False
             ),
             shad.MenuItem(
                 content="Canvas",
                 leading=ft.Icon(ft.Icons.BRUSH_OUTLINED, ft.Colors.PRIMARY, size=20),
                 data="canvas", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new Canvas for sketching, drawing, or visual note taking",
-                disabled=True
+                disabled=True, visible=False
             ),
             shad.MenuItem(
                 content="Canvas Board",
                 leading=ft.Icon(ft.Icons.SPACE_DASHBOARD_OUTLINED, ft.Colors.PRIMARY, size=20), 
                 data="canvas_board", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new Canvas Board to organize your panels and plan your story visually",
-                disabled=True
+                disabled=True, visible=False
             ),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.SLIDESHOW_OUTLINED, ft.Colors.PRIMARY, size=20), content="Comic Preview", 
                 data="comic_preview", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Preview the panels in your story as a comic strip",
-                disabled=True
+                disabled=True, visible=False
             ),
         ]
 

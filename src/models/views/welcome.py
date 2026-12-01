@@ -24,7 +24,7 @@ def create_welcome_view(page: ft.Page) -> ft.View:
         page.show_dialog(shad.Toast("You can access the tutorial anytime in Settings -> Resources"))
 
     text = ft.Text(
-        "Welcome to Story Board", 
+        "Welcome to StoryBoard", 
         theme_style="headlineLarge", 
         weight=ft.FontWeight.W_500,
         expand=1,
