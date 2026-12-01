@@ -456,21 +456,6 @@ class Story(ft.View):
     # Called on story startup to load all our content objects
     def load_widgets(self):
         ''' Loads our content from our content folder inside of our story folder '''
-        from models.widgets.manuscript import Manuscript
-        from models.widgets.note import Note
-        from models.widgets.canvas import Canvas
-        from models.widgets.canvas_board import CanvasBoard
-        from models.widgets.template import Template
-        from models.widgets.plotline import Plotline
-        from models.widgets.map import Map
-        from models.widgets.connection_map import ConnectionMap
-        from models.widgets.bar_chart import BarChart
-        from models.widgets.radar_chart import RadarChart
-        from models.widgets.comic_preview import ComicPreview
-        from models.widgets.plot_chart import PlotChart
-        from models.widgets.kanban import Kanban
-        from models.widgets.web_view import WebView
-        from models.widgets.google_doc import GoogleDoc
 
         # If we are being re-loaded after settings or another story, clear our content so we can load it fresh
         self.widgets.clear()
@@ -498,135 +483,18 @@ class Story(ft.View):
                             widget_data = json.load(f)
                         
                         # Extract the title, directory, and unique widget id
+                        title = widget_data.get('title', 'Untitled Widget')
                         tag = widget_data.get("tag", "")
-                        dir_path = widget_data.get("directory_path", "")
+                        directory_path = widget_data.get("directory_path", "")
                         id = widget_data.get("id", "")
 
-                        widget = None
-
-                        match tag:
-                            case "manuscript": 
-                                widget = Manuscript(     # Create the object in its dict
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "canvas":
-                                widget = Canvas(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "canvas_board":
-                                widget = CanvasBoard(
-                                    widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "note":
-                                widget = Note(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "character":
-                                widget = Template(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "plotline":
-                                widget = Plotline(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "map":
-                                widget = Map(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "world":
-                                widget = Template(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "connection_map":
-                                widget = ConnectionMap(
-                                    widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "item":
-                                widget = Template(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "radar_chart":
-                                widget = RadarChart(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "bar_chart":
-                                widget = BarChart(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "comic_preview":
-                                widget = ComicPreview(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-
-                            case "plot_chart":
-                                widget = PlotChart(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "kanban":
-                                widget = Kanban(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "web_view":
-                                widget = WebView(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case "google_doc":
-                                widget = GoogleDoc(
-                                    title=widget_data.get('title', 'Untitled Manuscript'),
-                                    directory_path=dir_path,
-                                    story=self,
-                                    data=widget_data,
-                                )
-                            case _:
-                                print("Widget tag not valid Tag: ", tag)
+                        widget = self.widget_builder(tag)(
+                            title=title, 
+                            directory_path=directory_path, 
+                            story=self, 
+                            data=widget_data, 
+                            is_new=True
+                        )
 
                         if widget is not None and id != "":
                             self.widgets[id] = widget
@@ -759,10 +627,8 @@ class Story(ft.View):
         )
 
         self.page.show_dialog(dlg)
-        
-    # Called to create a new widget based on tag (document, note, character, etc)
-    async def create_widget(self, title: str, tag: str, directory_path: str=None, data: dict={}, update: bool=True):
-        ''' Creates our new widget based on the tag passed in and directory_path passed in'''
+
+    def widget_builder(self, tag: str) -> callable:
         from models.widgets.manuscript import Manuscript
         from models.widgets.note import Note
         from models.widgets.canvas import Canvas
@@ -779,7 +645,45 @@ class Story(ft.View):
         from models.widgets.web_view import WebView
         from models.widgets.google_doc import GoogleDoc
 
+        match tag:
+            case "manuscript":
+                return Manuscript
+            case "note":
+                return Note
+            case "canvas":
+                return Canvas
+            case "canvas_board":
+                return CanvasBoard
+            case "template" | "world" | "character" | "item" | "weapon" | "armor" | "macguffin":
+                return Template
+            case "plotline":
+                return Plotline
+            case "map":
+                return Map
+            case "connection_map":
+                return ConnectionMap
+            case "bar_chart":
+                return BarChart
+            case "radar_chart":
+                return RadarChart
+            case "comic_preview":
+                return ComicPreview
+            case "plot_chart":
+                return PlotChart
+            case "kanban":
+                return Kanban
+            case "web_view":
+                return WebView
+            case "google_doc":
+                return GoogleDoc
+            case _:
+                print("Invalid widget tag: " + tag)
+                return None
         
+    # Called to create a new widget based on tag (document, note, character, etc)
+    async def create_widget(self, title: str, tag: str, directory_path: str=None, data: dict={}, update: bool=True):
+        ''' Creates our new widget based on the tag passed in and directory_path passed in'''
+
         if directory_path is None:
             directory_path = self.data.get('content_directory_path',  '')
 
@@ -789,49 +693,29 @@ class Story(ft.View):
             ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
+        
+        # Special widgets that need specific handling before creation
         match tag:
-            case "manuscript":
-                widget = Manuscript(title, directory_path, self, data, True)
-            case "note":
-                widget = Note(title, directory_path, self, data, True)
-            case "canvas":
-                d = {'canvas_data': data} if data is not None else None
-                widget = Canvas(title,  directory_path, self, d, True)
-            case "character":
-                data['tag'] = 'character'
-                widget = Template(title, directory_path, self, data, True)
-            case "plotline":
-                widget = Plotline(title, directory_path, self, data, True)
-            case "map":
-                d = {'canvas_data': data} if data is not None else None
-                widget = Map(title, directory_path, self, data, True)
-            case "connection_map":
-                widget = ConnectionMap(title, directory_path, self, data, True)
-            case "world":
-                data['tag'] = 'world'
-                widget = Template(title, directory_path, self, data, True)
-            case "canvas_board":
-                widget = CanvasBoard(title, directory_path, self, data, True)   
-            case "item":
-                data['tag'] = 'item'
-                widget = Template(title, directory_path, self, data, True)
-            case "radar_chart":
-                widget = RadarChart(title, directory_path, self, data, True)
-            case "bar_chart":
-                widget = BarChart(title, directory_path, self, data, True)
-            case "comic_preview":
-                widget = ComicPreview(title, directory_path, self, data, True)
-            case "plot_chart":
-                widget = PlotChart(title, directory_path, self, data, True)
-            case "kanban":
-                widget = Kanban(title, directory_path, self, data, True)
-            case "web_view":
-                widget = WebView(title, directory_path, self, data, True)
-            case "google_doc":
-                widget = GoogleDoc(title, directory_path, self, data, True)
+
+            # Drawing widgets need sizing set
+            case "canvas" | "map":
+                data = {'canvas_data': data} if data is not None else None
+
+            # Template widgets require excplicit tag be set
             case _:
-                widget = None
-                print(f"Error creating widget {title}: Invalid tag {tag}")
+                data['tag'] = tag
+            
+
+        widget = self.widget_builder(tag)(
+            title=title, 
+            directory_path=directory_path, 
+            story=self, 
+            data=data, 
+            is_new=True
+        )
+
+        if not widget:
+            return
 
         # For google doc, make sure creates in cloud before proceeding. 
         if widget and widget.data.get('tag', '') == 'google_doc':
@@ -859,182 +743,26 @@ class Story(ft.View):
             self.tree_view_rail.reload_rail()
 
 
-    
-       
-
     def rebuild_widget(self, widget) -> ft.Control:
         ''' Delcares the widget as a new object to refresh its page reference. '''
-        from models.widgets.manuscript import Manuscript
-        from models.widgets.note import Note
-        from models.widgets.canvas import Canvas
-        from models.widgets.canvas_board import CanvasBoard
-        from models.widgets.template import Template
-        from models.widgets.plotline import Plotline
-        from models.widgets.map import Map
-        from models.widgets.connection_map import ConnectionMap
-        from models.widgets.bar_chart import BarChart
-        from models.widgets.radar_chart import RadarChart
-        from models.widgets.comic_preview import ComicPreview
-        from models.widgets.plot_chart import PlotChart
-        from models.widgets.kanban import Kanban
-        from models.widgets.web_view import WebView
-        from models.widgets.google_doc import GoogleDoc
-
-        tag = widget.data.get('tag', None)
-        new_widget = None
-        match tag:
-            case "manuscript":
-                new_widget = Manuscript(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case "canvas":
-                new_widget = Canvas(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case "note":
-                new_widget = Note(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case "character":
-                new_widget = Template(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case "plotline":
-                new_widget = Plotline(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case "map":
-                new_widget = Map(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case "world":
-                new_widget = Template(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case "connection_map":
-                new_widget = ConnectionMap(
-                    widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case "canvas_board":
-                new_widget = CanvasBoard(
-                    widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-
-            case "item":
-                new_widget = Template(
-                    widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-
-            case "radar_chart":
-                new_widget = RadarChart(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-            case "bar_chart":
-                new_widget = BarChart(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-            case "comic_preview":
-                new_widget = ComicPreview(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-
-            case "plot_chart":
-                new_widget = PlotChart(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-            case "kanban":
-                new_widget = Kanban(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-            case "web_view":
-                new_widget = WebView(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-            case "google_doc":
-                new_widget = GoogleDoc(
-                    title=widget.data.get('title', 'Untitled Manuscript'),
-                    directory_path=widget.data.get('directory_path', self.data['content_directory_path']),
-                    story=self,
-                    data=widget.data,
-                    is_new=widget.is_new
-                )
-                
-            case _:
-                print(f"Error rebuilding widget {widget.data.get('title')}: Invalid tag {tag}")
-
         
+        title = widget.data.get('title', 'Untitled Widget')
+        directory_path = widget.data.get('directory_path', self.data.get('content_directory_path'))
+        tag = widget.data.get('tag', None)
+        data = widget.data
+        is_new = widget.is_new
+
+        new_widget = self.widget_builder(tag)(
+            title=title, 
+            directory_path=directory_path, 
+            story=self, 
+            data=data, 
+            is_new=is_new
+        )
+
+        if not new_widget:
+            print("Error rebuilding widget: " + title)
+            return
 
         self.widgets[new_widget.data.get('id')] = new_widget
 

@@ -20,6 +20,7 @@ from styles.menu_option_style import MenuOptionStyle
 import os
 import flet_shadcn_ui as shad
 from copy import deepcopy
+from styles.icons import widget_icons
 
 
 # Our workspace object that is stored in our story object
@@ -117,24 +118,7 @@ class Workspace(ft.Container):
     def create_widget_tab_ctrl(self, widget: Widget) -> ft.Tab:
 
         # Set our icon based on what type of widget we have
-        match widget.data.get('tag', ''):
-            case "manuscript": icon = ft.Icons.DESCRIPTION_OUTLINED
-            case "canvas": icon = ft.Icons.BRUSH_OUTLINED
-            case "canvas_board": icon = ft.Icons.SPACE_DASHBOARD_OUTLINED
-            case "note": icon = ft.Icons.LIBRARY_BOOKS_OUTLINED
-            case "character": icon = ft.Icons.PERSON_OUTLINE
-            case "connection_map": icon = ft.Icons.LINK_OUTLINED
-            case "plotline": icon = ft.Icons.TIMELINE
-            case "map": icon = ft.Icons.MAP_OUTLINED
-            case "world": icon = ft.Icons.PUBLIC_OUTLINED
-            case "item": icon = ft.Icons.STAR_OUTLINE_ROUNDED
-            case "bar_chart": icon = ft.Icons.INSERT_CHART_OUTLINED 
-            case "radar_chart": icon = ft.CupertinoIcons.COMPASS
-            case "comic_preview": icon = ft.Icons.SLIDESHOW_OUTLINED
-            case "plot_chart": icon = ft.Icons.ACCOUNT_TREE_OUTLINED
-            case "kanban": icon = ft.Icons.VIEW_KANBAN_OUTLINED
-            case "web_view": icon = ft.Icons.WEB_OUTLINED
-            case _: icon = ft.Icons.ERROR_OUTLINE
+        icon = widget_icons.get(widget.data.get('tag', 'error'))
 
         # Set the icon contrl
         tab_icon = ft.Icon(icon, color=widget.data.get('color', ft.Colors.PRIMARY))  

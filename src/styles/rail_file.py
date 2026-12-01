@@ -11,6 +11,7 @@ import math
 from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
+from styles.icons import widget_icons
 
 # Class for items within a tree view on the rail
 class RailFile(ft.GestureDetector):
@@ -23,27 +24,9 @@ class RailFile(ft.GestureDetector):
         
         # Set our widget reference and tag
         self.widget = widget
-        tag = widget.data.get('tag', None)
+        tag = widget.data.get('tag', 'error')
 
-        match tag:
-            case "manuscript": self.icon = ft.Icons.DESCRIPTION_OUTLINED
-            case "google_doc": self.icon = ft.Icons.CLOUD_OUTLINED
-            case "canvas": self.icon = ft.Icons.BRUSH_OUTLINED
-            case "canvas_board": self.icon = ft.Icons.SPACE_DASHBOARD_OUTLINED
-            case "note": self.icon = ft.Icons.LIBRARY_BOOKS_OUTLINED
-            case "character": self.icon = ft.Icons.PERSON_OUTLINED
-            case "plotline": self.icon = ft.Icons.TIMELINE_OUTLINED
-            case "map": self.icon = ft.Icons.MAP_OUTLINED
-            case "world": self.icon = ft.Icons.PUBLIC_OUTLINED
-            case "connection_map": self.icon = ft.Icons.LINK_OUTLINED
-            case "item": self.icon = ft.Icons.STAR_OUTLINE_ROUNDED 
-            case "comic_preview": self.icon = ft.Icons.SLIDESHOW_OUTLINED
-            case "bar_chart": self.icon = ft.Icons.INSERT_CHART_OUTLINED 
-            case "radar_chart": self.icon = ft.CupertinoIcons.COMPASS
-            case "plot_chart": self.icon = ft.Icons.ACCOUNT_TREE_OUTLINED
-            case "kanban": self.icon = ft.Icons.VIEW_KANBAN_OUTLINED
-            case "web_view": self.icon = ft.Icons.WEB_OUTLINED
-            case _: self.icon = ft.Icons.ERROR_OUTLINE
+        self.icon = widget_icons.get(tag)
 
         # Set our text style
         self.text_style = ft.TextStyle(

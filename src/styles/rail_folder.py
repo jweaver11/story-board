@@ -17,6 +17,7 @@ from styles.buttons import PopupMenuButton, PopupMenuItem
 from models.isolated_controls.container import IsolatedContainer
 
 
+
 # Expansion tile for all sub directories (folders) in a directory
 @ft.control
 class RailFolder(ft.Container):
