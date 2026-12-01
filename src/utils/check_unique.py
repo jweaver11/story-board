@@ -28,17 +28,22 @@ def check_story_unique(title: str, id: str) -> bool:
     return not os.path.exists(target) or target == own_dir
 
 
-def check_widget_unique(story, title: str, id: str, tag: str = None) -> bool:
-    ''' True if no other widget with the same tag would get the same filename ("<tag> <safe title>.json") '''
+def _dir_key(path: str) -> str:
+    return os.path.normcase(os.path.normpath(path or ""))
+
+
+def check_widget_unique(story, title: str, id: str, tag: str, directory: str) -> bool:
+    ''' True if no other widget in this directory would get the same filename ("<tag> <safe title>.json"). The same name and tag may repeat in different directories '''
     new_key = _key(title)
     if not new_key:
         return False
 
+    target = _dir_key(directory)
     for widget in story.widgets.values():
         if widget.data.get('id') == id:
             continue
-        if tag is not None and widget.data.get('tag') != tag:
+        if widget.data.get('tag') != tag:
             continue
-        if _key(widget.data.get('title', '')) == new_key:
+        if _dir_key(widget.data.get('directory_path')) == target and _key(widget.data.get('title', '')) == new_key:
             return False
     return True

@@ -173,7 +173,7 @@ class ActiveRail(ft.Container):
             await self.story.create_widget(title, tag)
             
 
-        self.page.pop_dialog()  
+        
 
             
     # Called when new character button or menu option is clicked

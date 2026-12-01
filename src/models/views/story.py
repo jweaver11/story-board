@@ -783,10 +783,10 @@ class Story(ft.View):
         if directory_path is None:
             directory_path = self.data.get('content_directory_path',  '')
 
-        # Widgets of the same tag share a filename pattern, so titles must be unique per tag
+        # Widgets in the same folder share a filename pattern, so titles must be unique per tag within a folder
         from utils.check_unique import check_widget_unique
-        if not check_widget_unique(self, title, None, tag):
-            ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+        if not check_widget_unique(self, title, None, tag, directory_path):
+            ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
         match tag:

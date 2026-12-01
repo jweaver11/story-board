@@ -158,12 +158,25 @@ class Widget(ft.Container):
             self.page.show_dialog(SnackBar(f"Error deleting file {old_file_path}: {e}"))
             return False
         
+    def is_name_free(self, title: str, directory: str) -> bool:
+        ''' True if no other widget with our tag and this safe title lives in the directory (same filename). Shows a toast if not '''
+        from utils.check_unique import check_widget_unique
+        if check_widget_unique(self.story, title, self.data.get('id'), self.data.get('tag'), directory):
+            return True
+        tag = str(self.data.get('tag', 'widget')).replace('_', ' ')
+        ft.context.page.show_dialog(shad.Toast(f"A {tag} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
+        return False
+
     # Called when moving widget files
     async def move_file(self, new_directory: str) -> bool:
         ''' Deletes our old file and updates our directory, then saves the new file there '''
 
         # If didn't move, don't run logic
         if new_directory == self.data.get('directory_path', ''):
+            return False
+
+        # The destination may already hold a widget with our tag and name
+        if not self.is_name_free(self.data.get('title', ''), new_directory):
             return False
 
         ft.context.page.show_dialog(shad.Toast(f"Moving {self.data.get('title', '')}..."))
@@ -347,16 +360,9 @@ class Widget(ft.Container):
     # Called when submitting our textfield.
     async def submit_rename(self, e: ft.Event[ft.TextField]):
         ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''          
-
-        from utils.check_unique import check_widget_unique
-
-        name = return_safe_name(e.control.value)
-
-        # Widgets of the same tag share a filename pattern, so the new title must be unique per tag
-        if not check_widget_unique(self.story, name, self.data.get('id'), self.data.get('tag')):
-            e.page.show_dialog(shad.Toast(f"A {str(self.data.get('tag', 'widget')).replace('_', ' ')} named '{name}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+        name = e.control.value.strip()
+        if not self.is_name_free(name, self.data.get('directory_path')):
             return
-                                                
         # Update our live title, and associated data
         if await self.delete_file():
             self.update_data(**{'title': name})   # Update our data with the new title and key

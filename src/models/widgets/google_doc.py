@@ -43,16 +43,15 @@ class GoogleDoc(Widget):
             ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to rename {self.data.get('title', '')}", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
-        # Make sure the new title is unique before touching the cloud copy
-        from utils.check_unique import check_widget_unique
-        if not check_widget_unique(self.story, return_safe_name(e.control.value), self.data.get('id'), self.data.get('tag')):
-            ft.context.page.show_dialog(shad.Toast(f"A Google Doc with the title {e.control.value} already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+        # Make sure the new title is unique in this folder before touching the cloud copy
+        if not self.is_name_free(return_safe_name(e.control.value), self.data.get('directory_path')):
             return
 
         # Run the cloud rename first. If we have errors, cancel the rename
         ft.context.page.show_dialog(shad.Toast(f"Renaming {self.data.get('title', '')} in Google Drive..."))
-        title = return_safe_name(e.control.value)
-        result, error = await self.run_cloud_action('rename', title=title)
+        title = e.control.value.strip()
+        safe_title = return_safe_name(e.control.value)
+        result, error = await self.run_cloud_action('rename', title=safe_title)
         if not result:
             ft.context.page.show_dialog(shad.Toast(f"Error renaming {self.data.get('title', '')} in the cloud: {error}"))
             return
@@ -102,6 +101,10 @@ class GoogleDoc(Widget):
 
         # If didn't move, don't run logic
         if new_directory == self.data.get('directory_path', ''):
+            return False
+
+        # The destination may already hold a doc with our name, so check before touching the cloud
+        if not self.is_name_free(self.data.get('title', ''), new_directory):
             return False
 
         if not app.is_cloud_authed():
