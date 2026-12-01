@@ -4,52 +4,22 @@ StoryBoard is a passion project for authors and illustrators to visualize, organ
 Also useful for D&D Campaign tracking.
 
 ## Features & Tech
-- Folder Organization System (Binder/Tree View)
-- Manuscript Text Editor (Flutter Quill extension)
-- Canvas Drawing capabilities
-- Notecard widget for ideas, themes, etc.
-- Plotline & Timeline visualization
-- Canvas Boards for sketches and live updates on progress for illustrations
-- Map and location creation
-- Item, weapon, and armor creation
-- Plot Chart with node system for alternate plot visualization
-- Comic Preview to see your illustrations stitched together as a finished product
-- Character Relationship Map for visualizing how characters are connected to other characters in your story
-- Kanban boards with editable columns and cards
-- Character (and template) creation
-- World (and template) creation
-- Radar and bar charts for power scaling and changes in physical growth throughout a story's progression
-- Tab system workspace for all widgets in your story
-
-In Settings > Templates, customize the character, world, and item templates used
-for new widgets. Add or remove fields and sections, drag fields or use the
-section arrows to reorder them, or reset each template to its defaults. Existing widgets are not changed.
-Older settings retain their saved templates; the active legacy template (or
-Default when none is active) becomes the editable template.
-Pushing or pulling settings through Google Drive also syncs all three editable
-templates. Pulling settings replaces the local templates.
-In a Kanban widget, add columns with **Add Column**; each starts with one card.
-Use each column's menu to add cards, set its color, or delete it. Edit column titles and card values directly;
-card chips toggle strikethrough or delete cards. Drag a column or card to
-reorder it. Changes are saved with the widget.
-Google Drive sign-in is saved on the device; expired access tokens are refreshed
-automatically when cloud features are used. Reconnect if access is revoked.
-Story sync replaces the destination's content JSON and mirrors content folders;
-non-JSON files are preserved. The story metadata JSON is also synced so the
-story can be discovered on another device. Google Doc widget JSON is synced
-like other widgets. Sync only uploads/replaces JSON files and never deletes other files.
-New Google Doc widgets create a blank Google Doc in the cloud folder matching the widget's JSON; moving a widget moves its doc, and each push re-files any doc that is out of place.
-Push from the device with the latest changes, then pull on the other device;
-sync does not merge changes or resolve conflicts. Drive access remains limited
-to files the app can access. Non-JSON assets are not transferred between
-devices. Keep backups before overwriting a story, especially if both devices
-have been edited independently.
-Google credentials are encrypted on disk using a key in the operating system
-credential store (Windows Credential Locker, macOS Keychain, or Linux Secret
-Service). Linux requires an available, unlocked Secret Service keyring. Existing
-plaintext credentials are migrated when first loaded; if the credential store is
-unavailable, migration fails and the original file remains until it can succeed.
-Backups of the old plaintext file should be removed separately.
+- Google Drive / Cloud collaboration, including creating Google Docs and backing up your story.
+- Widget based item creation for Story elements.
+- Tab system workspace for all widgets in your story.
+- Manuscript Text Editor.
+- Create Characters, Worlds, Items, Weapons, etc. using built in templates, or create your own templates.
+- Note taking widget with notecards for ideas and research.
+- Plotline visualization in Timeline and Node connection formats.
+- Connection maps to visualize connections of elements in your story - usually characters.
+- Kanban boards for story planning and progress tracking
+- Charts for tracking and visualizing power scaling and growth throughout a story's progression.
+- Map and location creation with drawing capabilities (coming soon).
+- Canvas Boards for sketches and live updates on progress for illustrations (coming soon).
+- Folder Organization System.
+- Smooth, visually pleasing animations.
+- Many color and organization settings.
+- Offline editing.
 
 <p align="center">
   <img src="images/Screenshot%201.png" alt="Screenshot 1 of the StoryBoard app" width="700">
