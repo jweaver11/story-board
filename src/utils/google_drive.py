@@ -42,6 +42,18 @@ GOOGLE_DOC_MIME = "application/vnd.google-apps.document"
 JSON_MIME = "application/json"
 SETTINGS_FILE_NAME = "settings.json"
 STORIES_FOLDER_NAME = "stories"
+WARNING_FILE_NAME = "WARNING.txt"
+WARNING_TEXT = (
+    "DO NOT RENAME, MOVE, OR DELETE ANY FILES OR FOLDERS IN THIS 'StoryBoard' FOLDER.\n"
+    "\n"
+    "Everything in here belongs to the StoryBoard app and is found by its exact names and locations. "
+    "Changing anything directly in Google Drive can break syncing, hide your stories, or cause lost work.\n"
+    "\n"
+    "To rename, move, or delete a story, a widget, a folder, or a Google Doc, use the StoryBoard app. "
+    "It updates your local copy and this cloud copy together.\n"
+    "\n"
+    "This file is recreated automatically if it is removed.\n"
+)
 
 TOKEN_FILE_NAME = "google_token.json"
 TOKEN_PATH = os.path.join(APP_DATA_PATH, TOKEN_FILE_NAME)
@@ -264,6 +276,11 @@ def authenticate() -> bool:
         expiry=expiry,
     )
     _save_credentials(creds, allow_key_creation=True)
+    try:
+        service = _service()
+        _ensure_warning(service, _find_root(service) or _create_folder(service, DRIVE_FOLDER_NAME, None))
+    except Exception as error:
+        print(f"Connected, but could not prepare the StoryBoard folder: {error}")
     return True
 
 
@@ -319,6 +336,21 @@ def _find_root(service) -> str | None:
     return files[0]["id"] if files else None
 
 
+def _ensure_warning(service, root_id: str | None) -> None:
+    ''' Makes sure WARNING.txt exists in the StoryBoard root. Never raises: a missing warning must not break a sync '''
+    if not root_id:
+        return
+    try:
+        q = (f"'{root_id}' in parents and name = '{WARNING_FILE_NAME}' "
+             f"and mimeType != '{FOLDER_MIME}' and trashed = false")
+        if service.files().list(q=q, fields="files(id)", pageSize=1).execute().get("files", []):
+            return
+        media = MediaIoBaseUpload(io.BytesIO(WARNING_TEXT.encode("utf-8")), mimetype="text/plain", resumable=False)
+        service.files().create(body={"name": WARNING_FILE_NAME, "parents": [root_id]}, media_body=media, fields="id").execute()
+    except Exception as error:
+        print(f"Could not create {WARNING_FILE_NAME}: {error}")
+
+
 def _create_folder(service, name: str, parent_id: str | None) -> str:
     body = {"name": name, "mimeType": FOLDER_MIME}
     if parent_id:
@@ -372,6 +404,7 @@ def push_settings(settings_data: dict) -> int:
     service = _service()
     children = _list_all(service)
     root_id = _find_root(service) or _create_folder(service, DRIVE_FOLDER_NAME, None)
+    _ensure_warning(service, root_id)
     _upload_settings(service, children, root_id, settings_data)
     return 1
 
@@ -530,6 +563,7 @@ def push_story(story_dir: str, content_dir: str | None = None, metadata_name: st
     files, dirs = _local_content(_content_path(story_dir, content_dir))
     service = _service()
     root_id = _find_root(service) or _create_folder(service, DRIVE_FOLDER_NAME, None)
+    _ensure_warning(service, root_id)
     children = {root_id: _list_children(service, root_id)}
     stories_id = _ensure_folder(service, children, root_id, STORIES_FOLDER_NAME)
     children[stories_id] = _list_children(service, stories_id)
@@ -705,6 +739,7 @@ def pull_settings() -> dict:
     ''' Downloads the cloud settings. Raises FileNotFoundError if none were pushed yet '''
     service = _service()
     root_id = _find_root(service)
+    _ensure_warning(service, root_id)
     settings_data = _get_settings(service, _list_all(service), root_id) if root_id else None
     if settings_data is None:
         raise FileNotFoundError("No settings were found in your Google Drive. Push your settings first.")
@@ -715,6 +750,7 @@ def pull_story(story_dir: str, content_dir: str | None = None) -> int:
     ''' Replaces local content JSON and story metadata, preserving other files. '''
     service = _service()
     root_id = _find_root(service)
+    _ensure_warning(service, root_id)
     story_name = os.path.basename(os.path.normpath(story_dir))
     roots = _list_children(service, root_id) if root_id else []
     stories = [i for i in roots if i["name"] == STORIES_FOLDER_NAME and i["mimeType"] == FOLDER_MIME]
@@ -797,6 +833,7 @@ def list_cloud_stories() -> list[dict]:
     '''
     service = _service()
     root_id = _find_root(service)
+    _ensure_warning(service, root_id)
     if root_id is None:
         return []
     stories_id = next(iter(service.files().list(
