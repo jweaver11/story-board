@@ -281,21 +281,6 @@ class Widget(ft.Container):
         # Run animation to width of 0
         self.sidebar.width = 0
         self.sidebar.update()
-
-    # Opens the widget settings menu for the current widget and scrolls to that section
-    async def open_widget_settings(self, e: ft.Event=None):
-        from models.app import app
-        app.settings.selected_index = 1
-        widget_type = self.data.get('tag', '')
-        await self.page.push_route("/settings")
-
-        # Scroll to this specific widget
-        await app.settings.body_container.content.scroll_to(scroll_key=widget_type, duration=1200)
-
-
-
-        
-
     
 
     # Called to show the widget in the workspace
