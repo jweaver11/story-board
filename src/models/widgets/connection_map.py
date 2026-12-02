@@ -13,6 +13,7 @@ from styles.colors import colors
 from constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT
 import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
+from styles.icons import widget_icons
 
 NODE_STACK_PADDING = 125
 
@@ -201,7 +202,7 @@ class ConnectionMap(Widget):
                                 close_popovers()
         
                         except Exception:
-                            pass
+                            pass 
         
                 # Sets a canvas as our image
                 async def set_canvas_as_image(e=None):
@@ -378,24 +379,8 @@ class ConnectionMap(Widget):
         def build_content(self) -> ft.Container:
 
             def get_icon() -> ft.Icon:
-                match self.ref_widget.data.get('tag'):
-                    case "manuscript": return ft.Icons.DESCRIPTION_OUTLINED
-                    case "canvas": return ft.Icons.BRUSH_OUTLINED
-                    case "canvas_board": return ft.Icons.SPACE_DASHBOARD_OUTLINED
-                    case "note": return ft.Icons.LIBRARY_BOOKS_OUTLINED
-                    case "character": return ft.Icons.PERSON_OUTLINE
-                    case "connection_map": return ft.Icons.LINK_OUTLINED
-                    case "plotline": return ft.Icons.TIMELINE
-                    case "map": return ft.Icons.MAP_OUTLINED
-                    case "world": return ft.Icons.PUBLIC_OUTLINED
-                    case "item": return ft.Icons.STAR_OUTLINE_ROUNDED
-                    case "bar_chart": return ft.Icons.INSERT_CHART_OUTLINED 
-                    case "radar_chart": return ft.CupertinoIcons.COMPASS
-                    case "comic_preview": return ft.Icons.SLIDESHOW_OUTLINED
-                    case "plot_chart": return ft.Icons.ACCOUNT_TREE_OUTLINED
-                    case "kanban": return ft.Icons.VIEW_KANBAN_OUTLINED
-                    case "web_view": return ft.Icons.WEB_OUTLINED
-                    case _: return ft.Icons.ERROR_OUTLINE
+                return widget_icons.get(self.ref_widget.data.get('tag', 'error'))
+                
 
             # Builds the title of the widget node that allows for renaming and dragging
             def build_title() -> ft.GestureDetector:
@@ -434,7 +419,10 @@ class ConnectionMap(Widget):
                     ft.Column([ 
                         build_title(),  
                         ft.Divider(ft.Colors.SURFACE_CONTAINER_LOW, 2, 6, trailing_indent=6),
-                        ft.Container(ft.Image(self.ref_widget.data.get('thumbnail'), 100, 100, expand=True), expand=True, width=100, height=100) if self.ref_widget.data.get('thumbnail') else ft.Icon(get_icon(), self.ref_widget.data.get('color'), size=100),
+                        ft.Container(
+                            ft.Image(
+                                self.ref_widget.data.get('thumbnail'), 100, 100, expand=True, gapless_playback=True
+                            ), expand=True, width=100, height=100) if self.ref_widget.data.get('thumbnail') else ft.Icon(get_icon(), self.ref_widget.data.get('color'), size=100),
                                         
                     ], expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=0, ),
                     border_radius=8,

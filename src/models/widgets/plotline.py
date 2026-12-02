@@ -75,8 +75,6 @@ class Plotline(Widget):
         self.plot_point_stack: ft.Stack     # Stack that holds all our plot points on the plotline
         self.divisions_stack: ft.Stack   # Stack that holds all our divisions on the plotline
 
-        # Sidebar elements
-        self.events_column: ft.Column  # Column that holds all our events (plot points and markers) in the sidebar
 
     class PlotlineMarker(ft.Column):
 

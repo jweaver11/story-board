@@ -315,13 +315,7 @@ class PlotlinePlotPoint(MiniWidget):
         if self.widget.visible_mw_id == self.data.get('id', ''):
             self.sidebar_title.value = new_title
             self.sidebar_title.update()
-        # Update our event title in the sidebar if plotline is showing info
-        elif self.widget.showing_info:
-            for ctrl in self.widget.events_column.controls:
-                if ctrl.data == self.data.get('id', ''):
-                    ctrl.controls[0].value = new_title
-                    ctrl.controls[0].update()
-                    break
+        
         self.plotline_title_tf.value = new_title
         self.plotline_title_tf.update()
 
@@ -335,13 +329,7 @@ class PlotlinePlotPoint(MiniWidget):
             if self.widget.visible_mw_id == self.data.get('id', ''):
                 self.description_tf.value = new_description
                 self.description_tf.update()
-            # Update our event title in the sidebar if plotline is showing info
-            elif self.widget.showing_info:
-                for ctrl in self.widget.events_column.controls:
-                    if ctrl.data == self.data.get('id', ''):
-                        ctrl.controls[1].value = new_description
-                        ctrl.controls[1].update()
-                        break
+            
             # Make sure our description on the stack matches if our sidebar description was updated
             self.plotline_description_tf.value = new_description
             self.plotline_description_tf.update()
