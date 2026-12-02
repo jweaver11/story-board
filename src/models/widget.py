@@ -12,7 +12,6 @@ import json
 from styles.colors import dark_gradient
 from styles.colors import colors
 from styles.snack_bar import SnackBar
-from styles.menu_option_style import MenuOptionStyle
 import flet.canvas as cv
 import asyncio
 import uuid

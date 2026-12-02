@@ -10,7 +10,6 @@ import asyncio
 import uuid
 from styles.text_fields import TextField
 from styles.snack_bar import SnackBar
-from styles.menu_option_style import MenuOptionStyle
 import flet_shadcn_ui as shad
 
 MANUSCRIPT_WIDTH = 820

@@ -5,7 +5,6 @@ from models.views.story import Story
 from models.widget import Widget
 from models.app import app
 from styles.text_fields import TextField, UnderlinedTextField, NoLabelTextField
-from styles.menu_option_style import MenuOptionStyle
 import asyncio
 from styles.colors import colors
 import flet_shadcn_ui as shad

@@ -8,7 +8,7 @@ import flet as ft
 from models.app import app
 from models.views.story import Story
 from utils.load_directory import load_directory_controls
-from styles.menu_option_style import MenuOptionStyle
+from styles.menu_item import MenuItemButton
 from models.isolated_controls.column import IsolatedColumn
 from models.isolated_controls.list_view import IsolatedListView
 from utils.new_canvas import new_canvas_alert_dlg

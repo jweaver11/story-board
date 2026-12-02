@@ -18,8 +18,11 @@ from styles.colors import dark_gradient
 from concurrent.futures import ThreadPoolExecutor
 import time
 import flet_shadcn_ui as shad
+from styles.menu_item import MenuItemButton, MenuDivider
+from constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
 
 RAIL_RESIZER_WIDTH = 6
+
 
  
 class Story(ft.View):
@@ -778,18 +781,36 @@ class Story(ft.View):
         self.blocker.visible = False
         self.blocker.update()
 
-    def open_menu(self):
-        # TODO: 
+    # Opens the context menu at the specified position
+    def open_context_menu(self, menu_items: list=[]):
+
+        # Show the context menu and its closer, and adjust the position based on the context_menu_position
         self.context_menu.visible = True
+        self.context_menu_closer.visible = True
         self.context_menu.left = self.context_menu_position.x
         self.context_menu.top = self.context_menu_position.y
-        self.context_menu_closer.visible = True
+
+        # Clamp the position to ensure the context menu stays within the viewport
+        self.context_menu.left = min(self.context_menu.left, self.page.width - MAX_CONTEXT_MENU_WIDTH)
+        self.context_menu.top = min(self.context_menu.top, self.page.height - MAX_CONTEXT_MENU_HEIGHT)
+        
+        # Build the content based on the passed in items
+        self.context_menu.content = ft.Column(
+            controls=menu_items,
+            spacing=0,
+            #scroll=ft.ScrollMode.AUTO, 
+            tight=True,
+            
+        )
+
+        # Apply the changes
         self.context_menu.update()
         self.context_menu_closer.update()
-        return
+        
+       
 
     # Close the menu
-    def close_menu(self, e=None):
+    def close_context_menu(self, e=None):
         self.context_menu.visible = False
         self.context_menu_closer.visible = False
         self.context_menu.update()
@@ -899,25 +920,41 @@ class Story(ft.View):
         def set_context_menu_coords(e: ft.HoverEvent):
             self.context_menu_position = e.global_position
 
-        self.context_menu = ft.Container(ft.Text("Context Menu"), visible=False)
+        # Build our context menu
+        self.context_menu = ft.Container(
+            #ft.Containerft.MenuItemButton("Context Menu", on_click=self.close_context_menu), 
+            visible=False,
+            padding=ft.Padding.all(CONTEXT_MENU_PADDING),
+            border_radius=4,
+            shadow=ft.BoxShadow(1, 1, ft.Colors.SURFACE),
+            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+            bgcolor="#020817",
+            min_width=0,
+            min_height=0,
+            #max_width=MAX_CONTEXT_MENU_WIDTH,
+            max_height=MAX_CONTEXT_MENU_HEIGHT,
+        )
+
+        # Handler for closing the menu when its open
+        self.context_menu_closer = ft.GestureDetector(
+            left=0, top=0, right=0, bottom=0,
+            on_tap=self.close_context_menu,
+            on_secondary_tap=self.close_context_menu,
+            visible=False
+        )
+
+        # Tracker for context menu position
         self.context_menu_position_tracker = ft.GestureDetector(
             expand=True,
             hover_interval=20,
             on_hover=set_context_menu_coords,
-            
-        )
-        self.context_menu_closer = ft.GestureDetector(
-            left=0, top=0, right=0, bottom=0,
-            on_tap=self.close_menu,
-            on_secondary_tap=self.close_menu,
-            visible=False
         )
 
-        self.page.overlay.extend([
-            ft.TransparentPointer(self.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
-            self.context_menu_closer,
-            self.context_menu
-        ])
+        #self.page.overlay.extend([
+            #ft.TransparentPointer(self.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
+            #self.context_menu_closer,
+            #self.context_menu
+        #])
 
         self.page.update()  # Apply page styling
     

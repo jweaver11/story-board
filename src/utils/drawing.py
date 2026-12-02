@@ -6,7 +6,6 @@ from styles.snack_bar import SnackBar
 from io import BytesIO
 from PIL import Image
 import asyncio
-from styles.menu_option_style import MenuOptionStyle
 from models.dataclasses.canvas_shape import CanvasShape    
 from styles.text_fields import TextField
 import time

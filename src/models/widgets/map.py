@@ -21,7 +21,7 @@ import base64
 from io import BytesIO
 from PIL import Image
 import asyncio
-from styles.menu_option_style import MenuOptionStyle
+from styles.menu_item import MenuItemButton
 from models.dataclasses.canvas_shape import CanvasShape
 from styles.text_fields import TextField
 import time
@@ -219,7 +219,7 @@ class Map(Widget):
             self.stop_highlight()
 
         # Returns our options for our label
-        def get_label_options(self) -> list[MenuOptionStyle]:
+        def get_label_options(self) -> list[MenuItemButton]:
 
             # Changes our label text color in data, on our tf, and updates
             def change_label_color(e: ft.Event[ft.MenuItemButton]):

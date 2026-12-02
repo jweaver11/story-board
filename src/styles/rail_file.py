@@ -1,6 +1,6 @@
 import flet as ft
 from models.widget import Widget
-from styles.menu_option_style import MenuOptionStyle
+from styles.menu_item import MenuItemButton, MenuDivider, MenuPopupMenuButton
 from styles.rail_folder import RailFolder
 from models.app import app
 from styles.colors import colors
@@ -44,6 +44,7 @@ class RailFile(ft.GestureDetector):
             on_enter = self._highlight,
             on_exit = self._stop_highlight,
             on_tap = self.widget.show_widget,
+            on_secondary_tap = lambda: self.widget.story.open_context_menu(self.get_menu_options()),
             mouse_cursor = ft.MouseCursor.CLICK,
         )
 
@@ -58,42 +59,6 @@ class RailFile(ft.GestureDetector):
             self.update()
             await self.edit_title_tf.focus()
 
-        async def handle_delete(e=None):
-            
-            async def _delete_confirmed(_=ft.Event):
-                ''' Deletes the widget after confirmation '''
-
-                # Delete file, remove from dict
-                if await self.widget.delete_file():
-                    self.widget.story.widgets.pop(self.widget.data.get('id', ''), None)   # Remove ourselves from the story's widgets
-                else:
-                    self.page.pop_dialog()
-                    self.page.show_dialog(SnackBar("Error deleting file. Please try again."))
-                    return
-
-                if self.widget.data.get('visible', False) == True:
-                    await self.widget.story.workspace.remove_widget_from_workspace(self.widget)  # Remove ourselves from the workspace if we were visible
-
-                self.parent.controls.remove(self)  # Remove ourselves from the rail
-                self.parent.update()
-
-                self.page.pop_dialog()
-
-            
-
-            # Append an overlay to confirm the deletion
-            dlg = ft.AlertDialog(
-                title=ft.Text(f"Are you sure you want to delete {self.widget.data.get('title', '')} forever? This cannot be undone!", weight=ft.FontWeight.BOLD),
-                alignment=ft.Alignment.CENTER,
-                title_padding=ft.Padding.all(25),
-                actions=[
-                    ft.TextButton("Cancel", on_click=lambda: self.page.pop_dialog(), style=ft.ButtonStyle(mouse_cursor="click")),
-                    ft.TextButton("Delete", on_click=_delete_confirmed, style=ft.ButtonStyle(color=ft.Colors.ERROR, mouse_cursor="click")),
-                ]
-            )
-
-            self.page.show_dialog(dlg)
-
         file_path = os.path.join(
             self.widget.data.get('directory_path', ''),
             f"{self.widget.data.get('id', '')}.json",
@@ -102,6 +67,8 @@ class RailFile(ft.GestureDetector):
         def toggle_color_popover(e=None):
             color_popover.open = not color_popover.open
             color_popover.update()
+
+        
 
         return [
             color_popover := shad.Popover(
@@ -131,6 +98,38 @@ class RailFile(ft.GestureDetector):
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), content=f"Delete {self.widget.data.get('title')}", 
                 on_click=self.widget.delete_clicked, close_on_click=True, 
             ),   
+        ]
+
+        # Old menu styling
+        return [
+            MenuPopupMenuButton(
+                content=ft.Row([
+                    ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.widget.data.get('color', 'primary'), size=20),
+                    ft.Text("Color", expand=True), 
+                    ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)
+                ]),
+                items=[ft.PopupMenuItem("Red"), ft.PopupMenuItem("Green"), ft.PopupMenuItem("Blue")]
+            ),
+            MenuDivider(),
+            MenuItemButton(
+                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.widget.data.get('color', 'primary'), size=20), 
+                content=f"Rename {self.widget.data.get('title')}", 
+                on_click=handle_rename, 
+            ),
+                        
+            MenuDivider(),
+            MenuItemButton(
+                leading=ft.Icon(ft.Icons.FILE_DOWNLOAD_OUTLINED, self.widget.data.get('color', 'primary'), size=20), 
+                content=f"Export {self.widget.data.get('title')}", data=file_path,
+                on_click=self.widget.story.handle_export,
+                visible=self.widget.data.get('tag', '') == 'canvas' or self.widget.data.get('tag', '') == 'manuscript',
+            ),
+            MenuDivider(visible=self.widget.data.get('tag', '') == 'canvas' or self.widget.data.get('tag', '') == 'manuscript'),
+            MenuItemButton(
+                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), 
+                content=f"Delete {self.widget.data.get('title')}", 
+                on_click=self.widget.delete_clicked, 
+            ),
         ]
 
     # Called when hovering mouse over a tree view item
@@ -193,7 +192,6 @@ class RailFile(ft.GestureDetector):
                     on_click=self.widget.show_widget,
                     padding=ft.Padding.symmetric(vertical=2),
                 ),
-                
                 items=self.get_menu_options(),
                 open_on_long_press=True if ft.context.page.platform.is_mobile() else False, 
             ),

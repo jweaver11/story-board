@@ -21,6 +21,7 @@ Also useful for D&D Campaign tracking.
 - Many color and organization settings.
 - Offline editing.
 
+# Gallery
 <p align="center">
   <img src="images/Screenshot%206.png" alt="Screenshot 6 of the StoryBoard app" width="700">
   <img src="images/Screenshot%207.png" alt="Screenshot 7 of the StoryBoard app" width="700">

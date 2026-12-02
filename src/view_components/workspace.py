@@ -16,7 +16,6 @@ from models.isolated_controls.row import IsolatedRow
 from models.isolated_controls.column import IsolatedColumn
 from models.isolated_controls.tab_bar_view import IsolatedTabBarView
 import asyncio
-from styles.menu_option_style import MenuOptionStyle
 import os
 import flet_shadcn_ui as shad
 from copy import deepcopy

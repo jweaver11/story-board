@@ -5,7 +5,6 @@
 import flet as ft
 from models.views.story import Story
 from models.widget import Widget
-from styles.menu_option_style import MenuOptionStyle
 from models.app import app
 from utils.safe_string_checker import return_safe_name
 from styles.text_fields import TextField
