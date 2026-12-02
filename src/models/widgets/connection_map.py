@@ -679,12 +679,12 @@ class ConnectionMap(Widget):
                 
         # Highlight the node
         async def _highlight_icon(self, e: ft.PointerEvent):
-            e.control.content.content.shadow = ft.BoxShadow(4, 4, ft.Colors.with_opacity(0.5, self.color))
+            e.control.content.content.controls[0].shadow = ft.BoxShadow(4, 4, ft.Colors.with_opacity(0.5, self.color))
             e.control.update()
 
         # Stop highlighting the node
         async def _stop_highlight_icon(self, e: ft.PointerEvent):
-            e.control.content.content.shadow = None
+            e.control.content.content.controls[0].shadow = None
             e.control.update()
 
         def set_position(self, update=True):
