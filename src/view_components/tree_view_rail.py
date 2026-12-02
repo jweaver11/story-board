@@ -20,7 +20,7 @@ from styles.tooltip import Tooltip
 from styles.icons import widget_icons
 
 # Class is created in main on program startup
-class ActiveRail(ft.Container):
+class TreeViewRail(ft.Container):
     
     # Constructor
     def __init__(self, story: Story):

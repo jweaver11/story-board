@@ -784,7 +784,7 @@ class Story(ft.View):
     def build(self) -> list[ft.Control]:
         ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
         from view_components.menu_bar import MenuBar
-        from view_components.tree_view_rail import ActiveRail
+        from view_components.tree_view_rail import TreeViewRail
         from view_components.workspace import Workspace
         from models.app import app
         from models.isolated_controls.row import IsolatedRow
@@ -837,7 +837,7 @@ class Story(ft.View):
 
         # Create our menubar, workspaces rail, active rail, and workspace objects
         self.menubar = MenuBar(self)
-        self.tree_view_rail = ActiveRail(self) 
+        self.tree_view_rail = TreeViewRail(self) 
         self.workspace = Workspace(self)  
 
         def show_drag_handle(e):

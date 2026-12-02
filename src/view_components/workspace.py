@@ -50,6 +50,16 @@ class Workspace(ft.Container):
         # State variables
         self.placeholder_visible: bool = False  # True if we have no widgets in the workspace and are showing a placeholder tab to prevent errors
 
+    # Removes all widgets from workspace (used in tutorial)
+    def clear_workspace(self, update: bool=True):
+        self.tab_bar.tabs.clear()
+        self.tab_view.controls.clear()
+        self.tab_bar.tabs.append(self.create_placeholder_tab_ctrl())
+        self.tab_view.controls.append(self.create_placeholder_tab_ctrl())
+        self.placeholder_visible = True
+        if update:
+            self.update()
+
     # Returns the active widget in the workspace as a reference
     def get_active_widget(self) -> Widget:
         if not self.tab_view.controls or self.tabs.selected_index is None or self.tabs.selected_index >= len(self.tab_view.controls):
