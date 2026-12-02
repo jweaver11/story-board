@@ -57,11 +57,6 @@ class App:
 
     def is_cloud_authed(self) -> bool:
         ''' Returns True if the app is authenticated with the cloud (Google Drive) '''
-        #results = ft.context.page.run_task(ft.Connectivity().get_connectivity)
-        #online = any(r != ft.ConnectivityType.NONE for r in results)
-        #if not online:
-            #print("Offline")
-            #return False
         return google_drive.is_authenticated()
 
     def get_active_story(self) -> Story:
