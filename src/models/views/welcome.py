@@ -11,15 +11,15 @@ def create_welcome_view(page: ft.Page) -> ft.View:
         ''' Save that we have launched the app before, and route to the tutorial '''
         progress_ring.visible = True
         progress_ring.update()
-        app.settings.update_data(**{'is_first_launch': False})
-        await app.settings.save_file()
+        app.update_settings_data(**{'is_first_launch': False})
+        await app.save_settings()
         await page.push_route("/tutorial")
 
     async def skip_tutorial(e):
         ''' Save that we have launched the app before, and route to the home view '''
         
-        app.settings.update_data(**{'is_first_launch': False})
-        await app.settings.save_file()
+        app.update_settings_data(**{'is_first_launch': False})
+        await app.save_settings()
         await page.push_route("/")
         page.show_dialog(shad.Toast("You can access the tutorial anytime in Settings -> Resources"))
 

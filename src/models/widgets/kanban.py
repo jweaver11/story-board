@@ -153,6 +153,7 @@ class Kanban(Widget):
                         ft.Row([done_chip, delete_chip], spacing=4, wrap=True, margin=ft.Margin.only(left=8, bottom=4), alignment=ft.MainAxisAlignment.END),
                     ], spacing=0, tight=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
                     bgcolor=CARD_BG_COLOR,
+                    
                     border_radius=8, margin=ft.Margin.only(bottom=8),
                 )
                 return ft.ReorderableDragHandle(
@@ -177,9 +178,9 @@ class Kanban(Widget):
 
             def set_board_color(color):
                 board['color'] = color
-                header_tf.text_style.color = color
+                board_control.shadow = ft.BoxShadow(2, 4, ft.Colors.with_opacity(0.5, color))
                 save()
-                header_control.update()
+                board_control.update()
 
             def save_title(e):
                 board['column_title'] = e.control.value
@@ -189,7 +190,7 @@ class Kanban(Widget):
                 controls=[build_card(card) for card in cards],
                 show_default_drag_handles=False,
                 on_reorder=lambda e: reorder(e, cards),
-                padding=ft.Padding.only(left=8, right=8, top=4)
+                margin=ft.Margin.only(left=8, right=8, top=4)
             )
             menu = shad.ContextMenu(
                 HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT), use_padding=True),
@@ -207,7 +208,7 @@ class Kanban(Widget):
             header_tf = ft.TextField(
                 value=board.get('column_title', ''), hint_text="Column title", expand=True,
                 dense=True, capitalization=ft.TextCapitalization.WORDS,
-                text_style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16, color=board.get('color', 'primary')),
+                text_style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16),
                 border=textfield_border(8),
                 on_change=save_title, 
             )
@@ -219,17 +220,18 @@ class Kanban(Widget):
                 border_radius=8,
             )
             board_control = ft.Container(
-                ft.Column([header_control, card_list], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
-                bgcolor=BOARD_BG_COLOR, border_radius=8,
+                ft.Column([header_control, card_list], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, scroll=ft.ScrollMode.ALWAYS),
+                bgcolor=BOARD_BG_COLOR, border_radius=8, expand=True,
+                shadow=ft.BoxShadow(2, 4, ft.Colors.with_opacity(0.5, board.get('color', 'on_surface')))
             )
             return ft.Container(
                 ft.Column([
-                    ft.ReorderableDragHandle(
-                        board_control,
+                    ft.ReorderableDragHandle( 
+                        board_control, expand=True,
                         mouse_cursor=ft.MouseCursor.GRAB,
                     ),
-                ],  expand=True, scroll=ft.ScrollMode.HIDDEN, spacing=0),
-                width=300, margin=ft.Margin.only(right=10), alignment=ft.Alignment.TOP_CENTER,
+                ],  expand=True,  spacing=0),
+                width=300, margin=ft.Margin.only(right=10, top=10, left=10), alignment=ft.Alignment.TOP_CENTER,
                 key=str(uuid.uuid4()),
             )
 
@@ -244,7 +246,7 @@ class Kanban(Widget):
             controls=[build_board(board) for board in boards],
             horizontal=True, expand=True, show_default_drag_handles=False,
             on_reorder=lambda e: reorder(e, boards),
-            scroll=ft.ScrollMode.ALWAYS
+            scroll=ft.ScrollMode.AUTO
         )
 
         self.description_tf.bgcolor = ft.Colors.SURFACE
@@ -254,6 +256,7 @@ class Kanban(Widget):
         self.description_tf.hint_style = ft.TextStyle(italic=True)
 
         self.padding = ft.Padding.only(top=10, left=10, right=10, bottom=5)
+        self.padding = ft.Padding.only(bottom=5)
         #self.bgcolor = ft.Colors.SURFACE_CONTAINER
 
         self.content = ft.Column([
@@ -263,7 +266,8 @@ class Kanban(Widget):
                     shad.Button(
                         ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), 
                         bgcolor=ft.Colors.SURFACE, hover_bgcolor=ft.Colors.SURFACE_CONTAINER, 
-                        on_click=add_board, size=shad.ButtonSize.SM
+                        on_click=add_board, size=shad.ButtonSize.SM,
+                        margin=ft.Margin.only(right=10, top=10)
                     )
                 ], expand=True, scroll=ft.ScrollMode.ALWAYS, spacing=0, vertical_alignment=ft.CrossAxisAlignment.START),
             ft.Row([self.description_tf]),

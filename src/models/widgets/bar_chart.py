@@ -501,29 +501,29 @@ class BarChart(Widget):
                 HighlightButton(ft.Icon(ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY), is_round=True, use_padding=True),
                 [
                     # Toggle stacked rods
-                    ft.Switch(
+                    shad.Switch(
                         value=self.data.get('chart_data', {}).get('stack_rods', False), 
-                        label="\tStack Rods", on_change=set_stacked_rods
+                        label="Stack Rods", on_change=set_stacked_rods, margin=ft.Margin.all(10)
                     ),
                     # Toggle rounded rods
-                    ft.Switch(
+                    shad.Switch(
                         value=True if self.data.get('chart_data', {}).get('rod_shape', "rounded") == "rounded" else False, 
-                        label="\tRounded Rods", on_change=set_rod_shape
+                        label="Rounded Rods", on_change=set_rod_shape, margin=ft.Margin.only(bottom=10, left=10, right=10)
                     ),
                     # Toggle axis labels
-                    ft.Switch(
+                    shad.Switch(
                         value=self.data.get('chart_data', {}).get('show_labels', False), 
-                        label="\tShow Axis Labels", on_change=set_show_labels
+                        label="Show Axis Labels", on_change=set_show_labels, margin=ft.Margin.only(bottom=10, left=10, right=10)
                     ),
                     # Toggle horizontal grid lines
-                    ft.Switch(
+                    shad.Switch(
                         value=self.data.get('chart_data', {}).get('show_horizontal_grid_lines', False), 
-                        label="\tShow Horizontal Grid Lines", on_change=set_grid_lines, data="horizontal"
+                        label="Show Horizontal Grid Lines", on_change=set_grid_lines, data="horizontal", margin=ft.Margin.only(bottom=10, left=10, right=10)
                     ),
                     # Toggle vertical grid lines
-                    ft.Switch(
+                    shad.Switch(
                         value=self.data.get('chart_data', {}).get('show_vertical_grid_lines', False), 
-                        label="\tShow Vertical Grid Lines", on_change=set_grid_lines, data="vertical"
+                        label="Show Vertical Grid Lines", on_change=set_grid_lines, data="vertical", margin=ft.Margin.only(bottom=10, left=10, right=10)
                     ),
                     # Adjust max y value of the chart
                     ft.TextField(

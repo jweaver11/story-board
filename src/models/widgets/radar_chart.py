@@ -565,21 +565,21 @@ class RadarChart(Widget):
             shad.ContextMenu(
                 HighlightButton(ft.Icon(ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY), is_round=True, use_padding=True),
                 [
-                    ft.Switch(
-                        True, "\tMake Chart Round", value=self.data.get('chart_data', {}).get('make_chart_round', False),
-                        on_change=toggle_shape, mouse_cursor=ft.MouseCursor.CLICK
+                    shad.Switch(
+                        label="Make Chart Round", value=self.data.get('chart_data', {}).get('make_chart_round', False),
+                        on_change=toggle_shape, margin=ft.Margin.all(10)
                     ),
-                    ft.Switch(
-                        True, "\tShow Interval Labels", value=self.data.get('chart_data', {}).get('show_tick_labels', False),
-                        on_change=update_show_tick_labels, mouse_cursor=ft.MouseCursor.CLICK, 
+                    shad.Switch(
+                        label="Show Interval Labels", value=self.data.get('chart_data', {}).get('show_tick_labels', False),
+                        on_change=update_show_tick_labels, margin=ft.Margin.only(bottom=10, left=10, right=10)
                     ),
-                    ft.Switch(
-                        True, "\tRotate Chart Nodes", value=self.data.get('chart_data', {}).get('rotate_node_titles', False),
-                        on_change=toggle_rotate_node_titles, mouse_cursor=ft.MouseCursor.CLICK,
+                    shad.Switch(
+                        label="Rotate Chart Nodes", value=self.data.get('chart_data', {}).get('rotate_node_titles', False),
+                        on_change=toggle_rotate_node_titles, margin=ft.Margin.only(bottom=10, left=10)
                     ),
                     ft.Row([
                         ft.Text(
-                            "\tInterval Count", style=ft.TextStyle(weight=ft.FontWeight.BOLD),
+                            "\t\tInterval Count", style=ft.TextStyle(weight=ft.FontWeight.BOLD),
                             tooltip="Increase or Decrease the number of lines between the center and outer edge of the chart"
                         ),
                         ft.IconButton(
