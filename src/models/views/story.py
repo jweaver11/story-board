@@ -84,16 +84,17 @@ class Story(ft.View):
         self.template = template
         self.active_widget_id: str = ""    # Widget ID of the currently visible widget in the main workspace
         
-        # State for storying mouse coords
-        self.mouse_x: int = 0
-        self.mouse_y: int = 0
+        
             
         # Our UI Elements
         self.menubar: ft.Container     # Menu bar at top of page
         self.tree_view_rail: ft.Container    # Rail showing whichever workspace is selected
         self.workspace: ft.Container       # Main workspace area where our pins display our widgets
 
+        self.context_menu_position: ft.Offset = ft.Offset(0, 0)
         self.blocker: ft.Container  # Blocks the page while we do intense loads
+        self.context_menu: ft.Container  # Context menu for right-click actions
+        self.context_menu_closer: ft.GestureDetector    # Handle events to close the context menu
 
         # Block the app from any interactions during rebuilds
         self.blocker = ft.Container(
@@ -777,6 +778,23 @@ class Story(ft.View):
         self.blocker.visible = False
         self.blocker.update()
 
+    def open_menu(self):
+        # TODO: 
+        self.context_menu.visible = True
+        self.context_menu.left = self.context_menu_position.x
+        self.context_menu.top = self.context_menu_position.y
+        self.context_menu_closer.visible = True
+        self.context_menu.update()
+        self.context_menu_closer.update()
+        return
+
+    # Close the menu
+    def close_menu(self, e=None):
+        self.context_menu.visible = False
+        self.context_menu_closer.visible = False
+        self.context_menu.update()
+        self.context_menu_closer.update()
+
     # Builds our view
     def build(self) -> list[ft.Control]:
         ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
@@ -877,6 +895,29 @@ class Story(ft.View):
                 ], spacing=0, expand=True)
             ),
         ]
+
+        def set_context_menu_coords(e: ft.HoverEvent):
+            self.context_menu_position = e.global_position
+
+        self.context_menu = ft.Container(ft.Text("Context Menu"), visible=False)
+        self.context_menu_position_tracker = ft.GestureDetector(
+            expand=True,
+            hover_interval=20,
+            on_hover=set_context_menu_coords,
+            
+        )
+        self.context_menu_closer = ft.GestureDetector(
+            left=0, top=0, right=0, bottom=0,
+            on_tap=self.close_menu,
+            on_secondary_tap=self.close_menu,
+            visible=False
+        )
+
+        self.page.overlay.extend([
+            ft.TransparentPointer(self.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
+            self.context_menu_closer,
+            self.context_menu
+        ])
 
         self.page.update()  # Apply page styling
     
