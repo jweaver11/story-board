@@ -408,7 +408,8 @@ class CanvasBoard(Widget):
                         shad.MenuItem(
                             "Set Canvas",
                             leading=ft.Icon(ft.Icons.BRUSH_OUTLINED, ft.Colors.PRIMARY, size=20),
-                            on_click=set_canvas_as_image, data=panel_idx
+                            on_click=set_canvas_as_image, data=panel_idx,
+                            visible=False
                         ),
                         shad.MenuItem(
                             "Upload Image",
