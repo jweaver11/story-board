@@ -9,6 +9,7 @@ def default_character_template_data() -> dict:
             'Role': "",        # Importance of character in the story. Main, Side, Background, None
             'Tag': "",         # Tag for grouping of characters. Protagonist, Antagonist, Supporting, None
             'Morality': "",    
+            'Intelligence': "",
             'Age': "",         
             'Nationality': "", 
             'Occupation': "",  
