@@ -423,16 +423,12 @@ class Story(ft.View):
             self.data['folders'][new_path] = self.data['folders'].pop(old_path)
 
         self.update_data(**{'folders': self.data['folders']})  # Save the updated folders data
-        
-    # Called every 5 minutes to save our widgets that need file writes
-    async def save_widgets_to_file(self):
-        for widget in self.widgets.values():
-            await widget.save_file()
 
 
     # Wrapper function to call save widgets to file every 5 minutes
     async def _periodic_save_widget(self):
         '''Runs our periodic task every 5 minutes until this view unmounts.'''
+        from models.app import app
         while self._periodic_worker_running:
             
             # Save dirty widgets every 5 minutes 
@@ -441,7 +437,7 @@ class Story(ft.View):
                     break
                 await asyncio.sleep(1)
 
-            await self.save_widgets_to_file()
+            await app.save_current_story()
 
     def did_mount(self):        
 

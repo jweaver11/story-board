@@ -1,31 +1,20 @@
 import flet as ft
 from models.views.story import Story
-from constants import SETTINGS_FILE_PATH, APP_DATA_PATH
 from styles.colors import colors, theme_colors
-import os
-import json
-from models.dataclasses.character_template import default_character_template_data
-from models.dataclasses.item_template import default_item_template_data
-from models.dataclasses.world_template import default_world_template_data
-from models.dataclasses.weapon_template import default_weapon_template_data
-from models.dataclasses.armor_template import default_armor_template_data
-from models.dataclasses.macguffin_template import default_macguffin_template_data
 from models.dataclasses.templates import TEMPLATE_DEFAULTS, get_template
 import asyncio
 import base64
 import flet_shadcn_ui as shad
 from flet_color_pickers import ColorPicker
-from styles.highlight_button import HighlightButton
 from styles.card import Card
 from utils.safe_string_checker import return_safe_name
 import math
 from styles.text_fields import SectionFieldTextField
-from styles.colors import dark_gradient
 from styles.tooltip import Tooltip
 import webbrowser
 from styles.icons import widget_icons
 
-def show_settings(page: ft.Page, story=None):
+def show_settings(page: ft.Page, story: Story=None):
     from models.app import app
 
     def update_data(**kwargs):

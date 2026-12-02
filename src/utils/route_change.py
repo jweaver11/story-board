@@ -4,6 +4,9 @@ from styles.snack_bar import SnackBar
 import asyncio
 from utils.tutorial import run_tutorial
 from models.views.welcome import create_welcome_view, animate_welcome_text
+import flet_shadcn_ui as shad
+
+
 
 # Called whenever a new story is laoded
 async def route_change(e: ft.RouteChangeEvent) -> Story:
@@ -14,18 +17,12 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
     from models.views.saving_to_cloud import SavingToCloudView
     from models.views.pulling_from_cloud import PullingFromCloudView
     from models.views.pushing_to_cloud import PushingToCloudView
+    
 
     # Grabs our page from the event for easier reference
     page: ft.Page = e.page
 
-    current_story = next(
-        (view for view in page.views if isinstance(view, Story)),
-        None,
-    )
-    if current_story is not None:
-        story_id = current_story.data.get("id")
-        if app.stories.get(story_id) is current_story:
-            await current_story.save_widgets_to_file()
+    await app.save_current_story()
             #print(f"Saving widgets for story with id: {story_id}")
             
 
@@ -60,10 +57,6 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
             text: ft.Text = welcome_view.controls[3]
             text.visible = True
             text.update()
-    
-            
-        case "/settings":
-            page.views.append(app.settings)
             
         case "/loading":
             page.views.append(create_loading_view(page))
@@ -100,6 +93,7 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
                 
             # If theres an error loading the story, go to home view
             page.views.append(create_home_view(page))
+            page.show_dialog(shad.Toast("Error loading your story", variant=shad.ToastVariant.DESTRUCTIVE))
 
     # Update the page to apply changes
     page.update()

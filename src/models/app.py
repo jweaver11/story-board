@@ -72,6 +72,14 @@ class App:
             return story
         return None
 
+    async def save_current_story(self, e=None):
+        ''' Saves our story on page '''
+        story = self.get_active_story()
+        if story:
+            for widget in story.widgets.values():
+                await widget.save_file()
+            await story.save_file() # Save the story's file
+
     def update_settings_data(self, **kwargs):
         # Allow updating of nested dicts without overriding the entire dict
         def _merge_data(target: dict, updates: dict):
@@ -318,22 +326,12 @@ class App:
                     }
                 })
 
-        async def save_story(e=None):
-            ''' Called when the page is closed. Saves any dirty changes '''
-            story = self.get_active_story()
-            if story:
-                for widget in story.widgets.values():
-                    await widget.save_file()
-                await story.save_file() # Save the story's file
-            else:
-                print("No active story to save.")
-
         # Intercept the close event BEFORE the window tears down so canvas.capture() still works.
         async def on_window_event(e: ft.WindowEvent):
             if e.type == ft.WindowEventType.CLOSE:
 
                 # Save the story thats open (its widgets) and our settings
-                await save_story()
+                await self.save_current_story()
                 await self.save_settings()  
                 
                 page.window.prevent_close = False
