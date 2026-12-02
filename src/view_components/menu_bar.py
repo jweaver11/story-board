@@ -20,6 +20,7 @@ from styles.snack_bar import SnackBar
 from utils import google_drive
 import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
+from utils.settings import show_settings
 
 
 
@@ -200,7 +201,7 @@ class MenuBar(ft.Container):
                         return
                 else:
                     story = app.stories[story_id]
-                app.settings.story = story  # Gives our settings widget the story reference it needs
+                #app.settings.story = story  # Gives our settings widget the story reference it needs
                 await ft.context.page.push_route(story.route)
                 ft.context.page.update()
 
@@ -291,6 +292,9 @@ class MenuBar(ft.Container):
             ''' Goes to the settings page '''
             if self.page.route == "/tutorial":
                 return self.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+
+            self.page.show_dialog(show_settings(self.page, self.story))
+            return
             if ft.context.page.route != "/settings":
                 await ft.context.page.push_route("/settings")
             else:

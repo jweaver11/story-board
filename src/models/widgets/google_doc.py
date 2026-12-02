@@ -31,7 +31,7 @@ class GoogleDoc(Widget):
         if self.is_new == True:
             self.data.update({ 
                 'tag': "google_doc", 
-                'color': app.settings.data.get('widget_defaults', {}).get('google_doc', {}).get('color', 'primary'),
+                'color': app.settings.get('widget_defaults', {}).get('google_doc', {}).get('color', 'primary'),
                 'visible': False,
             })
 

@@ -56,7 +56,6 @@ class Story(ft.View):
                 'content_directory_path': os.path.join(self.get_directory_path(title), "content"),   # Path to store widget json files
                 'created_at': time.time(),
 
-                'selected_rail': "content",
                 'workspace_selected_index': 0,   # Index of the selected widget in the main pin, used for switching between tabs in the main pin
 
                 'last_modified': str(),
@@ -224,7 +223,7 @@ class Story(ft.View):
             folders.setdefault(folder_path, {
                 'name': name,
                 'is_expanded': True,
-                'color': app.settings.data.get('story', {}).get('default_folder_color', "primary"),
+                'color': app.settings.get('story', {}).get('default_folder_color', "primary"),
                 'created_at': time.time(), 
                 'notes': ""
             })
@@ -503,6 +502,8 @@ class Story(ft.View):
                     except (json.JSONDecodeError, FileNotFoundError, KeyError) as e:
                         print(f"Error loading content from {filename}: {e}") 
 
+        
+
     # Opens the dialog to export
     async def handle_export(self, e=ft.Event[ft.Button]):
         from models.app import app
@@ -526,7 +527,7 @@ class Story(ft.View):
                 tag = widget.data.get("tag", "")
                 title = widget.data.get("title", "")
 
-                export_file_type = app.settings.data.get('widget_defaults', {}).get(tag, {}).get('export_file_type', '')
+                export_file_type = app.settings.get('widget_defaults', {}).get(tag, {}).get('export_file_type', '')
                 destination_path = os.path.join(folder_path, f"{title}_{widget_id}{export_file_type}")
 
                 # Canvas/png files
@@ -578,7 +579,7 @@ class Story(ft.View):
         #source_path_root = ""
         
 
-        wd_data = app.settings.data.get('widget_defaults', {})
+        wd_data = app.settings.get('widget_defaults', {})
 
         widget_export_options = ft.Row([
             

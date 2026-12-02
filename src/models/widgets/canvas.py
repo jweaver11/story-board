@@ -64,7 +64,7 @@ class Canvas(Widget):
                 "tag": "canvas",
                 'layer_directory_path': os.path.join(self.story.data.get('canvas_directory_path'), self.data.get('id')),  # Path to the canvas folder for this story
 
-                'color': app.settings.data.get('widget_defaults', {}).get('canvas', {}).get('color'),
+                'color': app.settings.get('widget_defaults', {}).get('canvas', {}).get('color'),
                 'show_sidebar': True,   # Whether to show the info column on the side of our charts or not.
 
                 # Info about the canvas
@@ -216,9 +216,9 @@ class Canvas(Widget):
             self.mouse_cursor.visible = False       # Hide the custom one
             
         # Grab out settings for paint and canvas
-        paint_settings = app.settings.data.get('paint_settings', {}).copy()
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
-        active_tool = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+        paint_settings = app.settings.get('paint_settings', {}).copy()
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
+        active_tool = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
 
         # Catch errors
         if self.active_layer_idx > len(self.data.get('canvas_data', {}).get('layers', [])) - 1:
@@ -259,13 +259,13 @@ class Canvas(Widget):
 
     # Handles all tap events on the canvas and decides how to handle them based on the current control mode
     async def handle_tap(self, e: ft.TapEvent):
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Add a point if in draw mode
         if control_mode == "draw":
             await self.add_point(e)
         # Add a tool if in tool mode, unless its a line or erase tool, which are drawn like normal
         elif control_mode == "tool":
-            tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+            tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
             if tool_name == "line" or tool_name == "erase":
                 await self.add_point(e)
             if tool_name == "fill":
@@ -278,46 +278,46 @@ class Canvas(Widget):
 
     # Handles all pan start events
     async def handle_pan_start(self, e: ft.DragStartEvent):
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we start our stroke
         if control_mode == "draw":
             self.start_stroke(e)
         # Tool mode - lines and erase draw like normal, so we start our stroke
         elif control_mode == "tool":
-            tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+            tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
             if tool_name == "line" or tool_name == "erase":
                 self.start_stroke(e)
         # Tool and Text control themselves, so we don't need to do anything here
 
     # Handles all pan update events
     async def handle_pan_update(self, e: ft.DragUpdateEvent):
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we update our stroke
         if control_mode == "draw": 
             self.update_stroke(e)
         # Tool mode - lines and erase draw like normal, so we update our stroke
         elif control_mode == "tool":    
-            tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+            tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
             if tool_name == "line" or tool_name == "erase":
                 self.update_stroke(e)
         # Text and other tools (shapes) handle themselves, so do nothing here
 
     # Handles all pan end events
     async def handle_pan_end(self, e: ft.DragEndEvent):
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we end our stroke
         if control_mode == "draw":  
             await self.end_stroke(e)
         # Tool mode - lines and erase draw like normal, so we end our stroke
         elif control_mode == "tool":   
-            tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+            tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
             if tool_name == "line" or tool_name == "erase":
                 await self.end_stroke(e)
         # Text and other tools (shapes) handle themselves, so do nothing here
 
     # Tap event for adding a circular point to the canvas using our paint settings
     async def add_point(self, e: ft.TapEvent):
-        paint_settings = app.settings.data.get('paint_settings', {}).copy()
+        paint_settings = app.settings.get('paint_settings', {}).copy()
 
         # Grab our canvas
         canvas: cv.Canvas = self.layer_stack.controls[self.active_layer_idx]
@@ -600,8 +600,8 @@ class Canvas(Widget):
         x = max(0, min(int(e.local_position.x), image.width - 1))
         y = max(0, min(int(e.local_position.y), image.height - 1))
 
-        paint_settings = app.settings.data.get('paint_settings', {}).copy()
-        canvas_settings = app.settings.data.get('canvas_settings', {}).copy()
+        paint_settings = app.settings.get('paint_settings', {}).copy()
+        canvas_settings = app.settings.get('canvas_settings', {}).copy()
 
         fill_color = _parse_rgba(paint_settings.get('color', ft.Colors.BLACK))
         fill_tolerance = int(canvas_settings.get('fill_tolerance', 24))
@@ -632,7 +632,7 @@ class Canvas(Widget):
     async def add_shape(self, e: ft.TapEvent):
         
         # Check if we're in tool mode, and what tool we're using
-        tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+        tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
 
         # Skip lines and erase mode, since they are drawn normally, I.E. have no tap event
         if tool_name == "line" or tool_name == "erase":
@@ -791,7 +791,7 @@ class Canvas(Widget):
         canvas.shapes[:] = capture_shapes
         canvas.update()
 
-        await canvas.capture(pixel_ratio=app.settings.data.get('canvas_settings', {}).get('capture_ratio', 1))
+        await canvas.capture(pixel_ratio=app.settings.get('canvas_settings', {}).get('capture_ratio', 1))
         new_bytes = await canvas.get_capture()
         await canvas.clear_capture()
         canvas.shapes[:] = shapes  # Restore the original shapes to the canvas

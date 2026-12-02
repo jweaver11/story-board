@@ -86,6 +86,15 @@ class Settings(ft.View):
                 'armor_template': default_armor_template_data(),
                 'macguffin_template': default_macguffin_template_data(),
 
+                'templates': {
+                    'character': default_character_template_data(),
+                    'world': default_world_template_data(),
+                    'item': default_item_template_data(),
+                    'weapon': default_weapon_template_data(),
+                    'armor': default_armor_template_data(),
+                    'macguffin': default_macguffin_template_data(),
+                },
+
                 # Default settings for the newly created widgets. All have a color, but can have additional settings specific to each widget type.
                 'widget_defaults': {
                     'google_doc': {
@@ -237,15 +246,9 @@ class Settings(ft.View):
                     'word_spacing': 0,
                     'baseline': "alphabetic",  # How text is rendered - Options: alphabetic or ideographic
                 },
-
-                
-
             }
             
-            
         
-        
-
     
     # Called for little data changes
     def update_data(self, **kwargs):
@@ -282,50 +285,8 @@ class Settings(ft.View):
         await self.save_file()
         await self.page.push_route(self.story.route if self.story is not None else "/")
 
-    async def save_story(self, e=None):
-        ''' Called when the page is closed. Saves any dirty changes '''
-        if self.story is not None:
-            for widget in self.story.widgets.values():
-                await widget.save_file()
-            await self.story.save_file()
-        await self.save_file()
-        
-    # Called when the page is resized
-    def page_resized(self, e: ft.WindowEvent):
-        ''' This is set inside of app.load_settings() to be called whenever the page is resized. Saves the new page size to data/if its maximized'''
-        from models.app import app  
-
-        # Catch page resizing when app is initializing and ignore them
-        if app.ignore_settings_change == True:     
-            return
-        
-        # If we're minmized, save nothing and just return
-        if e.page.window.minimized:
-            return
-
-        # If we maximized the page, just save that, not the size
-        if e.page.window.maximized:
-            self.update_data(**{'page': {'is_maximized': True}})
-            return
-        
-        # If page not maximized or minimized, save the size
-        else:
-            self.update_data(**{
-                'page': {
-                    'is_maximized': False,
-                    'width': e.page.width,
-                    'height': e.page.height,
-                    'left': e.page.window.left,
-                    'top': e.page.window.top,
-                }
-            })
-            
-            return
-
-        
     
 
-    
         
     # Called when we select a new folder of settings in our settings view
     def _settings_category_changed(self, e: ft.Event[ft.NavigationRail]=None, update: bool=True):
@@ -1957,5 +1918,3 @@ class SettingsTextField(ft.TextField):
         self.capitalization=ft.TextCapitalization.SENTENCES
         self.bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST
         self.border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4)
-        #self.margin=ft.Margin.only(left=20)
-        #self.width=200

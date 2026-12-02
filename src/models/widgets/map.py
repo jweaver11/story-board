@@ -66,14 +66,14 @@ class Map(Widget):
             self.data.update({
                 # Widget data
                 'tag': "map", 
-                'color': app.settings.data.get('widget_defaults', {}).get('map', {}).get('color'),
+                'color': app.settings.get('widget_defaults', {}).get('map', {}).get('color'),
                 'show_sidebar': True,
 
                 # Info about the map
-                #'locked': app.settings.data.get('widget_defaults', {}).get('map', {}).get('locked'),      # Whether we're in draw mode or not
+                #'locked': app.settings.get('widget_defaults', {}).get('map', {}).get('locked'),      # Whether we're in draw mode or not
                 'locked': False,    # TODO: These are flipped
-                'background_image': app.settings.data.get('widget_defaults', {}).get('map', {}).get('background_image'),    # The background image of the map
-                'background_color': app.settings.data.get('widget_defaults', {}).get('map', {}).get('background_color'),
+                'background_image': app.settings.get('widget_defaults', {}).get('map', {}).get('background_image'),    # The background image of the map
+                'background_color': app.settings.get('widget_defaults', {}).get('map', {}).get('background_color'),
 
                 'lore': list(),     # List of lores [{'label': "Lore Label", 'content': "Lore Content"}]
                 'history': list(),      # List of histories  [{'label': "History Label", 'content': "History Content"}]
@@ -103,7 +103,7 @@ class Map(Widget):
         self.map_width = self.data.get('width', MAP_WIDTH)
         self.map_height = self.data.get('height', MAP_HEIGHT)
         self.manipulating_shape = False     # Whether we're currently manipulating a shape or not, so we know whether to update our active path or not when dragging
-        self.current_path = cv.Path(elements=[], paint=ft.Paint(**app.settings.data.get('paint_settings', {})))
+        self.current_path = cv.Path(elements=[], paint=ft.Paint(**app.settings.get('paint_settings', {})))
         self.active_tool: CanvasShape                    # The active shape being added if we're using a tool
 
         # The canvas we draw on and the stack that holds our location controls
@@ -386,9 +386,9 @@ class Map(Widget):
 
     # Updates any live text tools if we changed a setting that would affect it
     def update_tool_preview(self):
-        canvas_settings = app.settings.data.get('canvas_settings', {}).copy()
-        paint_settings = app.settings.data.get('paint_settings', {}).copy()
-        text_settings = app.settings.data.get('text_settings', {}).copy()
+        canvas_settings = app.settings.get('canvas_settings', {}).copy()
+        paint_settings = app.settings.get('paint_settings', {}).copy()
+        text_settings = app.settings.get('text_settings', {}).copy()
 
         if self.state.manipulating_shape:
         
@@ -429,13 +429,13 @@ class Map(Widget):
     async def handle_tap(self, e: ft.TapEvent):
 
         if self.data.get('locked', False):
-            control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
+            control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
             # Add a point if in draw mode
             if control_mode == "draw":
                 await self.add_point(e)
             # Add a tool if in tool mode, unless its a line or erase tool, which are drawn like normal
             elif control_mode == "tool":
-                tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+                tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
                 if tool_name == "line" or tool_name == "erase":
                     await self.add_point(e)
                 if tool_name == "fill":
@@ -451,13 +451,13 @@ class Map(Widget):
     async def handle_pan_start(self, e: ft.DragStartEvent):
         if not self.data.get('locked', False):
             return
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we start our stroke
         if control_mode == "draw":
             self.start_stroke(e)
         # Tool mode - lines and erase draw like normal, so we start our stroke
         elif control_mode == "tool":
-            tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+            tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
             if tool_name == "line" or tool_name == "erase":
                 self.start_stroke(e)
         # Tool and Text control themselves, so we don't need to do anything here
@@ -467,13 +467,13 @@ class Map(Widget):
         if not self.data.get('locked', False):
             return
 
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we update our stroke
         if control_mode == "draw": 
             self.update_stroke(e)
         # Tool mode - lines and erase draw like normal, so we update our stroke
         elif control_mode == "tool":    
-            tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+            tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
             if tool_name == "line" or tool_name == "erase":
                 self.update_stroke(e)
         # Text and other tools (shapes) handle themselves, so do nothing here
@@ -483,13 +483,13 @@ class Map(Widget):
     async def handle_pan_end(self, e: ft.DragEndEvent):
         if not self.data.get('locked', False):
             return
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we end our stroke
         if control_mode == "draw":  
             await self.end_stroke(e)
         # Tool mode - lines and erase draw like normal, so we end our stroke
         elif control_mode == "tool":   
-            tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+            tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
             if tool_name == "line" or tool_name == "erase":
                 await self.end_stroke(e)
         # Text and other tools (shapes) handle themselves, so do nothing here
@@ -500,7 +500,7 @@ class Map(Widget):
         await drawing.draw_point(canvas, e.local_position)
         self.current_path = cv.Points(
             points=[(e.local_position.x, e.local_position.y)],
-            paint=ft.Paint(**app.settings.data.get('paint_settings', {}).copy()),
+            paint=ft.Paint(**app.settings.get('paint_settings', {}).copy()),
         )
         await self.end_stroke(canvas)   # Force a stroke end since it wont have pan end events
 
@@ -779,8 +779,8 @@ class Map(Widget):
         x = max(0, min(int(e.local_position.x), image.width - 1))
         y = max(0, min(int(e.local_position.y), image.height - 1))
 
-        paint_settings = app.settings.data.get('paint_settings', {}).copy()
-        canvas_settings = app.settings.data.get('canvas_settings', {}).copy()
+        paint_settings = app.settings.get('paint_settings', {}).copy()
+        canvas_settings = app.settings.get('canvas_settings', {}).copy()
 
         fill_color = _parse_rgba(paint_settings.get('color', ft.Colors.BLACK))
         fill_tolerance = int(canvas_settings.get('fill_tolerance', 24))
@@ -811,7 +811,7 @@ class Map(Widget):
             return
         
         # Check if we're in tool mode, and what tool we're using
-        tool_name = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+        tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
 
         # Skip lines and erase mode, since they are drawn normally, I.E. have no tap event
         if tool_name == "line" or tool_name == "erase":
@@ -875,8 +875,8 @@ class Map(Widget):
 
 
         # Grab out settings for paint and canvas
-        control_mode = app.settings.data.get('canvas_settings', {}).get('current_control_mode', "")
-        active_tool = app.settings.data.get('canvas_settings', {}).get('current_tool_name', "")
+        control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
+        active_tool = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
 
         # Sets our mouse cursor as the standard one or custom one depending on setting
         if self.data.get('locked'):
@@ -932,7 +932,7 @@ class Map(Widget):
         if not canvas.visible:
             return None
 
-        await canvas.capture(pixel_ratio=app.settings.data.get('canvas_settings', {}).get('capture_ratio', 1))
+        await canvas.capture(pixel_ratio=app.settings.get('canvas_settings', {}).get('capture_ratio', 1))
         captured_bytes = await canvas.get_capture()
         await canvas.clear_capture()
         if not captured_bytes:

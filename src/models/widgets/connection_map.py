@@ -36,11 +36,11 @@ class ConnectionMap(Widget):
             self.data.update({
                 # Widget data
                 'tag': "connection_map",
-                'color': app.settings.data.get('widget_defaults', {}).get('connection_map', {}).get('color'),
+                'color': app.settings.get('widget_defaults', {}).get('connection_map', {}).get('color'),
 
                 'show_sidebar': False,  # Start hidden so our toast notification is more visible
                 'show_alert': True,
-                'view_mode': app.settings.data.get('widget_defaults', {}).get('connection_map', {}).get('view_mode', "curved"),
+                'view_mode': app.settings.get('widget_defaults', {}).get('connection_map', {}).get('view_mode', "curved"),
                 'widgets': {
                     #'id': (position) # Widget id, tied to a position
                 },

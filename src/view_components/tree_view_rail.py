@@ -31,7 +31,7 @@ class TreeViewRail(ft.Container):
         super().__init__(
             alignment=ft.Alignment.TOP_CENTER,
             padding=ft.Padding.only(top=10, bottom=10),
-            width=app.settings.data.get('story', {}).get('tree_view_rail_width', 250),
+            width=app.settings.get('story', {}).get('tree_view_rail_width', 250),
             animate_size=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
             animate=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
             bgcolor=ft.Colors.SURFACE,
@@ -192,7 +192,7 @@ class TreeViewRail(ft.Container):
 
     async def change_sort_method(self, e: ft.Event[ft.MenuItemButton]):
         sort_method = e.control.data
-        app.settings.update_data(**{'story': {'rail_sort_method': sort_method}})
+        app.update_settings_data(**{'story': {'rail_sort_method': sort_method}})
         self.story.tree_view_rail.reload_rail()
 
     def new_item_options(self) -> list[ft.Control]:

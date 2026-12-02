@@ -43,9 +43,9 @@ class PlotChart(Widget):
             self.data.update({
                 # Widget data
                 'tag': "plot_chart",             # Tag to identify what type of object this is
-                'color': app.settings.data.get('widget_defaults', {}).get('plot_chart', {}).get('color'),
+                'color': app.settings.get('widget_defaults', {}).get('plot_chart', {}).get('color'),
 
-                'view_mode': app.settings.data.get('widget_defaults', {}).get('plot_chart', {}).get('view_mode', False),   # If the plot chart is in spider web view or not
+                'view_mode': app.settings.get('widget_defaults', {}).get('plot_chart', {}).get('view_mode', False),   # If the plot chart is in spider web view or not
 
                 'nodes': [],
                   # List of all our Nodes/events

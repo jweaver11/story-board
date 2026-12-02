@@ -38,11 +38,11 @@ class ComicPreview(Widget):
             self.data.update({
                 # Widget data
                 'tag': "comic_preview",             # Tag to identify what type of object this is
-                'color': app.settings.data.get('widget_defaults', {}).get('comic_preview', {}).get('color', "primary"),
+                'color': app.settings.get('widget_defaults', {}).get('comic_preview', {}).get('color', "primary"),
                 'show_sidebar': True,   # Start showing sidebar
 
-                'preview_direction': app.settings.data.get('widget_defaults', {}).get('comic_preview', {}).get('preview_direction', "vertical"),            # Default direction for comic preview, can be vertical or horizontal
-                'preview_scale': app.settings.data.get('widget_defaults', {}).get('comic_preview', {}).get('preview_scale', 2),                         # Scale of the images in the preview, 1 = 1:1, 2 = 2:1, etc. 
+                'preview_direction': app.settings.get('widget_defaults', {}).get('comic_preview', {}).get('preview_direction', "vertical"),            # Default direction for comic preview, can be vertical or horizontal
+                'preview_scale': app.settings.get('widget_defaults', {}).get('comic_preview', {}).get('preview_scale', 2),                         # Scale of the images in the preview, 1 = 1:1, 2 = 2:1, etc. 
 
                 # List to hold our featured_panels of the canvases. Also allows png uploads
                 'featured_panels': [              

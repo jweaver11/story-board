@@ -13,6 +13,7 @@ from constants import SETTINGS_FILE_PATH, STORIES_DIRECTORY_PATH
 from utils import google_drive
 from styles.tooltip import Tooltip
 import flet_shadcn_ui as shad
+from constants import APP_DATA_PATH
 
 class App:
 
@@ -24,12 +25,14 @@ class App:
         self.ignore_settings_change = True  # Ignore settings changes when page is loading itself and saving incorrect changes
 
         # Controls that the app uses for reference or other parts of the program use
-        self.settings: ft.View = None       # Settings View
+        #self.settings: ft.View = None       # Settings View
+        self.settings: dict = {}
 
         # Cloud controls
         self.cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=False)  # Progress bar to indicate cloud operations (e.g., push/pull)
 
-        self.cloud_button: ft.PopupMenuButton = ft.PopupMenuButton( # Cloud menu button for Google Drive actions on the menu bar
+        # Cloud menu button for Google Drive actions on the menu bar
+        self.cloud_button: ft.PopupMenuButton = ft.PopupMenuButton( 
             icon=ft.Icons.CLOUD_DONE_OUTLINED if self.is_cloud_authed() == True else ft.Icons.CLOUD_OUTLINED,
             icon_color="primary",
             tooltip=Tooltip("Google Drive options"),
@@ -62,8 +65,37 @@ class App:
         return google_drive.is_authenticated()
 
     def get_active_story(self) -> Story:
-        ''' Returns the currently active story '''
-        return self.settings.story if hasattr(self.settings, 'story') else None
+        ''' Returns the currently active story if there is one'''
+        page = ft.context.page
+        if page.views and isinstance(page.views[0], Story):
+            story = page.views[0]
+            return story
+        return None
+
+    def update_settings_data(self, **kwargs):
+        # Allow updating of nested dicts without overriding the entire dict
+        def _merge_data(target: dict, updates: dict):
+            for key, value in updates.items():
+                current_value = target.get(key)
+                if isinstance(current_value, dict) and isinstance(value, dict):
+                    _merge_data(current_value, value)
+                else:
+                    target[key] = value
+
+        _merge_data(self.settings, kwargs)  # Merge the new data into the existing data
+
+    # Called whenever there are changes in our data
+    async def save_settings(self):
+        ''' Saves our current data to the json file '''
+
+        try:
+            os.makedirs(APP_DATA_PATH, exist_ok=True)
+            # Save the data to the file (creates file if doesnt exist)
+            with open(SETTINGS_FILE_PATH, "w", encoding='utf-8') as f:   
+                json.dump(self.settings, f, indent=4)
+        
+        except Exception as e:
+            print(f"Error saving settings to {SETTINGS_FILE_PATH}: {e}")
 
     def delete_story(self, story_id: str) -> str:
         ''' Deletes the story with this id locally (registry entry and its folder). Returns its title '''
@@ -230,22 +262,15 @@ class App:
             self.cloud_setter.update()
 
     # Called on app startup in main
-    def load_settings(self, page: ft.Page):
+    def load_settings(self):
         ''' Loads our settings from a JSON file into our rendered settings control. If none exist, creates default settings '''
-        from models.views.settings import Settings
-        from models.app import app
-        import constants
+        from models.dataclasses.settings import create_default_settings
 
-        # Should just look for our settings file to load our data from. Settings should do all other logic
-
-        # Path to our settings file
-        
-
-        # Create settings.json with empty dict if it doesn't exist
+        # Create settings.json file with default data if it doesnt exist
         if not os.path.exists(SETTINGS_FILE_PATH):
             os.makedirs(os.path.dirname(SETTINGS_FILE_PATH), exist_ok=True)  # Ensure directory exists
             with open(SETTINGS_FILE_PATH, "w", encoding='utf-8') as f:
-                json.dump({}, f)
+                json.dump(create_default_settings(), f)
         
         try:
             # Read the JSON file
@@ -259,37 +284,83 @@ class App:
                 
         # Other errors
         except Exception as e:
-            print(f"Error loading settings {SETTINGS_FILE_PATH}: {e}")
+            print(f"Error loading settings: {e}")
             settings_data = None  # If there's an error, we will create default settings
 
         # Sets our app settings to our loaded settings. If none were loaded (I.E. first launch), Settings with create its own defaults
-        self.settings = Settings(data=settings_data)
+        self.settings = settings_data
 
+    def configure_page(self, page: ft.Page):
 
-        ''' Page styling '''
+        def page_resized(e: ft.WindowEvent):
+            # Catch page resizing when app is initializing and ignore them
+            if self.ignore_settings_change == True:     
+                return
+            
+            # If we're minmized, save nothing and just return
+            if e.page.window.minimized:
+                return
+    
+            # If we maximized the page, just save that, not the size
+            if e.page.window.maximized:
+                self.update_settings_data(**{'page': {'is_maximized': True}})
+                return
+            
+            # If page not maximized or minimized, save the size
+            else:
+                self.update_settings_data(**{
+                    'page': {
+                        'is_maximized': False,
+                        'width': e.page.width,
+                        'height': e.page.height,
+                        'left': e.page.window.left,
+                        'top': e.page.window.top,
+                    }
+                })
+
+        async def save_story(e=None):
+            ''' Called when the page is closed. Saves any dirty changes '''
+            story = self.get_active_story()
+            if story:
+                for widget in story.widgets.values():
+                    await widget.save_file()
+                await story.save_file() # Save the story's file
+            else:
+                print("No active story to save.")
+
+        # Intercept the close event BEFORE the window tears down so canvas.capture() still works.
+        async def on_window_event(e: ft.WindowEvent):
+            if e.type == ft.WindowEventType.CLOSE:
+
+                # Save the story thats open (its widgets) and our settings
+                await save_story()
+                await self.save_settings()  
+                
+                page.window.prevent_close = False
+                await page.window.destroy()
 
         # Sets our app title
         page.title = "StoryBoard (alpha)"
 
-        #page.padding = ft.Padding.all(10) if page.platform.is_mobile() else ft.Padding.all(0)
-
-        # Sets our themes and which one we use. Default to dark mode with blue
-        page.theme = ft.Theme(color_scheme_seed=self.settings.data.get('page', {}).get('theme_color', "blue"))  
-        page.dark_theme = ft.Theme(color_scheme_seed=self.settings.data.get('page', {}).get('theme_color', "blue")) 
-        page.theme_mode = self.settings.data.get('page', {}).get('theme_mode', "dark")  # Default to dark mode
+        # Sets our themes based on settings
+        page.theme = ft.Theme(color_scheme_seed=self.settings.get('page', {}).get('theme_color', "blue"))  
+        page.dark_theme = ft.Theme(color_scheme_seed=self.settings.get('page', {}).get('theme_color', "blue")) 
+        page.theme_mode = self.settings.get('page', {}).get('theme_mode', "dark")  
     
         # Sets the title of our app, padding, and maximizes the window
         page.padding = ft.Padding.only(top=0, left=0, right=0, bottom=0)    
 
+        page.window.prevent_close = True
+
 
         # Set the window size as maximized or not
-        if self.settings.data.get('page', {}).get('is_maximized', False):
+        if self.settings.get('page', {}).get('is_maximized', False):
             page.window.maximized = True
         else:
-            width = self.settings.data.get('page', {}).get('width', 1920)
-            height = self.settings.data.get('page', {}).get('height', 1080)
-            left = self.settings.data.get('page', {}).get('left', 0)
-            top = self.settings.data.get('page', {}).get('top', 0)
+            width = self.settings.get('page', {}).get('width', 1920)
+            height = self.settings.get('page', {}).get('height', 1080)
+            left = self.settings.get('page', {}).get('left', 0)
+            top = self.settings.get('page', {}).get('top', 0)
             if width is not None:
                 page.window.width = width
             if height is not None:
@@ -299,27 +370,11 @@ class App:
             if top is not None:
                 page.window.top = top
 
-        # Set our logic when page window is resized
-        page.on_resize = self.settings.page_resized
-
-        # Intercept the close event BEFORE the window tears down so canvas.capture() still works.
-        # prevent_close stops the OS from closing the window immediately; we close manually after saving.
-        page.window.prevent_close = True
-
-        # Intercept the close event BEFORE the window tears down so canvas.capture() still works.
-        async def _on_window_event(e: ft.WindowEvent):
-            if e.type == ft.WindowEventType.CLOSE:
-                if self.settings.story:
-                    self.settings.story.block_page()
-                    await self.settings.save_story()
-                await self.settings.save_file()
-                
-                page.window.prevent_close = False
-                await page.window.destroy()
-
-        # Set size and route change events
-        page.window.on_event = _on_window_event
+        # Handle page events
+        page.on_resize = page_resized
+        page.window.on_event = on_window_event
         page.on_route_change = route_change 
+        
 
         #print("Settings loaded with data: ", self.settings.data)
         page.fonts = {
@@ -332,7 +387,7 @@ class App:
         }       
 
         # Load our custom fonts
-        for saved_font in self.settings.data.get('text_options', {}).get('fonts', []):
+        for saved_font in self.settings.get('text_options', {}).get('fonts', []):
             font_name = saved_font.get('font_name')
             file_name = saved_font.get('file_name')
             if font_name and file_name:
@@ -344,9 +399,7 @@ class App:
       # Called on app startup in main
     async def load_previous_story(self, page: ft.Page):
         ''' Loads our saved stories from the json files in story folders within the stories directory. If none exist, do nothing '''
-        
-        from models.app import app
-        
+                
         # Create the stories directory if it doesnt exist already
         os.makedirs(STORIES_DIRECTORY_PATH, exist_ok=True)
             
@@ -390,8 +443,8 @@ class App:
         # Initialize and load all our stories data and UI elements
         for story in self.stories.values():
             # Sets our active story to the page route. The route change function will load the stories data and UI
-            if story.route == self.settings.data.get('page', {}).get('route', None):
-                self.settings.story = story  # Gives our settings widget the story reference it needs
+            if story.route == self.settings.get('page', {}).get('route', None):
+                #self.settings.story = story  # Gives our settings widget the story reference it needs
                 await page.push_route(story.route)
                 self.ignore_settings_change = False
                 return
@@ -401,7 +454,6 @@ class App:
         await page.push_route("/")
 
         self.ignore_settings_change = False
-
     
     
     # Called when app creates a new story. Accepts our title, page reference, a template, and a type

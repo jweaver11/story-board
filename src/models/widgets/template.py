@@ -38,10 +38,10 @@ class Template(Widget):
 
         if self.is_new:
             tag = data.get('tag', 'character')
-            section_data = deepcopy(get_template(app.settings.data, tag))
+            section_data = deepcopy(get_template(app.settings, tag))
             self.data.update({
                 'tag': tag,
-                'color': app.settings.data.get('widget_defaults', {}).get(tag, {}).get('color', 'primary'),
+                'color': app.settings.get('widget_defaults', {}).get(tag, {}).get('color', 'primary'),
 
                 'images': ["", "", "", "", ""],     # Images of this template (up to 5)
                 'selected_index': 0,                # Index of the currently selected tab in the template widget

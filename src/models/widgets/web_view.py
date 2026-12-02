@@ -31,7 +31,7 @@ class WebView(Widget):
             self.data.update({
                 # Widget data
                 'tag': "web_view",             # Tag to identify what type of object this is
-                'color': app.settings.data.get('widget_defaults', {}).get('web_view', {}).get('color'),
+                'color': app.settings.get('widget_defaults', {}).get('web_view', {}).get('color'),
 
                 'url': 'https://www.google.com'
             },

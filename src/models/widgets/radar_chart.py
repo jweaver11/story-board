@@ -46,7 +46,7 @@ class RadarChart(Widget):
             self.data.update({
                 # Widget data
                 'tag': "radar_chart",             # Tag to identify what type of object this is
-                'color': app.settings.data.get('widget_defaults', {}).get('chart', {}).get('color', "primary"),
+                'color': app.settings.get('widget_defaults', {}).get('chart', {}).get('color', "primary"),
 
                 'show_sidebar': True,   # Whether to show the info column on the side of our charts or not.    
 
@@ -59,12 +59,12 @@ class RadarChart(Widget):
                         "Node 4",
                         "Node 5"
                     ],   
-                    'make_chart_round': app.settings.data.get('widget_defaults', {}).get('make_chart_round', True),   # Whether to show our radar chart as a circle or polygon
+                    'make_chart_round': app.settings.get('widget_defaults', {}).get('make_chart_round', True),   # Whether to show our radar chart as a circle or polygon
                     'min_value': 0,     # The minimum value for our radar chart, which will be the center point of the chart
                     'max_value': 20,    # The maximum value for our radar chart, which will be the outer edge of the chart
-                    'tick_count': app.settings.data.get('widget_defaults', {}).get('tick_count', 2),    # Number of tick lines between the center and outer edge of the chart
-                    'show_tick_labels': app.settings.data.get('widget_defaults', {}).get('show_tick_labels', False),      # Whether to show the labels for each tick line or not
-                    'rotate_node_titles': app.settings.data.get('widget_defaults', {}).get('rotate_node_titles', True),    # Whether to keep our titles flat and not rotate them with the chart or not
+                    'tick_count': app.settings.get('widget_defaults', {}).get('tick_count', 2),    # Number of tick lines between the center and outer edge of the chart
+                    'show_tick_labels': app.settings.get('widget_defaults', {}).get('show_tick_labels', False),      # Whether to show the labels for each tick line or not
+                    'rotate_node_titles': app.settings.get('widget_defaults', {}).get('rotate_node_titles', True),    # Whether to keep our titles flat and not rotate them with the chart or not
                     'data_sets': [      # The data sets that make up the radar chart
                         #{               # Starts maximized invisible so they can see other data_sets at all times
                             #'title': "Data Set 1",

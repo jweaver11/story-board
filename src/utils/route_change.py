@@ -40,13 +40,11 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
         case "/":
             # Append the view manually since its just a function to return the view
             page.views.append(create_home_view(page))
-            page.update()
-            return
+            
         case "/home":
             # Append the view manually since its just a function to return the view
             page.views.append(create_home_view(page))
-            page.update()
-            return
+            
         case "/welcome":
             welcome_view = create_welcome_view(page)
             page.views.append(welcome_view)
@@ -63,30 +61,22 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
             text.visible = True
             text.update()
     
-            # Wait here until user clicks either tutorial or skip tutorial button
-            #while app.settings.data.get("is_first_launch", True):
-                #await asyncio.sleep(0.1)
-            return
+            
         case "/settings":
             page.views.append(app.settings)
-            page.update()
-            return
+            
         case "/loading":
             page.views.append(create_loading_view(page))
-            page.update()
-            return
+            
         case "/saving_to_cloud":
             page.views.append(SavingToCloudView())
-            page.update()
-            return
+            
         case "/pulling_from_cloud":
             page.views.append(PullingFromCloudView())
-            page.update()
-            return
+            
         case "/pushing_to_cloud":
             page.views.append(PushingToCloudView())
-            page.update()
-            return
+            
         case "/tutorial":
             tutorial_story = Story("Tutorial Story")
             page.views.append(tutorial_story)
@@ -94,25 +84,22 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
             # Add tutorial elements to the overlay
             page.overlay.extend(run_tutorial(tutorial_story))
             page.update()
-            return
+        
+        # Otherwise its a story route, so we need to find which one it is     
         case _:
-            # Otherwise its a story route, so we need to find which one it is      
-            # new_story = None    # Set new story to none intially to handle routes that don't match any stories
 
             # Run through our stories and see which ones route matches our new route
             for story in app.stories.values():
                 # If it matches, set our new story 
                 if story.route == page.route:
                     new_story = Story(story.data.get('title', 'Untitled Story'), story.data)    # Refresh story obj
-                    app.settings.update_data(**{'page': {'route': new_story.route}})
-                    app.settings.story = new_story  # Gives our settings widget the story reference it needs
+                    app.update_settings_data(**{'page': {'route': new_story.route}})
                     page.views.append(new_story)
                     page.update() 
                     return
                 
-            
             # If theres an error loading the story, go to home view
             page.views.append(create_home_view(page))
-            page.update()
-            #page.show_dialog(SnackBar(f"Error loading story for route: {page.route}"))     
-            return
+
+    # Update the page to apply changes
+    page.update()

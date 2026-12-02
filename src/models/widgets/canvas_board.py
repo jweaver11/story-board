@@ -43,7 +43,7 @@ class CanvasBoard(Widget):
         if self.is_new == True:
             self.data.update({
                 'tag': "canvas_board",
-                'color': app.settings.data.get('widget_defaults', {}).get('canvas_board', {}).get('color'),
+                'color': app.settings.get('widget_defaults', {}).get('canvas_board', {}).get('color'),
 
                 # Our panels data 
                 'panels': [
@@ -115,7 +115,7 @@ class CanvasBoard(Widget):
 
 
     async def add_point(self, e: ft.TapEvent):
-        paint_settings = app.settings.data.get('paint_settings', {}).copy()
+        paint_settings = app.settings.get('paint_settings', {}).copy()
         
         # Grab our canvas
         canvas: cv.Canvas = e.control.parent

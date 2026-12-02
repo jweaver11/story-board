@@ -42,7 +42,7 @@ class Manuscript(Widget):
             self.data.update({
                 # Widget data
                 'tag': "manuscript",
-                'color': app.settings.data.get('widget_defaults', {}).get('manuscript', {}).get('color'),
+                'color': app.settings.get('widget_defaults', {}).get('manuscript', {}).get('color'),
                 'show_sidebar': True,
 
                 # The text as json list data that is loaded and saved
