@@ -195,9 +195,11 @@ class MapLocation(MiniWidget):
                     self.widget.sidebar_header.controls = self.create_sidebar_header_ctrls()    # Rebuild our header if we're shown in sidebar
                     self.widget.sidebar_header.update()
             return [
-                shad.MenuItem(
+                shad.Button(
                     ft.Icon(icon, self.data.get('color', "primary")),
                     on_click=change_icon, data=icon_str,
+                    variant=shad.ButtonVariant.GHOST,
+                    size=shad.ButtonSize.SM,
                 ) for icon_str, icon in location_icons.items()
             ]
 
@@ -265,11 +267,15 @@ class MapLocation(MiniWidget):
                     on_click=toggle_icon_popover,
                     close_on_click=False,
                 ),
-                ft.Column(
-                    get_icon_options(),
-                    tight=True, spacing=0, width=100, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO,
-                ),
-                on_dismiss=close_popovers
+                ft.Column([
+                    ft.Row(
+                        get_icon_options(),
+                        width=min(400, ft.context.page.width * 0.3), 
+                        wrap=True, tight=True, 
+                        spacing=0, run_spacing=0
+                    ),
+                ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(300, ft.context.page.height * 0.3)),
+                on_dismiss=close_popovers,
             ), 
             
             

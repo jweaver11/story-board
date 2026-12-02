@@ -1,28 +1,6 @@
 import flet as ft
 
-widget_icons = {
-    'manuscript': ft.Icons.DESCRIPTION_OUTLINED,
-    'google_doc': ft.Icons.CLOUD_OUTLINED,
-    'canvas': ft.Icons.BRUSH_OUTLINED,
-    'canvas_board': ft.Icons.SPACE_DASHBOARD_OUTLINED,
-    'note': ft.Icons.LIBRARY_BOOKS_OUTLINED,
-    'character': ft.Icons.PERSON_OUTLINED,
-    'plotline': ft.Icons.TIMELINE_OUTLINED,
-    'map': ft.Icons.MAP_OUTLINED,
-    'world': ft.Icons.PUBLIC_OUTLINED,
-    'connection_map': ft.Icons.LINK_OUTLINED,
-    'item': ft.Icons.DIAMOND_OUTLINED,
-    'armor': ft.Icons.SHIELD_OUTLINED,
-    'weapon': ft.Icons.GAVEL_OUTLINED,
-    'macguffin': ft.Icons.STAR_OUTLINE_ROUNDED,
-    'comic_preview': ft.Icons.SLIDESHOW_OUTLINED,
-    'bar_chart': ft.Icons.INSERT_CHART_OUTLINED,
-    'radar_chart': ft.CupertinoIcons.COMPASS,
-    'plot_chart': ft.Icons.ACCOUNT_TREE_OUTLINED,
-    'kanban': ft.Icons.VIEW_KANBAN_OUTLINED,
-    'web_view': ft.Icons.WEB_OUTLINED,
-    'error': ft.Icons.ERROR_OUTLINE
-}
+
 
 # Icons used in general purposes
 icons = {
@@ -53,7 +31,17 @@ icons = {
     'extension': ft.Icons.EXTENSION,
     'favorite': ft.Icons.FAVORITE,
     'group': ft.Icons.GROUP,
+    'all_inclusive': ft.Icons.ALL_INCLUSIVE,
+    'alt_route': ft.Icons.ALT_ROUTE,
+    'anchor': ft.Icons.ANCHOR,
+    'apartment': ft.Icons.APARTMENT,
+    'api': ft.Icons.API,
+    'apple': ft.Icons.APPLE,
+    'attach_money': ft.Icons.ATTACH_MONEY,
+    'auto_awesome': ft.Icons.AUTO_AWESOME,
 }
+
+
 
 # Icons used for character relationship maps
 connection_icons = {
@@ -89,6 +77,46 @@ location_icons = {
     'flare': ft.Icons.FLARE,
     'fireplace': ft.Icons.FIREPLACE,
 }
+
+# Allows widgets to use any of the other icons
+def build_widget_icons_dict() -> dict:
+    dict = {
+        'manuscript': ft.Icons.DESCRIPTION_OUTLINED,
+        'google_doc': ft.Icons.CLOUD_OUTLINED,
+        'canvas': ft.Icons.BRUSH_OUTLINED,
+        'canvas_board': ft.Icons.SPACE_DASHBOARD_OUTLINED,
+        'note': ft.Icons.LIBRARY_BOOKS_OUTLINED,
+        'character': ft.Icons.PERSON_OUTLINED,
+        'plotline': ft.Icons.TIMELINE_OUTLINED,
+        'map': ft.Icons.MAP_OUTLINED,
+        'world': ft.Icons.PUBLIC_OUTLINED,
+        'connection_map': ft.Icons.LINK_OUTLINED,
+        'item': ft.Icons.DIAMOND_OUTLINED,
+        'armor': ft.Icons.SHIELD_OUTLINED,
+        'weapon': ft.Icons.GAVEL_OUTLINED,
+        'macguffin': ft.Icons.STAR_OUTLINE_ROUNDED,
+        'comic_preview': ft.Icons.SLIDESHOW_OUTLINED,
+        'bar_chart': ft.Icons.INSERT_CHART_OUTLINED,
+        'radar_chart': ft.CupertinoIcons.COMPASS,
+        'plot_chart': ft.Icons.ACCOUNT_TREE_OUTLINED,
+        'kanban': ft.Icons.VIEW_KANBAN_OUTLINED,
+        'web_view': ft.Icons.WEB_OUTLINED,
+        'error': ft.Icons.ERROR_OUTLINE,
+
+        # Additional
+        'account_balance_outlined': ft.Icons.ACCOUNT_BALANCE_OUTLINED,
+        'abd_outlined': ft.Icons.ADB_OUTLINED,
+        'airplanemode_active_outlined': ft.Icons.AIRPLANEMODE_ACTIVE_OUTLINED,
+        'airport_shuttle_outlined': ft.Icons.AIRPORT_SHUTTLE_OUTLINED,
+        'album_outlined': ft.Icons.ALBUM_OUTLINED
+    }
+
+    #for key, value in icons.items():
+        #dict[key] = value
+
+    return dict
+
+widget_icons = build_widget_icons_dict()
 
 # TODO: Could not find (ASK AI):
 # desert, valley, plains, river, natural features, geography, regions,
