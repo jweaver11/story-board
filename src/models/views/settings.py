@@ -88,6 +88,9 @@ class Settings(ft.View):
 
                 # Default settings for the newly created widgets. All have a color, but can have additional settings specific to each widget type.
                 'widget_defaults': {
+                    'google_doc': {
+                        'color': "primary"
+                    },
                     'manuscript': {
                         'color': "primary",
                         'export_file_type': ".docx"   # Default export file type for plotlines
@@ -636,7 +639,17 @@ class Settings(ft.View):
             ft.Column([
                 ft.Text("Default Colors", theme_style=ft.TextThemeStyle.TITLE_LARGE, margin=ft.Margin.only(bottom=10)),
                 ft.Row([
-                
+                Card(content=shad.Select(
+                        label="Google Doc", data="google_doc",
+                        options=[
+                            shad.SelectOption(
+                                value=color, text=color.capitalize()
+                            ) for color in colors
+                        ],
+                        on_change=set_default_widget_color,
+                        value=self.data.get('widget_defaults', {}).get('google_doc', {}).get('color', "primary").capitalize(),
+                    ),
+                ),
                 Card(content=shad.Select(
                         label="Manuscript", data="manuscript",
                         options=[
@@ -695,6 +708,28 @@ class Settings(ft.View):
                 ),
                 ),
                 Card(content=shad.Select(
+                    label="Weapon", data="weapon",
+                    options=[
+                        shad.SelectOption(
+                            value=color, text=color.capitalize()
+                        ) for color in colors
+                    ],
+                    on_change=set_default_widget_color,
+                    value=self.data.get('widget_defaults', {}).get('weapon', {}).get('color', "primary").capitalize(),
+                ),
+                ),
+                Card(content=shad.Select(
+                    label="Armor", data="armor",
+                    options=[
+                        shad.SelectOption(
+                            value=color, text=color.capitalize()
+                        ) for color in colors
+                    ],
+                    on_change=set_default_widget_color,
+                    value=self.data.get('widget_defaults', {}).get('armor', {}).get('color', "primary").capitalize(),
+                ),
+                ),
+                Card(content=shad.Select(
                     label="Item", data="item",
                     options=[
                         shad.SelectOption(
@@ -703,6 +738,17 @@ class Settings(ft.View):
                     ],
                     on_change=set_default_widget_color,
                     value=self.data.get('widget_defaults', {}).get('item', {}).get('color', "primary").capitalize(),
+                ),
+                ),
+                Card(content=shad.Select(
+                    label="MacGuffin", data="macguffin",
+                    options=[
+                        shad.SelectOption(
+                            value=color, text=color.capitalize()
+                        ) for color in colors
+                    ],
+                    on_change=set_default_widget_color,
+                    value=self.data.get('widget_defaults', {}).get('macguffin', {}).get('color', "primary").capitalize(),
                 ),
                 ),
                 Card(content=shad.Select(
@@ -1485,7 +1531,11 @@ class Settings(ft.View):
             #ft.Text("Widgets", theme_style=ft.TextThemeStyle.TITLE_LARGE, margin=ft.Margin.only(left=20)),
 
             ft.Column([
-                
+                Card(
+                    "Google Doc",
+                    "A widget for integrating Google Docs into your story workflow.",
+                    width=ft.context.page.width * 0.7
+                ),
                 Card(
                     "Manuscript",
                     "The main widget for creating all novel-based stories. Similar to Microsoft Word or Google Docs, use the manuscript widget as a fully built text editor",
@@ -1512,8 +1562,23 @@ class Settings(ft.View):
                     width=ft.context.page.width * 0.7
                 ),
                 Card(
+                    "Weapon",
+                    "A widget for all weapons in your story.",
+                    width=ft.context.page.width * 0.7
+                ),
+                Card(
+                    "Armor",
+                    "A widget for all armor in your story.",
+                    width=ft.context.page.width * 0.7
+                ),
+                Card(
                     "Item",
-                    "A widget for all items, weapons, armor, and MacGuffins in your story!",
+                    "A widget for all items in your story.",
+                    width=ft.context.page.width * 0.7
+                ),
+                Card(
+                    "MacGuffin",
+                    "A widget for all MacGuffins in your story.",
                     width=ft.context.page.width * 0.7
                 ),
                 Card(
@@ -1539,17 +1604,19 @@ class Settings(ft.View):
                 Card(
                     "Canvas",
                     "The main widget for creating all comic-based stories. This widget allows illustrators to watch their ideas come to life on the Canvas. Create your own drawing masterpiece or upload exported files from another drawing app!",
-                    width=ft.context.page.width * 0.7
+                    width=ft.context.page.width * 0.7,
+                    visible=False
                 ),
                 Card(
                     "Canvas Board",
-                    "A widget for planning out comic-based chapters for your story. Describe and sketch out your ideas for all you panels ahead of time. Connect them to an existing canvas in your story to see how progress is coming along!",
+                    "A widget for planning out comic-based chapters for your story. Describe and sketch out your ideas for all you panels ahead of time. Connect them to an existing image to see how progress is coming along!",
                     width=ft.context.page.width * 0.7
                 ),
                 Card(
                     "Comic Preview",
                     "A widget for comic-based stories for visualizing all your canvases (and external drawings you want to see), in a nice, scrollable vertical or horizontal format. See how your chapter comes together visually before you present it to the world!",
-                    width=ft.context.page.width * 0.7
+                    width=ft.context.page.width * 0.7,
+                    visible=False
                 ),
             ], spacing=20, scroll=ft.ScrollMode.AUTO, expand=True, alignment=ft.MainAxisAlignment.START,),
 
