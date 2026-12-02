@@ -2,24 +2,36 @@
 def default_weapon_template_data() -> dict:
     return {
         'Basic': {
-            'Name': "",
+            'Aliases': "",
             'Type': "",
             'Rarity': "",
+            'Origin': "",
             'Cost': "",
-            'Locations': "",
+            'Location': "",
             'Count': "",
+            'Restrictions': "",
         },
         'Physical Description': {
             'Size': "",
+            'Color': "",
             'Weight': "",
             'Material': ""
+        }, 
+        'Combat Stats': {
+            'Attack': "",
+            'Defense': "",
+            'Speed': "",
+            'Range': "",
+            'Durability': "",
         },
-        'Effects': {
+        'Enchantments': {
             'Offense': "",
             'Defense': "",
             'Utility': "",
             'Passive': "",
+            'Elemental Affinity': "",
             'Conditions': "",
+            'Drawbacks': "",
             'Duration': "",
             'Cooldown': "",
         },

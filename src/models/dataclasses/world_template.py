@@ -4,31 +4,31 @@ Default data dict for world data templates
 
 def default_world_template_data() -> dict:
     return  {
-        'Locations': {
-
-        },
-        'Lore': {
+        'Basic': {
+            'Aliases': "",
+            'Type': "",
+            'Origin': "",
+            'Lore': "",
             'History': "",
-            'Myths': "",
-            'Legends': "",
-            'Origin': ""
+            'Era': ""
         },
+        'Locations & States': {},
+        'Species & Races': {},
         'Magic & Technology': {
             'Magic': "",
+            'Rules': "",
             'Technology': "",
+            'Limits': "",
             'Other': "",
         },
-        
         'Cosmography': {
+            'Size': "",
             'Climate': "",
             'Astronomy': "",
             'Geography': "",
             'Topography': "",
             'Nature': ""
         },
-        'Species': {},
-        'States': {},
-        
         'Cultures': {
             'Societies': "",
             'Languages': "",

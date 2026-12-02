@@ -4,23 +4,32 @@ Default data dict for character data templates
  
 def default_character_template_data() -> dict:
     return {
-        'Basic Info': {
+        'Basic Info': { 
             'Nickname': "",    
             'Role': "",        # Importance of character in the story. Main, Side, Background, None
             'Tag': "",         # Tag for grouping of characters. Protagonist, Antagonist, Supporting, None
             'Morality': "",    
+            'Beliefs': "",
             'Intelligence': "",
             'Age': "",         
             'Nationality': "", 
-            'Occupation': "",  
-            'Personality': "", 
-            'Goals': "",       
+            'Occupation': "",                 
+        },
+        'Personality & Psychology': {
+            'Summary': "",
+            'Goals/Motivations': "",    
+            'Temperament': "",
+            'Fears': "",
+            'Flaws': "",
+            'Habits': "",
+            'Hobbies': "",
+            'Psychological Traits': "",
         },
         'Physical Description': {
-            'Build': "",           # Sumarrized build of character 
-            'Outfit': "",      
+            'Build': "",           # Sumarized build of character 
+            'Clothing': "",      
             'Sex': "", 
-            'Race': "",  
+            'Species/Race': "",  
             'Skin Color': "",  
             'Hair Color': "",   
             'Eye Color': "",    
@@ -29,8 +38,24 @@ def default_character_template_data() -> dict:
             'Voice': "",
             'Distinguishing Features': "",  
         },
-        'Family':  {
+        'Abilities': {
+            'Skills': "",
+            'Magic': "",
+            'Weaknesses': "",
+            'Weapons': "",
+            'Armor': "",
+            'Items': "",
+        },
+        'Origin': {     
+            'Birth Date': "",   
+            'Home Town': "",     
+            'Education': "",        
+            'Trauma': "",
+        }, 
+        'Relationships':  {
             'Love Interest': "",    
+            'Allies': "",
+            'Enemies': "",
             'Father': "",   
             'Mother': "",    
             'Siblings': "",
@@ -38,11 +63,5 @@ def default_character_template_data() -> dict:
             'Ancestors': "",
             'Other': "",
         },   
-        'Origin': {     
-            'Birth Date': "",   
-            'Home Town': "",     
-            'Education': "",        
-            'Trauma': "",
-        },  
         'Notes': {}       # Anything the user wants to add on their own
     }
