@@ -55,6 +55,7 @@ class MenuBar(ft.Container):
 
                 if app.create_new_story(title, ft.context.page, template=template.value) is None:
                     return  # Title was invalid or already used. Keep the dialog open
+                await app.save_current_story()
                 ft.context.page.pop_dialog()
     
             # Create a reference to the text field so we can access its value
@@ -188,6 +189,7 @@ class MenuBar(ft.Container):
 
                 source, _, story_id = selected_story.partition(":")
                 ft.context.page.pop_dialog()
+                await app.save_current_story()
 
                 if source == "cloud":
                     page = ft.context.page
@@ -294,21 +296,12 @@ class MenuBar(ft.Container):
                 return self.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
             self.page.show_dialog(show_settings(self.page, self.story))
-            return
-            if ft.context.page.route != "/settings":
-                await ft.context.page.push_route("/settings")
-            else:
-                # Get the active story title and find its route
-                if self.story is not None:
-                    await ft.context.page.push_route(self.story.route)
-                else:
-                    await ft.context.page.push_route("/")
-
+        
         async def handle_delete_story(e=None):
             if self.page.route == "/tutorial":
                 return self.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
-            async def confirm_delete(e=None):
+            async def confirm_delete(e=ft.Event):
                 try:
                     ft.context.page.pop_dialog()
 
@@ -321,12 +314,14 @@ class MenuBar(ft.Container):
                     await ft.context.page.push_route("/loading")
                     ft.context.page.title = "StoryBoard (alpha)"
                     ft.context.page.update()
-                    await asyncio.sleep(0.2)
+                    await asyncio.sleep(0.05)
 
                     if not delete_cloud:
                         ft.context.page.show_dialog(shad.Toast(f"{title} deleted successfully.", variant=shad.ToastVariant.DESTRUCTIVE))
                         await ft.context.page.push_route("/")
                         return
+
+                    
 
                     page = ft.context.page
                     async def delete_cloud_copy():
@@ -340,7 +335,7 @@ class MenuBar(ft.Container):
                 except Exception as e:
                     print(f"Error deleting story: {e}")
                 await ft.context.page.push_route("/")
-                page.update()
+                ft.context.page.update()
 
             delete_from_cloud_switch = shad.Switch(
                 label="Delete from cloud as well",

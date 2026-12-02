@@ -22,13 +22,9 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
     # Grabs our page from the event for easier reference
     page: ft.Page = e.page
 
-    await app.save_current_story()
-            #print(f"Saving widgets for story with id: {story_id}")
-            
-
-    # If we have a story loaded with unsaved changes, save them first
     
-
+            
+    
     # Clear our views and any existing overlay controls
     page.views.clear()
     page.overlay.clear()
@@ -59,7 +55,7 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
             text.update()
             
         case "/loading":
-            page.views.append(create_loading_view(page))
+            page.views.append(create_loading_view())
             
         case "/saving_to_cloud":
             page.views.append(SavingToCloudView())
@@ -85,8 +81,11 @@ async def route_change(e: ft.RouteChangeEvent) -> Story:
             for story in app.stories.values():
                 # If it matches, set our new story 
                 if story.route == page.route:
+                    page.views.append(create_loading_view())
+                    await asyncio.sleep(0.05)
                     new_story = Story(story.data.get('title', 'Untitled Story'), story.data)    # Refresh story obj
                     app.update_settings_data(**{'page': {'route': new_story.route}})
+                    page.views.clear()
                     page.views.append(new_story)
                     page.update() 
                     return

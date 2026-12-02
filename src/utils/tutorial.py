@@ -24,13 +24,6 @@ def run_tutorial(story) -> list[ft.Control]:
             tree_view_rail.reload_rail(False)
             workspace.clear_workspace(update)
 
-
-        return
-    
-        story_dir_path = story.data.get('content_directory_path')
-        shutil.rmtree(os.path.normcase(os.path.normpath(story_dir_path)))
-
-
     async def _end_tutorial_clicked(e: ft.Event=None):
         ''' Ends the tutorial and routes to the home page '''
 
@@ -40,6 +33,8 @@ def run_tutorial(story) -> list[ft.Control]:
             try:
                 
                 await delete_content(False)
+                story_dir_path = story.data.get('directory_path')
+                shutil.rmtree(os.path.normcase(os.path.normpath(story_dir_path)))
 
                 ft.context.page.pop_dialog()
                 await ft.context.page.push_route("/")
@@ -181,99 +176,59 @@ def run_tutorial(story) -> list[ft.Control]:
                 tutorial_arrow.visible = True
                 tutorial_arrow.icon = ft.Icons.ARROW_BACK
                 tutorial_arrow.flip = ft.Flip(True)
-                
-
             case 7:
                 tutorial_title.value = "Google Doc"
                 tutorial_tip.value = "Create and edit google docs from within your story in StoryBoard.\n\n" \
                     "This widget is disabled until you connect your Google account (and in the tutorial)."
                 await create_widget("google_doc")
-                
             case 8:
-                
                 tutorial_title.value = "Manuscript"
                 tutorial_tip.value = "The meat and potatoes for creating all novel-based stories.\n\n" \
                     "Similar to Google Docs and Microsoft Word, use the manuscript widget as your built-in text editor.\n\n" \
                     "Many widgets have sidebars on the right side for additional info and options."
                 await create_widget("manuscript")
             case 9:
-                tutorial_title.value = "Character"
-                tutorial_tip.value = "A widget for all the characters in your story." \
-                "\n\nFlesh out your characters looks, personality, origin, arcs, etc." \
-                "\n\nOpen settings -> templates to customize your character template."
-                await create_widget("character")
-            case 10:
                 tutorial_title.value = "Note"
                 tutorial_tip.value = "The perfect note-card organization board for all your ideas, themes, research, and anything else you can imagine."
                 await create_widget("note")
-            case 11:
+            case 10:
                 tutorial_title.value = "Kanban"
                 tutorial_tip.value = "A widget for organizing tasks and story elements in a Kanban board style." \
                 "\n\nCreate columns for different stages of your workflow and move cards between them as you progress." \
                 "\n\nOpen settings -> templates to customize your Kanban template."
                 await create_widget("kanban")
-            case 12:
+            case 11:
                 tutorial_title.value = "Plotline"
                 tutorial_tip.value = "Plotlines help visualize your Story's progression using plot points and markers." \
                 "\n\nRight click the plotline to add new plot points or markers, and to see the rest of the options. " \
                 "These options can be set to default for all new Plotlines in settings -> widgets" \
                 "\n\nThis widget also works well for tracking D&D Campaigns :)"
                 await create_widget("plotline")
-            case 13:
+            case 12:
                 tutorial_title.value = "Plot Chart"
                 tutorial_tip.value = "As the alternative to Plotlines, Plot Charts allow you to organize your Story's progression in a node-edge based structure." \
                 "\n\nThese particularly shine when you need to track complex storylines with multiple branching paths." \
                 "\n\nRight click anywhere on the stack to add a new Node, then drag the connectors to connect to other Nodes."
                 await create_widget("plot_chart")
-            case 14:
-                tutorial_title.value = "Weapon"
-                tutorial_tip.value = "A widget for all weapons in your story." \
-                "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
-                "\n\nOpen settings -> templates to customize your weapon template."
-                await create_widget("weapon")
-            case 15:
-                tutorial_title.value = "Armor"
-                tutorial_tip.value = "A widget for all armor in your story." \
-                "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
-                "\n\nOpen settings -> templates to customize your armor template."
-                await create_widget("armor")
-            case 16:
-                tutorial_title.value = "Item"
-                tutorial_tip.value = "A widget for all items, weapons, armor, and MacGuffins in your story." \
-                "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
-                "\n\nOpen settings -> templates to customize your item template."
-                await create_widget("item")
-            case 17:
-                tutorial_title.value = "MacGuffin"
-                tutorial_tip.value = "A widget for all MacGuffins in your story." \
-                "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
-                "\n\nOpen settings -> templates to customize your MacGuffin template."
-                await create_widget("macguffin")
-            case 18:
-                tutorial_title.value = "World"
-                tutorial_tip.value = "Build your world(s) in your story in their entirety." \
-                "\n\nCreate your lore, power systems, government, geography and more!" \
-                "\n\nOpen settings -> templates to customize your world template."
-                await create_widget("world")
-            case 19:
+            case 13:
                 tutorial_title.value = "Map"
                 tutorial_tip.value = "A widget for visualizing the geography of your world." \
                 "\n\nRight click the map to create locations with fleshed out information, or change the background image." \
                 "\n\nDraw your own maps using StoryBoard, or upload an existing file to use as the map."
                 await create_widget("map")
-            case 20:
+            case 14:
                 tutorial_title.value = "Radar Chart"
                 tutorial_tip.value = "The radar chart is the ultimate vizualization of any power system in your story." \
                 "\n\nUse it to compare different characters, abilities, or any other elements in your story." \
                 "\n\nUse the sidebar to add new datasets and nodes, and adjust options about the chart."
                 await create_widget("radar_chart")
-            case 21:
+            case 15:
                 tutorial_title.value = "Bar Chart"
                 tutorial_tip.value = "One of the most common ways to visualize data in your story." \
                 "\n\nUse it to compare different characters, abilities, or any other elements in your story." \
                 "\n\nUse the sidebar to add new groups and rods, and adjust options about the chart."
                 await create_widget("bar_chart")
-            case 22:
+            case 16:
                 tutorial_title.value = "Connection Map"
                 tutorial_tip.value = "Visualize connections between characters or any other widgets in your story." \
                 "\n\nDrag widgets from the rail onto the stack to add them to the Connection Map. Drag between characters to create or delete a connection."
@@ -285,7 +240,44 @@ def run_tutorial(story) -> list[ft.Control]:
                 tutorial_arrow.top = page.height - 410
                 tutorial_arrow.visible = True
                 tutorial_arrow.icon = ft.Icons.ARROW_BACK
-                tutorial_arrow.rotate = None            
+                tutorial_arrow.rotate = None      
+
+            case 17:
+                tutorial_title.value = "Character"
+                tutorial_tip.value = "A widget for all the characters in your story." \
+                "\n\nFlesh out your characters looks, personality, origin, arcs, etc." \
+                "\n\nOpen settings -> templates to customize your character template."
+                await create_widget("character")   
+            case 18:
+                tutorial_title.value = "World"
+                tutorial_tip.value = "Build your world(s) in your story in their entirety." \
+                "\n\nCreate your lore, power systems, government, geography and more!" \
+                "\n\nOpen settings -> templates to customize your world template."
+                await create_widget("world")   
+            case 19:
+                tutorial_title.value = "Weapon"
+                tutorial_tip.value = "A widget for all weapons in your story." \
+                "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
+                "\n\nOpen settings -> templates to customize your weapon template."
+                await create_widget("weapon")
+            case 20:
+                tutorial_title.value = "Armor"
+                tutorial_tip.value = "A widget for all armor in your story." \
+                "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
+                "\n\nOpen settings -> templates to customize your armor template."
+                await create_widget("armor")
+            case 21:
+                tutorial_title.value = "Item"
+                tutorial_tip.value = "A widget for all items, weapons, armor, and MacGuffins in your story." \
+                "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
+                "\n\nOpen settings -> templates to customize your item template."
+                await create_widget("item")
+            case 22:
+                tutorial_title.value = "MacGuffin"
+                tutorial_tip.value = "A widget for all MacGuffins in your story." \
+                "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
+                "\n\nOpen settings -> templates to customize your MacGuffin template."
+                await create_widget("macguffin")
 
             case 23:
                 tutorial_title.value = "Tutorial Complete!"

@@ -217,11 +217,7 @@ class TreeViewRail(ft.Container):
                 data="manuscript", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="Create a new manuscript for text chapters or scenes in your story",
             ), 
-            shad.MenuItem(
-                leading=ft.Icon(widget_icons.get('character', 'error'), ft.Colors.PRIMARY, size=20), content="Character",
-                data="character", on_click=self.new_item_clicked, close_on_click=True,
-                tooltip="Create a new character for your story."
-            ),
+            
             shad.MenuItem(      
                 leading=ft.Icon(widget_icons.get('note', 'error'), ft.Colors.PRIMARY, size=20), content="Note", 
                 data="note", on_click=self.new_item_clicked, close_on_click=True,
@@ -242,31 +238,8 @@ class TreeViewRail(ft.Container):
                 data="plot_chart", on_click=self.new_item_clicked, close_on_click=True,
                 tooltip="New Items and Equipment for your story", 
             ),  
-            shad.MenuItem(
-                leading=ft.Icon(widget_icons.get('weapon', 'error'), ft.Colors.PRIMARY, size=20), content="Weapon", 
-                data="weapon", on_click=self.new_item_clicked, close_on_click=True,
-                tooltip="New Items and Equipment for your story"
-            ),  
-            shad.MenuItem(
-                leading=ft.Icon(widget_icons.get('armor', 'error'), ft.Colors.PRIMARY, size=20), content="Armor", 
-                data="armor", on_click=self.new_item_clicked, close_on_click=True,
-                tooltip="New Items and Equipment for your story"
-            ),  
-            shad.MenuItem(
-                leading=ft.Icon(widget_icons.get('item', 'error'), ft.Colors.PRIMARY, size=20), content="Item", 
-                data="item", on_click=self.new_item_clicked, close_on_click=True,
-                tooltip="New Items and Equipment for your story"
-            ),  
-            shad.MenuItem(
-                leading=ft.Icon(widget_icons.get('macguffin', 'error'), ft.Colors.PRIMARY, size=20), content="MacGuffin", 
-                data="macguffin", on_click=self.new_item_clicked, close_on_click=True,
-                tooltip="New Items and Equipment for your story"
-            ),  
-            shad.MenuItem(
-                leading=ft.Icon(widget_icons.get('world', 'error'), ft.Colors.PRIMARY, size=20), content="World",
-                data="world", on_click=self.new_item_clicked, close_on_click=True,
-                tooltip="Create a new world for your story."
-            ),
+            
+            
             shad.MenuItem(
                 content="Map",
                 leading=ft.Icon(widget_icons.get('map', 'error'), ft.Colors.PRIMARY, size=20), 
@@ -306,6 +279,40 @@ class TreeViewRail(ft.Container):
                 tooltip="Embed external web content within your story",
                 visible=False
             ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            ft.Row([ft.Text(f"Templates")], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('character', 'error'), ft.Colors.PRIMARY, size=20), content="Character",
+                data="character", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="Create a new character for your story."
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('world', 'error'), ft.Colors.PRIMARY, size=20), content="World",
+                data="world", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="Create a new world for your story."
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('weapon', 'error'), ft.Colors.PRIMARY, size=20), content="Weapon", 
+                data="weapon", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('armor', 'error'), ft.Colors.PRIMARY, size=20), content="Armor", 
+                data="armor", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('item', 'error'), ft.Colors.PRIMARY, size=20), content="Item", 
+                data="item", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
+                leading=ft.Icon(widget_icons.get('macguffin', 'error'), ft.Colors.PRIMARY, size=20), content="MacGuffin", 
+                data="macguffin", on_click=self.new_item_clicked, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+
+
             shad.Separator(margin=ft.Margin.symmetric(vertical=4), visible=False),
             ft.Row(
                 [

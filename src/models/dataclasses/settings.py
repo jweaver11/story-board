@@ -27,12 +27,6 @@ def create_default_settings():
             'show_canvas_rail': True,   # If the canvas rail is hidden or not
             'rail_sort_method': "alphabetical",   # Method to sort items in the rail. Defaul lets OS decide, alphabetically, color, creation date
         },
-        'character_template': default_character_template_data(),
-        'world_template': default_world_template_data(),
-        'item_template': default_item_template_data(),
-        'weapon_template': default_weapon_template_data(),
-        'armor_template': default_armor_template_data(),
-        'macguffin_template': default_macguffin_template_data(),
 
         # Hold our template widgets data
         'templates': {

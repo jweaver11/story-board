@@ -14,7 +14,9 @@ from styles.tooltip import Tooltip
 import webbrowser
 from styles.icons import widget_icons
 
+
 def show_settings(page: ft.Page, story: Story=None):
+    ''' Returns our settings dialog '''
     from models.app import app
 
     def update_data(**kwargs):
@@ -267,19 +269,6 @@ def show_settings(page: ft.Page, story: Story=None):
                 except Exception:
                     pass
 
-        # Sets the color in data for each widget upon a change
-        def set_default_node_color(e: ft.Event[shad.Select]):
-            new_color = e.control.value.lower()
-            update_data(**{'widget_defaults': {'plot_chart': {'node_color': new_color}}})
-            e.control.color = new_color
-            e.control.update()
-
-        def toggle_comic_preview_direction(e: ft.Event[ft.Button]):
-            new_direction = "horizontal" if data.get('widget_defaults', {}).get('comic_preview', {}).get('preview_direction', "vertical") == "vertical" else "vertical"
-            update_data(**{'widget_defaults': {'comic_preview': {'preview_direction': new_direction}}})
-            e.control.icon = ft.Icons.SWAP_VERT if new_direction == "vertical" else ft.Icons.SWAP_HORIZ
-            e.control.update()
-
         def set_widget_view_mode(e: ft.Event[shad.Select]):
             new_value = e.control.value
             widget_tag = e.control.data or "plot_chart"
@@ -298,9 +287,7 @@ def show_settings(page: ft.Page, story: Story=None):
                     label=tag.replace("_", " ").title(), 
                     data=tag,
                     options=[
-                        shad.SelectOption(
-                            value=color, text=color.capitalize()
-                        ) for color in colors
+                        shad.SelectOption(value=color, text=color.capitalize()) for color in colors
                     ],
                     on_change=set_default_widget_color,
                     value=data.get('widget_defaults', {}).get(tag, {}).get('color', "primary").capitalize(),
@@ -318,21 +305,27 @@ def show_settings(page: ft.Page, story: Story=None):
                     controls=[
                         DefaultWidgetColorSelector("google_doc"),
                         DefaultWidgetColorSelector("manuscript"),
-                        DefaultWidgetColorSelector("character"),
                         DefaultWidgetColorSelector("note"),
                         DefaultWidgetColorSelector("plotline"),
                         DefaultWidgetColorSelector("plot_chart"),
-                        DefaultWidgetColorSelector("weapon"),
-                        DefaultWidgetColorSelector("armor"),
-                        DefaultWidgetColorSelector("item"),
-                        DefaultWidgetColorSelector("macguffin"),
-                        DefaultWidgetColorSelector("world"),
                         DefaultWidgetColorSelector("map"),
                         DefaultWidgetColorSelector("radar_chart"),
                         DefaultWidgetColorSelector("bar_chart"),
                         DefaultWidgetColorSelector("connection_map"),
                         DefaultWidgetColorSelector("canvas_board"),
-                
+                    ]
+                ),
+                ft.Divider(),
+                ft.Text("Template Widget Default Colors", theme_style=ft.TextThemeStyle.TITLE_LARGE, margin=ft.Margin.only(bottom=10)),
+                ft.Row(
+                    wrap=True, spacing=20, run_spacing=20,
+                    controls=[
+                        DefaultWidgetColorSelector("character"),
+                        DefaultWidgetColorSelector("world"),
+                        DefaultWidgetColorSelector("weapon"),
+                        DefaultWidgetColorSelector("armor"),
+                        DefaultWidgetColorSelector("item"),
+                        DefaultWidgetColorSelector("macguffin"),
                     ]
                 ),
 
@@ -1000,11 +993,7 @@ def show_settings(page: ft.Page, story: Story=None):
                 "The main widget for creating all novel-based stories. Similar to Microsoft Word or Google Docs, use the manuscript widget as a fully built text editor",
                 width=ft.context.page.width * 0.7
             ),
-            Card(
-                "Character",
-                "A widget for all the characters in your story. Flesh out your characters physical look, personality, origin, arcs, etc!",
-                width=ft.context.page.width * 0.7
-            ),
+            
             Card(
                 "Note",
                 "A widget for all your ideas, themes, research, etc. Don't let the magic fade, save it here!",
@@ -1018,6 +1007,36 @@ def show_settings(page: ft.Page, story: Story=None):
             Card(
                 "Plot Chart",
                 "A widget for fleshing out plotlines in your story in a node to connection based format.",
+                width=ft.context.page.width * 0.7
+            ),
+            Card(
+                "Map",
+                "A widget to visualize locations in your story. Create a map for worlds, countries, cities, dungeons, etc. Connect locations on your map to other maps for a connected feel to your story!",
+                width=ft.context.page.width * 0.7
+            ),
+            Card(
+                "Chart",
+                "A widget for visualizing power systems and other ideas in a chart format. Supports manipulation of bar and radar charts, with implicit animations!",
+                width=ft.context.page.width * 0.7
+            ),
+            Card(
+                "Connection Map",
+                "A widget to visualize how your characters connect to each other within a story. See family trees, friends, enemies, guilds, etc.",
+                width=ft.context.page.width * 0.7
+            ),
+            Card(
+                "Canvas Board",
+                "A widget for planning out comic-based chapters for your story. Describe and sketch out your ideas for all you panels ahead of time. Connect them to an existing image to see how progress is coming along!",
+                width=ft.context.page.width * 0.7
+            ),
+            Card(
+                "Character",
+                "A widget for all the characters in your story. Flesh out your characters physical look, personality, origin, arcs, etc!",
+                width=ft.context.page.width * 0.7
+            ),
+            Card(
+                "World",
+                "A widget to describe your world(s) for your story. Plan out the lore, history, governments, factions, power systems, etc. You can create templates for your worlds, and connect them to existing maps!",
                 width=ft.context.page.width * 0.7
             ),
             Card(
@@ -1040,43 +1059,7 @@ def show_settings(page: ft.Page, story: Story=None):
                 "A widget for all MacGuffins in your story.",
                 width=ft.context.page.width * 0.7
             ),
-            Card(
-                "World",
-                "A widget to describe your world(s) for your story. Plan out the lore, history, governments, factions, power systems, etc. You can create templates for your worlds, and connect them to existing maps!",
-                width=ft.context.page.width * 0.7
-            ),
-            Card(
-                "Map",
-                "A widget to visualize locations in your story. Create a map for worlds, countries, cities, dungeons, etc. Connect locations on your map to other maps for a connected feel to your story!",
-                width=ft.context.page.width * 0.7
-            ),
-            Card(
-                "Chart",
-                "A widget for visualizing power systems and other ideas in a chart format. Supports manipulation of bar and radar charts, with implicit animations!",
-                width=ft.context.page.width * 0.7
-            ),
-            Card(
-                "Connection Map",
-                "A widget to visualize how your characters connect to each other within a story. See family trees, friends, enemies, guilds, etc.",
-                width=ft.context.page.width * 0.7
-            ),
-            Card(
-                "Canvas",
-                "The main widget for creating all comic-based stories. This widget allows illustrators to watch their ideas come to life on the Canvas. Create your own drawing masterpiece or upload exported files from another drawing app!",
-                width=ft.context.page.width * 0.7,
-                visible=False
-            ),
-            Card(
-                "Canvas Board",
-                "A widget for planning out comic-based chapters for your story. Describe and sketch out your ideas for all you panels ahead of time. Connect them to an existing image to see how progress is coming along!",
-                width=ft.context.page.width * 0.7
-            ),
-            Card(
-                "Comic Preview",
-                "A widget for comic-based stories for visualizing all your canvases (and external drawings you want to see), in a nice, scrollable vertical or horizontal format. See how your chapter comes together visually before you present it to the world!",
-                width=ft.context.page.width * 0.7,
-                visible=False
-            ),
+            
         ], spacing=20, scroll=ft.ScrollMode.AUTO, expand=True, alignment=ft.MainAxisAlignment.START,)
 
     def load_cloud_settings():

@@ -111,9 +111,6 @@ class App:
         title = story.data.get('title', 'Story')
         story_dir_path = story.data.get('directory_path')
 
-        if self.settings.story is story:
-            self.settings.story = None
-
         shutil.rmtree(os.path.normcase(os.path.normpath(story_dir_path)))
         return title
 
@@ -299,6 +296,7 @@ class App:
         self.settings = settings_data
 
     def configure_page(self, page: ft.Page):
+        ''' Configure page styling and functionality '''
 
         def page_resized(e: ft.WindowEvent):
             # Catch page resizing when app is initializing and ignore them
@@ -473,8 +471,7 @@ class App:
 
         # Opens this new story as the active one on screen
         asyncio.create_task(page.push_route(story.route))
-        self.settings.update_data(**{'page': {'route': story.route}})
-        self.settings.story = story
+        self.update_settings_data(**{'page': {'route': story.route}})
         return story
     
 # Sets our global app object that main uses and some functions call
