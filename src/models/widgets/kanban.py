@@ -233,7 +233,7 @@ class Kanban(Widget):
             )
 
         def add_board(e):
-            board = {'column_title': '', 'cards': [new_card_data()], 'color': 'primary'}
+            board = {'column_title': '', 'cards': [new_card_data()], 'color': 'on_surface'}
             boards.append(board)
             boards_lv.controls.append(build_board(board))
             save()
