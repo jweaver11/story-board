@@ -15,8 +15,12 @@ import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
 from styles.icons import widget_icons
 from styles.text_styles import ContextMenuTextStyle
+from constants import STACK_CUSHION
 
-NODE_STACK_PADDING = 125
+
+NODE_SIZE = 150
+NODE_STACK_PADDING = NODE_SIZE / 2 # Offset adjustment
+NODE_HEIGHT = 180
 
 # Add label to the connection type. Allow changable symbols, colors, styles, etc
 class ConnectionMap(Widget):
@@ -92,7 +96,7 @@ class ConnectionMap(Widget):
                 top=position[1],
                 animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
                 offset=ft.Offset(-0.5, -0.5),
-                width=150, 
+                width=NODE_SIZE, 
                 mouse_cursor=ft.MouseCursor.PRECISE,
                 data={'id': self.widget_id, 'position': self.position},   
             )
@@ -451,14 +455,14 @@ class ConnectionMap(Widget):
             self.top += e.local_delta.y
 
             # Clamp
-            if self.left < NODE_STACK_PADDING:
-                self.left = NODE_STACK_PADDING
-            elif self.left > FIXED_STACK_WIDTH - NODE_STACK_PADDING:
-                self.left = FIXED_STACK_WIDTH - NODE_STACK_PADDING
-            if self.top < NODE_STACK_PADDING:
-                self.top = NODE_STACK_PADDING
-            elif self.top > FIXED_STACK_HEIGHT - NODE_STACK_PADDING:
-                self.top = FIXED_STACK_HEIGHT - NODE_STACK_PADDING
+            if self.left < NODE_STACK_PADDING + STACK_CUSHION: 
+                self.left = NODE_STACK_PADDING + STACK_CUSHION 
+            elif self.left > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
+                self.left = FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION
+            if self.top < NODE_STACK_PADDING + STACK_CUSHION:
+                self.top = NODE_STACK_PADDING + STACK_CUSHION
+            elif self.top > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
+                self.top = FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION
             
             self.update()
 
@@ -788,15 +792,15 @@ class ConnectionMap(Widget):
             new_position = (e.local_position.x, e.local_position.y)
 
             # Clamp our position to be within the fixed stack boundaries
-            if new_position[0] < NODE_STACK_PADDING:
-                new_position = (NODE_STACK_PADDING, new_position[1])
-            elif new_position[0] > FIXED_STACK_WIDTH - NODE_STACK_PADDING:
-                new_position = (FIXED_STACK_WIDTH - NODE_STACK_PADDING, new_position[1])
-            if new_position[1] < NODE_STACK_PADDING:
-                new_position = (new_position[0], NODE_STACK_PADDING)
-            elif new_position[1] > FIXED_STACK_HEIGHT - NODE_STACK_PADDING:
-                new_position = (new_position[0], FIXED_STACK_HEIGHT - NODE_STACK_PADDING)
-            
+            if new_position[0] < NODE_STACK_PADDING + STACK_CUSHION:
+                new_position = (NODE_STACK_PADDING + STACK_CUSHION, new_position[1])
+            elif new_position[0] > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
+                new_position = (FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION, new_position[1])
+            if new_position[1] < NODE_STACK_PADDING + STACK_CUSHION:
+                new_position = (new_position[0], NODE_STACK_PADDING + STACK_CUSHION)
+            elif new_position[1] > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
+                new_position = (new_position[0], FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION)
+    
             self.data['widgets'][widget_id] = new_position
 
             self.build_map_ctrls()

@@ -15,11 +15,14 @@ from styles.text_fields import NoLabelTextField
 import flet_shadcn_ui as shad
 import math
 from styles.text_styles import ContextMenuTextStyle
+from constants import STACK_CUSHION
 
 
-NODE_STACK_PADDING = 200
+
 NODE_WIDTH = 200
 NODE_HEIGHT = 200
+
+NODE_STACK_PADDING = NODE_WIDTH / 2
 
 CONNECTOR_WIDTH = 16
 CONNECTOR_HEIGHT = 30
@@ -113,14 +116,14 @@ class PlotChart(Widget):
             self.top += e.local_delta.y
 
             # Clamp
-            if self.left < FIXED_STACK_PADDING:
-                self.left = FIXED_STACK_PADDING
-            elif self.left > FIXED_STACK_WIDTH - FIXED_STACK_PADDING - NODE_WIDTH:
-                self.left = FIXED_STACK_WIDTH - FIXED_STACK_PADDING - NODE_WIDTH
-            if self.top < NODE_STACK_PADDING:
-                self.top = NODE_STACK_PADDING
-            elif self.top > FIXED_STACK_HEIGHT - 50:
-                self.top = FIXED_STACK_HEIGHT - 50
+            if self.left < NODE_STACK_PADDING + STACK_CUSHION: 
+                self.left = NODE_STACK_PADDING + STACK_CUSHION 
+            elif self.left > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
+                self.left = FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION
+            if self.top < NODE_STACK_PADDING + STACK_CUSHION:
+                self.top = NODE_STACK_PADDING + STACK_CUSHION
+            elif self.top > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
+                self.top = FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION
             self.update()
             # Update data - Edge needs this to redraw as we drag, so we can't wait until drag is over
             for node in self.widget.data.get('nodes', []):
@@ -379,7 +382,10 @@ class PlotChart(Widget):
                 border_radius=8, 
                 padding=ft.Padding.only(top=0, bottom=8, left=8, right=8),
                 alignment=ft.Alignment.TOP_CENTER,
-                left=CONNECTOR_WIDTH / 2, right=CONNECTOR_WIDTH / 2, top=0, bottom=0,
+                left=CONNECTOR_WIDTH / 2, 
+                right=CONNECTOR_WIDTH / 2, 
+                top=0, 
+                bottom=0,
                 content=ft.Column([
                     self.title_tf,      # Title text field
                     ft.Divider(ft.Colors.SURFACE_CONTAINER_LOW, 2),     # Divider between title and description
@@ -401,7 +407,8 @@ class PlotChart(Widget):
             self.content = shad.ContextMenu(
                 items=self.node_menu_options(),
                 content=ft.Stack(   # Stack to hold our connectors and node
-                    alignment=ft.Alignment.CENTER, clip_behavior=ft.ClipBehavior.NONE,
+                    alignment=ft.Alignment.CENTER, 
+                    clip_behavior=ft.ClipBehavior.NONE,
                     controls=[
                         self.highlight_ctrl,
                         drag_handle,
@@ -493,14 +500,14 @@ class PlotChart(Widget):
         node_label = f"Node {len(self.data.get('nodes', [])) + 1}"
 
         # Clamp
-        if self.new_node_position[0] < FIXED_STACK_PADDING:
-            self.new_node_position = (FIXED_STACK_PADDING, self.new_node_position[1])
-        elif self.new_node_position[0] > FIXED_STACK_WIDTH - FIXED_STACK_PADDING - NODE_WIDTH:
-            self.new_node_position = (FIXED_STACK_WIDTH - FIXED_STACK_PADDING - NODE_WIDTH, self.new_node_position[1])
-        if self.new_node_position[1] < NODE_STACK_PADDING:
-            self.new_node_position = (self.new_node_position[0], NODE_STACK_PADDING)
-        elif self.new_node_position[1] > FIXED_STACK_HEIGHT - 50:
-            self.new_node_position = (self.new_node_position[0], FIXED_STACK_HEIGHT - 50)
+        if self.new_node_position[0] < NODE_STACK_PADDING + STACK_CUSHION:
+            self.new_node_position = (NODE_STACK_PADDING + STACK_CUSHION, self.new_node_position[1])
+        elif self.new_node_position[0] > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
+            self.new_node_position = (FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION, self.new_node_position[1])
+        if self.new_node_position[1] < NODE_STACK_PADDING + STACK_CUSHION:
+            self.new_node_position = (self.new_node_position[0], NODE_STACK_PADDING + STACK_CUSHION)
+        elif self.new_node_position[1] > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
+            self.new_node_position = (self.new_node_position[0], FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION)
         
 
         self.data['nodes'].append({

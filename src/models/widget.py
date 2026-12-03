@@ -58,6 +58,7 @@ class Widget(ft.Container):
                 'show_sidebar': False,               # Whether to show the sidebar. Widgets that use it set to True in their own data
                 'notes': list(),                # Several widgets have notes{'label': str(), 'value': str()}
                 'description': str(),
+                'images': ["", "", "", "", ""], # images of this widget. Only template uses it, but Connection Maps view them as well
 
                 'interactive_viewer': {
                     'scale': 1.0,

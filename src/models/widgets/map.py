@@ -31,10 +31,13 @@ from PIL import Image, ImageColor
 import utils.drawing as drawing
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
+from constants import STACK_CUSHION
 
 
 MAP_WIDTH = 2000
 MAP_HEIGHT = 1000
+
+LABEL_WIDTH = 150
 
 MINIMUM_SEGMENT_DISTANCE = 2
 MAX_SHAPES_BEFORE_CAPTURE = 50
@@ -162,7 +165,7 @@ class Map(Widget):
             super().__init__(
                 left=self.position[0],  # Give us our position
                 top=self.position[1],
-                width=150, 
+                width=LABEL_WIDTH, 
                 animate_position=ft.Animation(200, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
                 on_pan_start=self.start_drag,
                 on_pan_update=self.move_label,
@@ -200,14 +203,14 @@ class Map(Widget):
             self.left += e.local_delta.x
             self.top += e.local_delta.y
             # Clamp near edges
-            if self.left < 20:
-                self.left = 0
-            elif self.left > self.widget.map_width - 150:
-                self.left = self.widget.map_width - 150
-            if self.top < 20:
-                self.top = 20
-            elif self.top > self.widget.map_height - 40: 
-                self.top = self.widget.map_height - 40
+            if self.left < STACK_CUSHION:
+                self.left = STACK_CUSHION
+            elif self.left > MAP_WIDTH - LABEL_WIDTH - STACK_CUSHION:
+                self.left = MAP_WIDTH - LABEL_WIDTH - STACK_CUSHION
+            if self.top < STACK_CUSHION:
+                self.top = STACK_CUSHION
+            elif self.top > self.widget.map_height - 40 - STACK_CUSHION: 
+                self.top = self.widget.map_height - 40 - STACK_CUSHION
             self.update()
             
         # Saves updated position to our data
@@ -1028,12 +1031,24 @@ class Map(Widget):
     # Creates our label control in data and on the location stack
     async def create_label(self, e: ft.Event[ft.Button]=None):
 
+        new_position = self.new_location_position
+
+        # Clamp position
+        if new_position[0] < STACK_CUSHION:
+            new_position = (STACK_CUSHION, new_position[1])
+        elif new_position[0] > MAP_WIDTH - LABEL_WIDTH - STACK_CUSHION:
+            new_position = (MAP_WIDTH - LABEL_WIDTH - STACK_CUSHION, new_position[1])
+        if new_position[1] < STACK_CUSHION:
+            new_position = (new_position[0], STACK_CUSHION)
+        elif new_position[1] > MAP_HEIGHT - 40 - STACK_CUSHION:
+            new_position = (new_position[0], MAP_HEIGHT - 40 - STACK_CUSHION)
+
         # Create default data
         new_id = str(uuid.uuid4())
         new_data = {
             'id': new_id,
             'label': "New Label",
-            'position': self.new_location_position,
+            'position': new_position,
             'color': "#FFFFFF",
             'outline_thickness': 1,
         }

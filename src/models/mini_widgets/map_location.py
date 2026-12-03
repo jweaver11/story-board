@@ -17,8 +17,9 @@ from styles.text_styles import TextShadow
 from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
+from constants import STACK_CUSHION
 
-
+LOCATION_WIDTH = 150
 
 # Locations that appear on our map
 class MapLocation(MiniWidget):
@@ -73,14 +74,14 @@ class MapLocation(MiniWidget):
         self.top += e.local_delta.y
 
         # Clamp our position to the bounds of our map
-        if self.left < 20:
-            self.left = 0
-        elif self.left > self.widget.map_width - 150:
-            self.left = self.widget.map_width - 150
-        if self.top < 20:
-            self.top = 20
-        elif self.top > self.widget.map_height - 40: 
-            self.top = self.widget.map_height - 40
+        if self.left < STACK_CUSHION:
+            self.left = STACK_CUSHION
+        elif self.left > self.widget.map_width - LOCATION_WIDTH - STACK_CUSHION:
+            self.left = self.widget.map_width - LOCATION_WIDTH - STACK_CUSHION
+        if self.top < STACK_CUSHION:
+            self.top = STACK_CUSHION
+        elif self.top > self.widget.map_height - LOCATION_WIDTH - STACK_CUSHION: 
+            self.top = self.widget.map_height - LOCATION_WIDTH - STACK_CUSHION
         self.update()
 
     
@@ -335,8 +336,8 @@ class MapLocation(MiniWidget):
                     # Update the image in our widget
                     self.set_image_preview_button.content.content.content = ft.Image(
                         src=self.data.get('thumbnail', ""),
-                        width=150,
-                        height=150,
+                        width=LOCATION_WIDTH,
+                        height=LOCATION_WIDTH,
                         fit=ft.BoxFit.FILL,
                     )
                     self.set_image_preview_button.update()
@@ -372,9 +373,9 @@ class MapLocation(MiniWidget):
                 self.update_data(**{'thumbnail': snapshot_str})
                 
                 self.set_image_preview_button.content.content.content = ft.Image(
-                    src=self.data.get('thumbnail', ""),
-                    width=150,
-                    height=150,
+                    src=self.data.get('images', [])[0] if self.data.get('images', []) else "",
+                    width=LOCATION_WIDTH,
+                    height=LOCATION_WIDTH,
                     fit=ft.BoxFit.FILL,
                 )
                 self.set_image_preview_button.update()
@@ -405,7 +406,7 @@ class MapLocation(MiniWidget):
         # Resets our image to nothing and our button to the placeholder
         async def clear_image(e: ft.Event):
             self.update_data(**{'thumbnail': ""})
-            self.set_image_preview_button.content.content.content = ft.Icon(ft.Icons.IMAGE_OUTLINED, ft.Colors.PRIMARY, size=150)
+            self.set_image_preview_button.content.content.content = ft.Icon(ft.Icons.IMAGE_OUTLINED, ft.Colors.PRIMARY, size=LOCATION_WIDTH)
             self.set_image_preview_button.update()
 
         # Build the options
@@ -446,10 +447,10 @@ class MapLocation(MiniWidget):
                 ft.Container(
                     ft.Image(
                         src=self.data.get('thumbnail', ""),
-                        width=150,
-                        height=150,
+                        width=LOCATION_WIDTH,
+                        height=LOCATION_WIDTH,
                         fit=ft.BoxFit.FILL,
-                    ) if self.data.get('thumbnail', '') else ft.Icon(ft.Icons.IMAGE_OUTLINED, ft.Colors.PRIMARY, size=150), 
+                    ) if self.data.get('thumbnail', '') else ft.Icon(ft.Icons.IMAGE_OUTLINED, ft.Colors.PRIMARY, size=LOCATION_WIDTH), 
                     clip_behavior=ft.ClipBehavior.ANTI_ALIAS, border_radius=4
                 ), 
                 on_enter=highlight, on_exit=unhighlight, mouse_cursor=ft.MouseCursor.CLICK, drag_interval=20
@@ -491,7 +492,7 @@ class MapLocation(MiniWidget):
         # Set our position on the map
         self.left = self.data.get('position', (200, 0))[0]
         self.top = self.data.get('position', (200, 0))[1]
-        self.width = 150
+        self.width = LOCATION_WIDTH
         
         # Create our label above our icon in our content
         self.map_label_tf = ft.TextField(
@@ -511,7 +512,7 @@ class MapLocation(MiniWidget):
         )
 
         # Create our icon with the right color and size
-        icon_size_map = {"Small": 30, "Medium": 65, "Large": 100, "Beefy": 150}
+        icon_size_map = {"Small": 30, "Medium": 65, "Large": 100, "Beefy": LOCATION_WIDTH}
         self.icon = ft.Icon(
             all_icons.get(self.data.get('icon'), ft.Icons.LOCATION_PIN), self.data.get('color', None), expand=False, 
             size=icon_size_map.get(self.data.get('icon_size', 30), 30),
@@ -553,7 +554,7 @@ class MapLocation(MiniWidget):
 
         self.image_preview = ft.Image(
             self.data.get('thumbnail', ""),
-            height=150, width=150,
+            height=LOCATION_WIDTH, width=LOCATION_WIDTH,
             left=self.left, top=self.top,
             offset=ft.Offset(1, -0.5)
         )
