@@ -214,7 +214,7 @@ class Plotline(Widget):
                                 on_click=handle_color_change, data=color,
                                 expand=True
                             ) for color in colors
-                        ], tight=True, spacing=0, width=100, scroll=ft.ScrollMode.AUTO, height=min(320, ft.context.page.height * 0.3)),
+                        ], tight=True, spacing=0, width=100, scroll=ft.ScrollMode.AUTO, height=min(375, ft.context.page.height * 0.45)),
                         on_dismiss=close_popovers
                     ), 
                     shad.Separator(margin=ft.Margin.symmetric(vertical=4)),

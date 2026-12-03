@@ -320,7 +320,7 @@ class ConnectionMap(Widget):
                             content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
                             on_click=change_color, close_on_click=True, data=color,
                         ) for color in colors
-                    ], tight=True, spacing=0, width=100, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO),
+                    ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
                     on_dismiss=close_popovers
                 ), 
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
@@ -627,7 +627,7 @@ class ConnectionMap(Widget):
                             data=icon_str,
                             on_click=_new_icon_clicked, 
                         ) for icon_str, icon in connection_icons.items()
-                    ], tight=True, spacing=0, width=100, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO),
+                    ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
                     on_dismiss=close_popovers
                 ),
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
@@ -644,7 +644,7 @@ class ConnectionMap(Widget):
                             data=color,
                             on_click=_change_icon_color, 
                         ) for color in colors
-                    ], tight=True, spacing=0, width=100, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO),
+                    ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
                     on_dismiss=close_popovers
                 ),
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
@@ -716,12 +716,7 @@ class ConnectionMap(Widget):
             )
 
             self.notes_popover = shad.Popover(
-                ft.IconButton(
-                    ft.Icons.EDIT_NOTE_OUTLINED, self.color, 20, height=24, width=24,
-                    on_click=self.toggle_notes, padding=0,
-                    style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=4), padding=0),
-                    visible=False
-                ),
+                ft.Container(),
                 self.notes_text,
             )
 

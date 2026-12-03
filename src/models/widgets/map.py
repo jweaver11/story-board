@@ -259,7 +259,7 @@ class Map(Widget):
                             on_click=change_label_color, close_on_click=True, data=color,
                             expand=True
                         ) for color in colors
-                    ], tight=True, spacing=0, width=100, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO),
+                    ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
                     on_dismiss=close_popovers
                 ), 
                 shad.Separator(ft.Margin.symmetric(vertical=4)),
@@ -1363,41 +1363,27 @@ class Map(Widget):
             self.page.show_dialog(dlg)
            
 
-        def toggle_new_popover(e=None):
-            new_popover.open = not new_popover.open
-            new_popover.update()
+       
 
         def toggle_bg_popover(e=None):
             bg_popover.open = not bg_popover.open
             bg_popover.update()
         def close_popovers(e=None):
-            new_popover.open = False
-            new_popover.update()
+            
             bg_popover.open = False
             bg_popover.update()
             
 
         return [
-            new_popover := shad.Popover(
-                shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    content=ft.Row([ft.Text("New"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    on_click=toggle_new_popover,
-                    close_on_click=False,
-                ),
-                ft.Column([
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, ft.Colors.PRIMARY, size=20), 
-                        content="Location",
-                        on_click=self.create_location, 
-                    ),
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.TEXT_FIELDS_OUTLINED, ft.Colors.PRIMARY, size=20),
-                        content="Label",
-                        on_click=self.create_label, 
-                    ),
-                ], tight=True, spacing=0, width=120),
-                on_dismiss=close_popovers
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, ft.Colors.PRIMARY, size=20), 
+                content="New Location",
+                on_click=self.create_location, 
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.TEXT_FIELDS_OUTLINED, ft.Colors.PRIMARY, size=20),
+                content="New Label",
+                on_click=self.create_label, 
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             
@@ -1408,6 +1394,11 @@ class Map(Widget):
                     on_click=toggle_bg_popover, close_on_click=False, 
                 ),
                 ft.Column([
+                    shad.MenuItem(      # Folders
+                        leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY), content="Upload Image", 
+                        tooltip="Upload an image to use as the background for this map",
+                        on_click=handle_set_bg_image,
+                    ),  
                     shad.MenuItem(
                         "Set Color", leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, ft.Colors.PRIMARY, size=20),
                         on_click=set_bg_color, 
@@ -1419,11 +1410,7 @@ class Map(Widget):
                         on_click=set_canvas_bg_image, visible=False,
                         tooltip="Select a canvas to use as the background for this map",
                     ), 
-                    shad.MenuItem(      # Folders
-                        leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY), content="Upload Image", 
-                        tooltip="Upload an image to use as the background for this map",
-                        on_click=handle_set_bg_image,
-                    ),  
+                    
                     shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                     ft.Row([ft.Text(f"Built in", italic=True)], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                     shad.MenuItem(      # 1

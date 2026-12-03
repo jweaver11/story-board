@@ -235,7 +235,7 @@ class RailFolder(ft.Container):
                     on_click=toggle_new_popover,
                     close_on_click=False,
                 ),
-                ft.Column(self.new_items(), tight=True, spacing=0, width=165, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO),
+                ft.Column(self.new_items(), tight=True, spacing=0, width=165, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
             ),
                 
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
@@ -247,7 +247,7 @@ class RailFolder(ft.Container):
                     on_click=toggle_color_popover,
                     close_on_click=False,
                 ),
-                ft.Column(self._get_color_options(), tight=True, spacing=0, width=100, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO)
+                ft.Column(self._get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO)
             ), 
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)), 
 
@@ -587,12 +587,7 @@ class RailFolder(ft.Container):
         )
 
         self.notes_popover = shad.Popover(
-            ft.IconButton(
-                ft.Icons.EDIT_NOTE_OUTLINED, self.color, 20, height=24, width=24,
-                on_click=self.toggle_notes, padding=0,
-                style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=4), padding=0),
-                visible=False
-            ),
+            ft.Container(),
             self.notes_text,
         )
 

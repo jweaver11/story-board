@@ -273,7 +273,7 @@ class MapLocation(MiniWidget):
                         wrap=True, tight=True, 
                         spacing=0, run_spacing=0
                     ),
-                ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(300, ft.context.page.height * 0.3)),
+                ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45),),
                 on_dismiss=close_popovers,
             ), 
             

@@ -100,10 +100,10 @@ class Note(Widget):
                     self.data['card_data'][idx]['strikethrough'] = struck
                     self.update_data(**{'card_data': self.data['card_data']})
                     decoration = ft.TextDecoration.LINE_THROUGH if struck else ft.TextDecoration.NONE
-                    column = card_row.controls[idx].content.content
-                    for tf in (column.controls[0], column.controls[2]):
-                        tf.text_style.decoration = decoration
-                        tf.update()
+                    column: ft.Column = card_row.controls[idx].content.content
+                    column.controls[0].controls[0].text_style.decoration = decoration
+                    column.controls[2].text_style.decoration = decoration
+                    column.update()
 
             async def move_card(offset: int):
                 
@@ -161,7 +161,7 @@ class Note(Widget):
                             on_click=handle_color_change, close_on_click=True, data=color,
                             expand=True
                         ) for color in colors
-                    ], tight=True, spacing=0, width=100, height=min(320, ft.context.page.height * 0.3), scroll=ft.ScrollMode.AUTO),
+                    ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
                     on_dismiss=close_popovers
                 ), 
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
