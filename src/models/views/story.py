@@ -210,6 +210,9 @@ class Story(ft.View):
             directory_path = self.data.get('content_directory_path', '')
 
         try:
+            if update:
+                self.block_page()
+                await asyncio.sleep(0.05)
 
             # Clean up names for folders created through the UI.
             name = name.rstrip()
@@ -217,6 +220,7 @@ class Story(ft.View):
             folder_path = os.path.join(directory_path, name)
 
             if folder_path in self.data.get('folders', {}):
+                self.unblock_page()
                 return
 
             # Make the folder in our storage if it doesn't already exist
@@ -238,6 +242,8 @@ class Story(ft.View):
         # Handle errors
         except Exception as e:
             print(f"Error creating folder: {e}")
+
+        self.unblock_page()
         
     # Called when deleting a folder/folder from our story
     def delete_folder(self, full_path: str):
@@ -569,7 +575,7 @@ class Story(ft.View):
                 return
             # Update the default
             wd_data.setdefault(widget_type, {})['export_file_type'] = new_export_file_type
-            app.settings.update_data(**{'widget_defaults': wd_data})        
+            app.update_settings_data(**{'widget_defaults': wd_data})        
             
 
         active_widget = self.workspace.get_active_widget()
@@ -694,7 +700,8 @@ class Story(ft.View):
             ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
-        
+        if update:
+            self.block_page()
         # Special widgets that need specific handling before creation
         match tag:
 
@@ -724,6 +731,7 @@ class Story(ft.View):
             success, error = await widget.run_cloud_action('create')
             if not success:
                 self.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                self.unblock_page()
                 return
 
         # Force a file write for newly created widgets
@@ -742,6 +750,7 @@ class Story(ft.View):
 
             # Reload the rail to reflect the newly added widget
             self.tree_view_rail.reload_rail()
+            self.unblock_page()
 
 
     def rebuild_widget(self, widget) -> ft.Control:
@@ -771,13 +780,13 @@ class Story(ft.View):
 
     # Blocks the page from interacting while intense loading is being done
     def block_page(self, e=None):
-        return
+        #return
         self.blocker.visible = True
         self.blocker.update()
 
     # Unblocks page interactions
     def unblock_page(self, e=None):
-        return
+        #return
         self.blocker.visible = False
         self.blocker.update()
 
@@ -836,6 +845,7 @@ class Story(ft.View):
                 self.tree_view_rail.width = 120
             elif self.tree_view_rail.width > self.page.width / 2:
                 self.tree_view_rail.width = self.page.width / 2
+
             self.tree_view_rail.update()     
 
         # Handles keyboard events for the story
@@ -896,7 +906,7 @@ class Story(ft.View):
             ),
             mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
             on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
-            on_pan_end=lambda: app.settings.update_data(**{'story': {'tree_view_rail_width': self.tree_view_rail.width}}),  # Save the resize when app is done dragging
+            on_pan_end=lambda: app.update_settings_data(**{'story': {'tree_view_rail_width': self.tree_view_rail.width}}),  # Save the resize when app is done dragging
             drag_interval=40,
             on_enter=show_drag_handle,
             on_exit=hide_drag_handle,
@@ -950,11 +960,12 @@ class Story(ft.View):
             on_hover=set_context_menu_coords,
         )
 
-        #self.page.overlay.extend([
-            #ft.TransparentPointer(self.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
-            #self.context_menu_closer,
-            #self.context_menu
-        #])
+        self.page.overlay.extend([
+            ft.TransparentPointer(self.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
+            self.context_menu_closer,
+            self.context_menu,
+            self.blocker
+        ])
 
         self.page.update()  # Apply page styling
     

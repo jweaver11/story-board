@@ -44,7 +44,7 @@ class RailFile(ft.GestureDetector):
             on_enter = self._highlight,
             on_exit = self._stop_highlight,
             on_tap = self.widget.show_widget,
-            on_secondary_tap = lambda: self.widget.story.open_context_menu(self.get_menu_options()),
+            #on_secondary_tap = lambda: self.widget.story.open_context_menu(self.get_menu_options()),
             mouse_cursor = ft.MouseCursor.CLICK,
         )
 

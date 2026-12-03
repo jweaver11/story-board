@@ -1424,6 +1424,8 @@ class Map(Widget):
                         tooltip="Upload an image to use as the background for this map",
                         on_click=handle_set_bg_image,
                     ),  
+                    shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+                    ft.Row([ft.Text(f"Built in", italic=True)], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                     shad.MenuItem(      # 1
                         "Dark Fantasy", leading=ft.Icon(ft.Icons.MAP_OUTLINED, ft.Colors.PRIMARY), 
                         data="map_bg_fantasy_dark.png", on_click=handle_set_built_in_image,
@@ -1561,7 +1563,7 @@ class Map(Widget):
         self.context_menu = shad.ContextMenu(
             ft.Container(expand=True, ignore_interactions=True),
             items=self.get_new_item_options(),
-            open_on_tap=True
+            #open_on_tap=True
         )
 
         self.map_controller = ft.GestureDetector(

@@ -348,7 +348,23 @@ class Plotline(Widget):
                         tooltip="Create simple markers on the plotline for events or notes to help visualize the flow of your story",
                     ),
                 ], tight=True, spacing=0, width=120),
-                on_dismiss=close_popovers
+                on_dismiss=close_popovers,
+                visible=False
+            ),
+            #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            #ft.Row([ft.Text(f"Create", italic=True)], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.CIRCLE_OUTLINED, ft.Colors.PRIMARY, size=20), content="New Plot Point",
+                on_click=self.create_plot_point, 
+                close_on_click=True,
+                tooltip="Mark important, short term events as plot points in your story",
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.FLAG_OUTLINED, ft.Colors.PRIMARY, size=20),
+                content="New Marker",
+                on_click=self.create_marker, 
+                close_on_click=True,
+                tooltip="Create simple markers on the plotline for events or notes to help visualize the flow of your story",
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(

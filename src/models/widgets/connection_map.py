@@ -181,110 +181,87 @@ class ConnectionMap(Widget):
             self.widget.connections_stack.update()
 
         def get_menu_options(self) -> list[ft.Control]:
-
-            # Options when setting the image of a widget. Either upload, set a canvas, or clear image
-            def set_widget_image_options() -> list[ft.Control]:
         
-                # Called when clicking our upload image button 
-                async def upload_image(e: ft.Event):
-        
-                    files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "webp"])
-                    if files:
-        
-                        file_path = files[0].path
-                        try:
-                            import base64
-        
-                            with open(file_path, "rb") as image_file:
-                                encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
-                                # Save to our data
-                                self.ref_widget.data['images'][0] = encoded_string
-                                self.ref_widget.update_data(**{'images': self.ref_widget.data['images']})
-                                close_popovers()
-        
-                        except Exception:
-                            pass 
-        
-                # Sets a canvas as our image
-                async def set_canvas_as_image(e=None):
-        
-                    # Set the canvas id when selecting a canvas from the radio group
-                    def select_canvas(e: ft.Event[ft.RadioGroup]):
-                        nonlocal canvas_id
-                        canvas_id = e.data
-                        
-                    # Sets the canvas image from the returned canvas snapshot
-                    def set_canvas_image(e=None):
-                        if canvas_id is None:
-                            self.page.pop_dialog()
-                            return
-                        widget = self.widget.story.get_widget_by_id(canvas_id)
-                        if widget is None:
-                            self.page.pop_dialog()
-                            #self.page.show_dialog(SnackBar("Canvas not found. Please try again."))
-                            return
-        
-                        snapshot_str = widget.get_snapshot_string(quality="low")
-                        if not snapshot_str:
-                            self.page.pop_dialog()
-                            #self.page.show_dialog(SnackBar("Empty Canvas cannot be made as the image"))
-                            return
-        
-                        self.ref_widget.data['images'][0] = snapshot_str
-                        self.ref_widget.update_data(**{'images': self.ref_widget.data['images']})
-                        
-                        self.page.pop_dialog()
-
-                        close_popovers()
-        
-                    canvas_id: str = None
-        
-                    dlg = shad.Dialog(
-                        title="Set a Canvas as Image",
-                        content=shad.RadioGroup(
-                            [
-                                shad.Radio(
-                                    label=widget.data.get('title', 'Untitled'),
-                                    value=id, 
-                                ) for id, widget in self.widget.story.widgets.items() if widget.data.get('tag', '') == "canvas"
-                            ],
-                                
-                            on_change=select_canvas
-                        ),
-                        actions=[
-                            shad.Button("Cancel", on_click=lambda: self.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                            shad.Button("Select", on_click=set_canvas_image, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                        ]
-                    )
-                    self.page.show_dialog(dlg)
-        
-                # Resets our image to nothing and our button to the placeholder
-                async def clear_image(e: ft.Event):
-                    self.ref_widget.data['images'][0] = ""
-                    self.ref_widget.update_data(**{'images': self.ref_widget.data['images']})
-                    close_popovers()
-        
-                # Build the options
-                return [
+            # Called when clicking our upload image button 
+            async def upload_image(e: ft.Event):
+    
+                files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "webp"])
+                if files:
+    
+                    file_path = files[0].path
+                    try:
+                        import base64
+    
+                        with open(file_path, "rb") as image_file:
+                            encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+                            # Save to our data
+                            self.ref_widget.data['images'][0] = encoded_string
+                            self.ref_widget.update_data(**{'images': self.ref_widget.data['images']})
+                            close_popovers()
+    
+                    except Exception:
+                        pass 
+    
+            # Sets a canvas as our image
+            async def set_canvas_as_image(e=None):
+    
+                # Set the canvas id when selecting a canvas from the radio group
+                def select_canvas(e: ft.Event[ft.RadioGroup]):
+                    nonlocal canvas_id
+                    canvas_id = e.data
                     
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.BRUSH_OUTLINED, ft.Colors.PRIMARY, size=20),
-                        content="Set Canvas",
-                        on_click=set_canvas_as_image,
-                        visible=False
+                # Sets the canvas image from the returned canvas snapshot
+                def set_canvas_image(e=None):
+                    if canvas_id is None:
+                        self.page.pop_dialog()
+                        return
+                    widget = self.widget.story.get_widget_by_id(canvas_id)
+                    if widget is None:
+                        self.page.pop_dialog()
+                        #self.page.show_dialog(SnackBar("Canvas not found. Please try again."))
+                        return
+    
+                    snapshot_str = widget.get_snapshot_string(quality="low")
+                    if not snapshot_str:
+                        self.page.pop_dialog()
+                        #self.page.show_dialog(SnackBar("Empty Canvas cannot be made as the image"))
+                        return
+    
+                    self.ref_widget.data['images'][0] = snapshot_str
+                    self.ref_widget.update_data(**{'images': self.ref_widget.data['images']})
+                    
+                    self.page.pop_dialog()
+
+                    close_popovers()
+    
+                canvas_id: str = None
+    
+                dlg = shad.Dialog(
+                    title="Set a Canvas as Image",
+                    content=shad.RadioGroup(
+                        [
+                            shad.Radio(
+                                label=widget.data.get('title', 'Untitled'),
+                                value=id, 
+                            ) for id, widget in self.widget.story.widgets.items() if widget.data.get('tag', '') == "canvas"
+                        ],
+                            
+                        on_change=select_canvas
                     ),
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY, size=20),
-                        content="Upload Image",
-                        on_click=upload_image,
-                    ),
-                    shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ft.Colors.ERROR, size=20),
-                        content="Clear Image",
-                        on_click=clear_image,
-                    )
-                ]
+                    actions=[
+                        shad.Button("Cancel", on_click=lambda: self.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                        shad.Button("Select", on_click=set_canvas_image, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                    ]
+                )
+                self.page.show_dialog(dlg)
+    
+            # Resets our image to nothing and our button to the placeholder
+            async def clear_image(e: ft.Event):
+                self.ref_widget.data['images'][0] = ""
+                self.ref_widget.update_data(**{'images': self.ref_widget.data['images']})
+                close_popovers()
+        
+                
 
             async def change_color(e: ft.Event[ft.Control]):
                 color = e.control.data
@@ -303,9 +280,7 @@ class ConnectionMap(Widget):
             def toggle_color_popover(e=None):
                 color_popover.open = not color_popover.open
                 color_popover.update()
-            def toggle_image_popover(e=None):
-                image_popover.open = not image_popover.open
-                image_popover.update()
+            
             def close_popovers(e=None):
                 self.content = self.build_content()
                 self.update()
@@ -349,18 +324,13 @@ class ConnectionMap(Widget):
                     on_dismiss=close_popovers
                 ), 
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                image_popover := shad.Popover(
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.IMAGE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                        content=ft.Row([ft.Text("Image"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                        trailing=ft.Icons.ARROW_RIGHT,
-                        on_click=toggle_image_popover,
-                        close_on_click=False,
-                    ),
-                    ft.Column(set_widget_image_options(), tight=True, spacing=0, width=150, height=114, scroll=ft.ScrollMode.AUTO),
-                    on_dismiss=close_popovers
-                ), 
-                shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+                shad.MenuItem(
+                    leading=ft.Icon(ft.Icons.BRUSH_OUTLINED, ft.Colors.PRIMARY, size=20),
+                    content="Set Canvas",
+                    on_click=set_canvas_as_image,
+                    visible=False
+                ),
+                
                 shad.MenuItem(
                     on_click=self.rename_tf.focus,
                     content="Rename", 
@@ -370,6 +340,16 @@ class ConnectionMap(Widget):
                     on_click=lambda: sever_connections(self.ref_widget.data.get('id')),
                     content="Sever Connections", 
                     leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ft.Colors.PRIMARY, size=20),
+                ),
+                shad.MenuItem(
+                    leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY, size=20),
+                    content="Upload Image",
+                    on_click=upload_image,
+                ),
+                shad.MenuItem(
+                    leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ft.Colors.PRIMARY, size=20),
+                    content="Clear Image",
+                    on_click=clear_image,
                 ),
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                 shad.MenuItem(
