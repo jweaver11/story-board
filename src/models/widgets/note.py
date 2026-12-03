@@ -164,7 +164,7 @@ class Note(Widget):
                     ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
                     on_dismiss=close_popovers
                 ), 
-                shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+                #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                 size_popover := shad.Popover(
                     shad.MenuItem(
                         leading=ft.Icon(ft.Icons.OPEN_IN_FULL_OUTLINED, ft.Colors.PRIMARY, size=20),

@@ -227,6 +227,7 @@ class Story(ft.View):
 
             # Make the folder in our storage if it doesn't already exist
             os.makedirs(folder_path, exist_ok=True) 
+            
 
             # Preserve existing folder settings when the folder is encountered again.
             folders: dict = self.data.setdefault('folders', {})

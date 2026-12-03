@@ -16,6 +16,7 @@ from styles.tooltip import Tooltip
 from styles.buttons import PopupMenuButton, PopupMenuItem
 from models.isolated_controls.container import IsolatedContainer
 from styles.icons import widget_icons
+from styles.text_styles import ContextMenuTextStyle
 
 
 
@@ -228,6 +229,7 @@ class RailFolder(ft.Container):
             
         # Add our remaining built in options: rename, color change, delete
         return [
+            ft.Row([ft.Text(f"{self.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             new_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
@@ -238,12 +240,11 @@ class RailFolder(ft.Container):
                 ft.Column(self.new_items(), tight=True, spacing=0, width=165, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
             ),
                 
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             color_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.color, size=20),
                     content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    trailing=ft.Icons.ARROW_RIGHT,
                     on_click=toggle_color_popover,
                     close_on_click=False,
                 ),
@@ -254,7 +255,7 @@ class RailFolder(ft.Container):
             # Rename the folder
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.color, size=20), 
-                content=f"Rename {self.title}", 
+                content="Rename", 
                 on_click=self.rename_clicked,
             ),
             shad.MenuItem(

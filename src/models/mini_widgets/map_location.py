@@ -309,7 +309,7 @@ class MapLocation(MiniWidget):
             shad.MenuItem(
                 on_click=self.handle_delete,
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
-                content=f"Delete {self.data.get('title')}",
+                content="Delete",
             ),
         ]
 

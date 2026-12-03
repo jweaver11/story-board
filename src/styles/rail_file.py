@@ -12,6 +12,7 @@ from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 from styles.icons import widget_icons
+from styles.text_styles import ContextMenuTextStyle
 
 # Class for items within a tree view on the rail
 class RailFile(ft.GestureDetector):
@@ -71,6 +72,7 @@ class RailFile(ft.GestureDetector):
         
 
         return [
+            ft.Row([ft.Text(f"{self.widget.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             color_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.widget.data.get('color', 'primary'), size=20),
@@ -84,18 +86,18 @@ class RailFile(ft.GestureDetector):
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.widget.data.get('color', 'primary'), size=20), 
-                content=f"Rename {self.widget.data.get('title')}", 
+                content="Rename", 
                 on_click=handle_rename, 
             ),   
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.FILE_DOWNLOAD_OUTLINED, self.widget.data.get('color', 'primary'), size=20), 
-                content=f"Export {self.widget.data.get('title')}", data=file_path,
+                content="Export", data=file_path,
                 on_click=self.widget.story.handle_export,
                 visible=self.widget.data.get('tag', '') == 'canvas' or self.widget.data.get('tag', '') == 'manuscript',
             ),   
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), content=f"Delete {self.widget.data.get('title')}", 
+                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), content="Delete", 
                 on_click=self.widget.delete_clicked, close_on_click=True, 
             ),   
         ]

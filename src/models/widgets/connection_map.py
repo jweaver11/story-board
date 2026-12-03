@@ -271,8 +271,8 @@ class ConnectionMap(Widget):
                 self.ref_widget.update_data(**{'color': color})
                 await self.ref_widget.save_file()  # Force a file save to persist the color change
                 
-                if self.ref_widget.data.get('visible', False) == True:
-                    await self.widget.story.workspace.update_widget_tab_color(self.ref_widget.data.get('index'), color)  # Update the color of the tab in the workspace if we're visible
+                if self.ref_widget.data.get('id', '') in self.ref_widget.story.data.get('visible_widgets', []):
+                    await self.widget.story.workspace.update_widget_tab_color(self.ref_widget.data.get('id'), color)  # Update the color of the tab in the workspace if we're visible
                     
                 self.widget.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the color change
                 close_popovers()
@@ -326,7 +326,7 @@ class ConnectionMap(Widget):
                 ), 
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                 shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.BRUSH_OUTLINED, ft.Colors.PRIMARY, size=20),
+                    leading=ft.Icon(ft.Icons.BRUSH_OUTLINED, self.ref_widget.data.get('color', 'primary'), size=20),
                     content="Set Canvas",
                     on_click=set_canvas_as_image,
                     visible=False
@@ -335,20 +335,20 @@ class ConnectionMap(Widget):
                 shad.MenuItem(
                     on_click=self.rename_tf.focus,
                     content="Rename", 
-                    leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY, size=20),
+                    leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.ref_widget.data.get('color', 'primary'), size=20),
                 ),
                 shad.MenuItem(
                     on_click=lambda: sever_connections(self.ref_widget.data.get('id')),
                     content="Sever Connections", 
-                    leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ft.Colors.PRIMARY, size=20),
+                    leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, self.ref_widget.data.get('color', 'primary'), size=20),
                 ),
                 shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY, size=20),
+                    leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, self.ref_widget.data.get('color', 'primary'), size=20),
                     content="Upload Image",
                     on_click=upload_image,
                 ),
                 shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ft.Colors.PRIMARY, size=20),
+                    leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, self.ref_widget.data.get('color', 'primary'), size=20),
                     content="Clear Image",
                     on_click=clear_image,
                 ),
@@ -577,6 +577,17 @@ class ConnectionMap(Widget):
                 self.build_icon()
                 self.update()
 
+            def get_icon_options():
+                return [
+                    shad.Button(
+                        ft.Icon(icon, self.data.get('color', "primary")),
+                        on_click=_new_icon_clicked, data=icon_str,
+                        variant=shad.ButtonVariant.GHOST,
+                        size=shad.ButtonSize.SM,
+                    ) for icon_str, icon in connection_icons.items()
+                ]
+
+
             async def _delete_connection(e: ft.Event):
                 for connection in self.widget.data['connections']:
                     if (connection['widget1_id'] == self.widget1_id and connection['widget2_id'] == self.widget2_id) or (connection['widget1_id'] == self.widget2_id and connection['widget2_id'] == self.widget1_id):
@@ -615,23 +626,6 @@ class ConnectionMap(Widget):
                 color_popover.update()
 
             return [
-                icon_popover := shad.Popover(
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.LINK, self.data.get('color', "primary"), size=20),
-                        content=ft.Row([ft.Text("Icon"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                        on_click=toggle_icon_popover,
-                        close_on_click=False,
-                    ),
-                    ft.Column([
-                        shad.MenuItem(
-                            ft.Icon(icon, self.color, size=20), 
-                            data=icon_str,
-                            on_click=_new_icon_clicked, 
-                        ) for icon_str, icon in connection_icons.items()
-                    ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-                    on_dismiss=close_popovers
-                ),
-                shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                 color_popover := shad.Popover(
                     shad.MenuItem(
                         leading=ft.Icon(ft.Icons.COLOR_LENS, self.data.get('color', "primary"), size=20),
@@ -648,6 +642,25 @@ class ConnectionMap(Widget):
                     ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
                     on_dismiss=close_popovers
                 ),
+                icon_popover := shad.Popover(
+                    shad.MenuItem(
+                        leading=ft.Icon(ft.Icons.LINK, self.data.get('color', "primary"), size=20),
+                        content=ft.Row([ft.Text("Icon"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+                        on_click=toggle_icon_popover,
+                        close_on_click=False,
+                    ),
+                    ft.Column([
+                        ft.Row(
+                            get_icon_options(),
+                            width=min(300, ft.context.page.width * 0.3), 
+                            wrap=True, expand=True,
+                            spacing=0, run_spacing=0
+                        ),
+                    ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45)),
+                    on_dismiss=close_popovers
+                ),
+                #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+                
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.EDIT_NOTE_OUTLINED, self.color, size=20), 
