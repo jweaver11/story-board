@@ -54,9 +54,6 @@ class Widget(ft.Container):
                 'directory_path': directory_path,          # Directory path to the file this widget's data is stored in
                 'tag': str(),                              # Tag to identify what type of widget this is
                 'created_at': time.time(),
-                'index': 999,                  # Index of this widget in the workspace (start at end)
-                #'rail_index': 999,                 # Index of this widget in the rail for sorting (start at end)
-                'visible': True,                  # Whether this widget is visible in the workspace or not
                 'color': "primary",                   # Color of this widget's tab and icon in workspace and on rail
                 'show_sidebar': False,               # Whether to show the sidebar. Widgets that use it set to True in their own data
                 'notes': list(),                # Several widgets have notes{'label': str(), 'value': str()}
@@ -71,9 +68,6 @@ class Widget(ft.Container):
 
         # Set title and story references
         self.story: Story = story   
-        
-        # Apply our visibility
-        self.visible = self.data.get('visible', True)
 
         # State tracking for widgets
         self.w: int = 0          # Width of content space of the widget
@@ -289,15 +283,11 @@ class Widget(ft.Container):
         # Saves any widget on screen that requires to be on page for saving
         await self.story.workspace.save_active_widget() 
 
-        # If we're already visible, focus our tab
-        if self.data.get('visible', False) == True:
+        # If we're already in the workspace, focus our tab
+        if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
             await self.story.workspace.focus_widget(self.data.get('id'))
             self.story.set_active_widget_id(self.data.get('id'))
             return
-        
-        # Update our data to be visible
-        self.update_data(**{'visible': True})  
-        await self.save_file()  # We lose state tracking upon being shown since we get rebuilt, so force a save to maintain data
 
         await self.story.workspace.add_widget_to_workspace(self)  # Adds ourselves to the workspace and focus our tab
         self.story.set_active_widget_id(self.data.get('id'))
@@ -305,16 +295,17 @@ class Widget(ft.Container):
     # Called to hide the widget from the workspace
     async def hide_widget(self, e=None):
         ''' Hides this widget from the workspace but keeps it in the story and rail '''
-        # Skip if already hidden (should be impossible)
-        if not self.visible:
-            return
-        
-        self.update_data(**{'visible': False})
-        if self.data.get('tag', '') == "canvas" or self.data.get('tag', '') == "manuscript" or self.data.get('tag', '') == "map" or self.data.get('tag', '') == "canvas_board":    # Widgets that must be rendered to save
-            await self.save_file() 
-            if self.data.get('tag', '') == "canvas_board":
-                self.canvases_list.clear()  # Remove stale canvas references
-        await self.story.workspace.remove_widget_from_workspace(self)
+
+        # Remove us from the stories visible widgets list
+        if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
+            self.story.data.get('visible_widgets', []).remove(self.data.get('id'))
+            
+            # Widgets that must be rendered on the page to save
+            if self.data.get('tag', '') == "manuscript":        # or self.data.get('tag', '') == "canvas" or self.data.get('tag', '') == "map" or self.data.get('tag', '') == "canvas_board":    
+                await self.save_file() 
+                #if self.data.get('tag', '') == "canvas_board":
+                    #self.canvases_list.clear()  # Remove stale canvas references
+            await self.story.workspace.remove_widget_from_workspace(self)
         
 
     # Called when right clicking our tab
@@ -403,7 +394,7 @@ class Widget(ft.Container):
                 
             self.story.tree_view_rail.reload_rail()    # Reload the rail to reflect the deletion
 
-            if self.data.get('visible', False) == True:
+            if self.data.get('id') in self.story.data.get('visible_widgets', []):
                 await self.story.workspace.remove_widget_from_workspace(self)  # Remove ourselves from the workspace if we were visible
 
             ft.context.page.pop_dialog()

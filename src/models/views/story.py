@@ -59,6 +59,7 @@ class Story(ft.View):
                 'content_directory_path': os.path.join(self.get_directory_path(title), "content"),   # Path to store widget json files
                 'created_at': time.time(),
 
+                'visible_widgets': [],      # List of widgets in our workspace
                 'workspace_selected_index': 0,   # Index of the selected widget in the main pin, used for switching between tabs in the main pin
 
                 'last_modified': str(),
@@ -94,8 +95,9 @@ class Story(ft.View):
         self.tree_view_rail: ft.Container    # Rail showing whichever workspace is selected
         self.workspace: ft.Container       # Main workspace area where our pins display our widgets
 
+        
+        # Custom context menu state and controls
         self.context_menu_position: ft.Offset = ft.Offset(0, 0)
-        self.blocker: ft.Container  # Blocks the page while we do intense loads
         self.context_menu: ft.Container  # Context menu for right-click actions
         self.context_menu_closer: ft.GestureDetector    # Handle events to close the context menu
 

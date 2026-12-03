@@ -69,14 +69,15 @@ class Workspace(ft.Container):
 
     # Sets a passed in widget as the active widget in the workspace, focusing its tab and handling data changes
     async def focus_widget(self, widget_id: str):
-        widget = self.story.get_widget_by_id(widget_id)
-        if not widget:
+        
+        new_idx = next((i for i, tab in enumerate(self.tab_bar.tabs) if tab.data == widget_id), -1)
+        if new_idx == -1:
             return
-        if widget.data.get('index', 999) >= len(self.tab_view.controls):
-            widget.data['index'] = len(self.tab_view.controls) - 1
-            widget.update_data(**{'index': widget.data['index']})
-        await self.tabs.move_to(widget.data.get('index', 0), animation_duration=100)  # Select the new widget tab
-        self.story.update_data(**{'workspace_selected_index': widget.data.get('index', 0)})
+        
+        await self.tabs.move_to(new_idx, animation_duration=100)  # Select the new widget tab
+        self.story.update_data(**{'workspace_selected_index': new_idx})
+        
+        
 
     # Adds a new widget to the workspace
     async def add_widget_to_workspace(self, widget: Widget):
@@ -90,7 +91,7 @@ class Workspace(ft.Container):
         # Rebuild widget to update page reference, set our new selected index to the end
         new_widget: Widget = self.story.rebuild_widget(widget)
         if not new_widget:
-            print("Error rebuilding widget: ", widget.data.get('title', 'Untitled Manuscript'))
+            print("Error rebuilding widget: ", widget.data.get('title', 'Untitled Widget'))
             return
         new_selected_index = len(self.tab_bar.tabs)
 
@@ -103,7 +104,7 @@ class Workspace(ft.Container):
         self.tabs.selected_index = new_selected_index
 
         # Update data and indicator color for the new tab
-        new_widget.update_data(**{'index': new_selected_index})
+        self.story.data.get('visible_widgets', []).append(new_widget.data.get('id'))    # Add widget id to visible widgets
         self.story.update_data(**{'workspace_selected_index': new_selected_index})
         self.tab_bar.indicator_color = new_widget.data.get('color', ft.Colors.PRIMARY)
         self.story.set_active_widget_id(new_widget.data.get('id'))
@@ -149,13 +150,19 @@ class Workspace(ft.Container):
         )
             
         # Set the tab itself
-        tab = ft.Tab(ft.Row([tab_icon, tab_title, hide_widget_button])) 
+        tab = ft.Tab(ft.Row([tab_icon, tab_title, hide_widget_button]), data=widget.data.get('id', '')) 
         return tab
 
     # Removes a widget from the workspace
     async def remove_widget_from_workspace(self, widget: Widget):
+
+        # Remove widget id from visible widgets
+        if widget.data.get('id') in self.story.data.get('visible_widgets', []):
+            self.story.data.get('visible_widgets', []).remove(widget.data.get('id'))
+
         # Grab index
-        widget_idx = widget.data.get('index', -100)
+        widget_idx = next((i for i, tab in enumerate(self.tab_bar.tabs) if tab.data == widget.data.get('id')), -1)
+
         if widget_idx < 0 or widget_idx >= len(self.tab_bar.tabs):  # Should be impossible
             print("Error: Widget index out of range when trying to remove from workspace: " + str(widget_idx))
             return
@@ -286,26 +293,26 @@ class Workspace(ft.Container):
     def build(self):
 
         # Grab only the visible widgets and sort them by their index
-        visible_widgets: list = [w for w in self.story.widgets.values() if w.data.get('visible', False) == True]
-        sorted_visible_widgets: list = sorted(visible_widgets, key=lambda w: w.data.get('index', 0))
+        visible_widget_ids: list = self.story.data.get('visible_widgets', [])
+        visible_widgets: list = [self.story.get_widget_by_id(w_id) for w_id in visible_widget_ids]
 
         # Current selected index
         selected_idx = int(self.story.data.get('workspace_selected_index', 0))  
-        if selected_idx >= len(sorted_visible_widgets):
-            selected_idx = len(sorted_visible_widgets) - 1
+        if selected_idx >= len(visible_widgets):
+            selected_idx = len(visible_widgets) - 1
 
         # Handle the selected index for errors, and grab the right indicator color for the tab ba
         if selected_idx <= 0:
-            if len(sorted_visible_widgets) <= 0:
+            if len(visible_widgets) <= 0:
                 indicator_color = ft.Colors.PRIMARY
             else:
-                indicator_color = sorted_visible_widgets[selected_idx].data.get('color', ft.Colors.PRIMARY)
+                indicator_color = visible_widgets[selected_idx].data.get('color', ft.Colors.PRIMARY)
         else:
-            indicator_color = sorted_visible_widgets[selected_idx].data.get('color', ft.Colors.PRIMARY)
+            indicator_color = visible_widgets[selected_idx].data.get('color', ft.Colors.PRIMARY)
 
 
         # Go through them all, update their index to be accurate now
-        for i, widget in enumerate(sorted_visible_widgets):
+        for i, widget in enumerate(visible_widgets):
             widget.update_data(**{'index': i})
             if i == selected_idx:
                 self.story.set_active_widget_id(widget.data.get('id'))
@@ -313,7 +320,7 @@ class Workspace(ft.Container):
 
         # Build at tab bar with tabs for each widget
         self.tab_bar = ft.TabBar(
-            tabs=[self.create_widget_tab_ctrl(widget) for widget in sorted_visible_widgets],    # Gives a tab for each widget
+            tabs=[self.create_widget_tab_ctrl(widget) for widget in visible_widgets],    # Gives a tab for each widget
             scrollable=True, indicator_color=indicator_color, divider_height=2,
             enable_feedback=False, 
             on_click=self.save_widget,
@@ -323,14 +330,14 @@ class Workspace(ft.Container):
 
         # Build our tab view that holds each widget
         self.tab_view = ft.TabBarView(
-            controls=[widget for widget in sorted_visible_widgets],     # Adds each widget
+            controls=[widget for widget in visible_widgets],     # Adds each widget
             expand=True
         )
 
         # Build our tabs control
         self.tabs = ft.Tabs(
             expand=True, 
-            length=len(sorted_visible_widgets),
+            length=len(visible_widgets),
             selected_index=selected_idx,  
             on_change=self.tab_change,
             animation_duration=100,
@@ -344,7 +351,7 @@ class Workspace(ft.Container):
         self.content = self.tabs
 
         # If we're empty, skip all logic
-        if len(sorted_visible_widgets) <= 0:
+        if len(visible_widgets) <= 0:
             self.tab_bar.tabs.append(self.create_placeholder_tab_ctrl())
             self.tab_view.controls.append(self.create_placeholder_tab_view())
             self.tabs.length = len(self.tab_bar.tabs)
