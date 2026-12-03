@@ -8,7 +8,7 @@ from models.widget import Widget
 import math
 from styles.text_styles import text_style
 import flet.canvas as cv 
-from styles.icons import location_icons
+from styles.icons import location_icons, add_all_icons, all_icons
 from styles.text_fields import TextField
 import time
 import asyncio
@@ -191,19 +191,20 @@ class MapLocation(MiniWidget):
             async def change_icon(e: ft.Event[ft.MenuItemButton]):
                 
                 self.update_data(**{'icon': e.control.data})
-                self.icon.icon = location_icons.get(e.control.data, ft.Icons.LOCATION_PIN)
+                self.icon.icon = all_icons.get(e.control.data, ft.Icons.LOCATION_PIN)
                 self.content.items = self.get_menu_options()
                 self.update()
                 if self.widget.visible_mw_id == self.data.get('id', ''):
                     self.widget.sidebar_header.controls = self.create_sidebar_header_ctrls()    # Rebuild our header if we're shown in sidebar
                     self.widget.sidebar_header.update()
+            sorted_all_icons = add_all_icons(location_icons)
             return [
                 shad.Button(
                     ft.Icon(icon, self.data.get('color', "primary")),
                     on_click=change_icon, data=icon_str,
                     variant=shad.ButtonVariant.GHOST,
                     size=shad.ButtonSize.SM,
-                ) for icon_str, icon in location_icons.items()
+                ) for icon_str, icon in sorted_all_icons.items()
             ]
 
 
@@ -270,7 +271,7 @@ class MapLocation(MiniWidget):
 
             icon_popover := shad.Popover(
                 shad.MenuItem(
-                    leading=ft.Icon(location_icons.get(self.data.get('icon'), ft.Icons.LOCATION_PIN), self.data.get('color', "primary"), size=20),
+                    leading=ft.Icon(all_icons.get(self.data.get('icon'), ft.Icons.LOCATION_PIN), self.data.get('color', "primary"), size=20),
                     content=ft.Row([ft.Text("Icon"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                     trailing=ft.Icons.ARROW_RIGHT,
                     on_click=toggle_icon_popover,
@@ -512,7 +513,7 @@ class MapLocation(MiniWidget):
         # Create our icon with the right color and size
         icon_size_map = {"Small": 30, "Medium": 65, "Large": 100, "Beefy": 150}
         self.icon = ft.Icon(
-            location_icons.get(self.data.get('icon'), ft.Icons.LOCATION_PIN), self.data.get('color', None), expand=False, 
+            all_icons.get(self.data.get('icon'), ft.Icons.LOCATION_PIN), self.data.get('color', None), expand=False, 
             size=icon_size_map.get(self.data.get('icon_size', 30), 30),
             animate_size=ft.Animation(200, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         )

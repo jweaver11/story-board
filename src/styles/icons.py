@@ -1,10 +1,16 @@
 import flet as ft
 
 
+def add_all_icons(start_dict: dict) -> dict:
+    ''' Accepts a passed in starting dict and adds all our icons to it '''
+    for key, value in all_icons.items():
+        start_dict[key] = value
+    return start_dict
 
-# Icons used in general purposes
-icons = {
+# Icons used for plot points
+plot_point_icons = {
     'circle': ft.Icons.CIRCLE,
+    'location_searching': ft.Icons.LOCATION_SEARCHING,
     'flag': ft.Icons.FLAG,
     'location_pin': ft.Icons.LOCATION_PIN,
     'dangerous': ft.Icons.DANGEROUS,
@@ -41,8 +47,6 @@ icons = {
     'auto_awesome': ft.Icons.AUTO_AWESOME,
 }
 
-
-
 # Icons used for character relationship maps
 connection_icons = {
     'link': ft.Icons.LINK,
@@ -78,45 +82,55 @@ location_icons = {
     'fireplace': ft.Icons.FIREPLACE,
 }
 
-# Allows widgets to use any of the other icons
-def build_widget_icons_dict() -> dict:
-    dict = {
-        'manuscript': ft.Icons.DESCRIPTION_OUTLINED,
-        'google_doc': ft.Icons.CLOUD_OUTLINED,
-        'canvas': ft.Icons.BRUSH_OUTLINED,
-        'canvas_board': ft.Icons.SPACE_DASHBOARD_OUTLINED,
-        'note': ft.Icons.LIBRARY_BOOKS_OUTLINED,
-        'character': ft.Icons.PERSON_OUTLINED,
-        'plotline': ft.Icons.TIMELINE_OUTLINED,
-        'map': ft.Icons.MAP_OUTLINED,
-        'world': ft.Icons.PUBLIC_OUTLINED,
-        'connection_map': ft.Icons.LINK_OUTLINED,
-        'item': ft.Icons.DIAMOND_OUTLINED,
-        'armor': ft.Icons.SHIELD_OUTLINED,
-        'weapon': ft.Icons.GAVEL_OUTLINED,
-        'macguffin': ft.Icons.STAR_OUTLINE_ROUNDED,
-        'comic_preview': ft.Icons.SLIDESHOW_OUTLINED,
-        'bar_chart': ft.Icons.INSERT_CHART_OUTLINED,
-        'radar_chart': ft.CupertinoIcons.COMPASS,
-        'plot_chart': ft.Icons.ACCOUNT_TREE_OUTLINED,
-        'kanban': ft.Icons.VIEW_KANBAN_OUTLINED,
-        'web_view': ft.Icons.WEB_OUTLINED,
-        'error': ft.Icons.ERROR_OUTLINE,
+widget_icons = {
+    'google_doc': ft.Icons.CLOUD_OUTLINED,
+    'manuscript': ft.Icons.DESCRIPTION_OUTLINED,
+    'note': ft.Icons.LIBRARY_BOOKS_OUTLINED,
+    'kanban': ft.Icons.VIEW_KANBAN_OUTLINED,
+    'plotline': ft.Icons.TIMELINE_OUTLINED,
+    'plot_chart': ft.Icons.ACCOUNT_TREE_OUTLINED,
+    'map': ft.Icons.MAP_OUTLINED,
+    'radar_chart': ft.CupertinoIcons.COMPASS,
+    'bar_chart': ft.Icons.INSERT_CHART_OUTLINED,
+    'connection_map': ft.Icons.LINK_OUTLINED,
+    'canvas_board': ft.Icons.SPACE_DASHBOARD_OUTLINED,
+    'character': ft.Icons.PERSON_OUTLINED,
+    'world': ft.Icons.PUBLIC_OUTLINED,
+    'weapon': ft.Icons.GAVEL_OUTLINED,
+    'armor': ft.Icons.SHIELD_OUTLINED,
+    'item': ft.Icons.DIAMOND_OUTLINED,
+    'macguffin': ft.Icons.STAR_OUTLINE_ROUNDED,
 
-        # Additional
-        'account_balance_outlined': ft.Icons.ACCOUNT_BALANCE_OUTLINED,
-        'abd_outlined': ft.Icons.ADB_OUTLINED,
-        'airplanemode_active_outlined': ft.Icons.AIRPLANEMODE_ACTIVE_OUTLINED,
-        'airport_shuttle_outlined': ft.Icons.AIRPORT_SHUTTLE_OUTLINED,
-        'album_outlined': ft.Icons.ALBUM_OUTLINED
-    }
+    # Not in use
+    'web_view': ft.Icons.WEB_OUTLINED,
+    'canvas': ft.Icons.BRUSH_OUTLINED,
+    'comic_preview': ft.Icons.SLIDESHOW_OUTLINED,
+    'error': ft.Icons.ERROR_OUTLINE,
+}
 
-    #for key, value in icons.items():
-        #dict[key] = value
+# All other icons anyone could possibly want
+all_icons = {
+    
+}
 
-    return dict
+# Make sure we contain the rest of the icons
+all_icons.update(widget_icons)
+all_icons.update(plot_point_icons)
+all_icons.update(location_icons)
+all_icons.update(connection_icons)
 
-widget_icons = build_widget_icons_dict()
+# Any additional icons we might want tagged onto the end
+all_icons.update({
+    'account_balance_outlined': ft.Icons.ACCOUNT_BALANCE_OUTLINED,
+    'adb_outlined': ft.Icons.ADB_OUTLINED,
+    'airplanemode_active_outlined': ft.Icons.AIRPLANEMODE_ACTIVE_OUTLINED,
+    'airport_shuttle_outlined': ft.Icons.AIRPORT_SHUTTLE_OUTLINED,
+    'album_outlined': ft.Icons.ALBUM_OUTLINED,
+})
+
+
 
 # TODO: Could not find (ASK AI):
 # desert, valley, plains, river, natural features, geography, regions,
+
+# Start with main icons for each section (location, plotpoint, etc), then add the additional icons onto them

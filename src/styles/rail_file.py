@@ -11,7 +11,7 @@ import math
 from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
-from styles.icons import widget_icons
+from styles.icons import all_icons
 from styles.text_styles import ContextMenuTextStyle
 
 # Class for items within a tree view on the rail
@@ -27,7 +27,7 @@ class RailFile(ft.GestureDetector):
         self.widget = widget
         tag = widget.data.get('tag', 'error')
 
-        self.icon = widget_icons.get(tag)
+        self.icon = all_icons.get(tag)
 
         # Set our text style
         self.text_style = ft.TextStyle(

@@ -8,7 +8,7 @@ from models.views.story import Story
 from models.app import app
 import flet.canvas as cv
 from styles.text_fields import NoLabelTextField
-from styles.icons import connection_icons
+from styles.icons import connection_icons, add_all_icons, all_icons
 from styles.colors import colors
 from constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT
 import flet_shadcn_ui as shad
@@ -578,13 +578,14 @@ class ConnectionMap(Widget):
                 self.update()
 
             def get_icon_options():
+                sorted_all_icons = add_all_icons(connection_icons)
                 return [
                     shad.Button(
                         ft.Icon(icon, self.data.get('color', "primary")),
                         on_click=_new_icon_clicked, data=icon_str,
                         variant=shad.ButtonVariant.GHOST,
                         size=shad.ButtonSize.SM,
-                    ) for icon_str, icon in connection_icons.items()
+                    ) for icon_str, icon in sorted_all_icons.items()
                 ]
 
 
@@ -738,7 +739,7 @@ class ConnectionMap(Widget):
             self.content = shad.ContextMenu(
                 ft.Row([
                     ft.Container(
-                        ft.Icon(connection_icons.get(self.icon, ft.Icons.ERROR), self.color, size=30),
+                        ft.Icon(all_icons.get(self.icon, ft.Icons.ERROR), self.color, size=30),
                         shape=ft.BoxShape.CIRCLE,
                         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                         padding=ft.Padding.all(6)

@@ -19,7 +19,7 @@ import asyncio
 import os
 import flet_shadcn_ui as shad
 from copy import deepcopy
-from styles.icons import widget_icons
+from styles.icons import all_icons
 
 
 # Our workspace object that is stored in our story object
@@ -128,7 +128,7 @@ class Workspace(ft.Container):
     def create_widget_tab_ctrl(self, widget: Widget) -> ft.Tab:
 
         # Set our icon based on what type of widget we have
-        icon = widget_icons.get(widget.data.get('tag', 'error'))
+        icon = all_icons.get(widget.data.get('tag', 'error'))
 
         # Set the icon contrl
         tab_icon = ft.Icon(icon, color=widget.data.get('color', ft.Colors.PRIMARY))  

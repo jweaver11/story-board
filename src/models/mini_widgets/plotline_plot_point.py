@@ -4,10 +4,9 @@ from models.widget import Widget
 import math
 from styles.text_styles import text_style
 import flet.canvas as cv
-from styles.icons import icons
 from styles.text_fields import TextField
 from constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT
-from styles.icons import icons
+from styles.icons import plot_point_icons, add_all_icons, all_icons
 from models.app import app
 from styles.colors import colors
 import flet_shadcn_ui as shad
@@ -85,16 +84,18 @@ class PlotlinePlotPoint(MiniWidget):
                             
                 close_popovers()
                 self.update_data(**{'icon': e.control.data})
-                self.icon.icon = icons.get(e.control.data, ft.Icons.CIRCLE)
+                self.icon.icon = all_icons.get(e.control.data, ft.Icons.CIRCLE)
                 self.content.controls[0].items = self.get_menu_options()
                 self.update()
+
+            sorted_all_icons = add_all_icons(plot_point_icons)
             return [
                 shad.Button(
                     ft.Icon(icon, self.data.get('color', "primary")),
                     on_click=change_icon, data=icon_str,
                     variant=shad.ButtonVariant.GHOST,
                     size=shad.ButtonSize.SM,
-                ) for icon_str, icon in icons.items()
+                ) for icon_str, icon in sorted_all_icons.items()
             ]
             
             
@@ -137,7 +138,7 @@ class PlotlinePlotPoint(MiniWidget):
             #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             icon_popover := shad.Popover(
                 shad.MenuItem(
-                    leading=ft.Icon(icons.get(self.data.get('icon'), ft.Icons.CIRCLE), self.data.get('color', "primary"), size=20),
+                    leading=ft.Icon(all_icons.get(self.data.get('icon'), ft.Icons.CIRCLE), self.data.get('color', "primary"), size=20),
                     content=ft.Row([ft.Text("Icon"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                     on_click=toggle_icon_popover,
                     close_on_click=False,
@@ -368,7 +369,7 @@ class PlotlinePlotPoint(MiniWidget):
         # Create our icon with the right color and size
         icon_size_map = {"Small": 30, "Medium": 65, "Large": 100, "Beefy": 150}
         self.icon = ft.Icon(
-            icons.get(self.data.get('icon'), ft.Icons.LOCATION_PIN), self.data.get('color', None), expand=False, 
+            all_icons.get(self.data.get('icon'), ft.Icons.LOCATION_PIN), self.data.get('color', None), expand=False, 
             size=icon_size_map.get(self.data.get('icon_size', 30), 30),
             animate_size=ft.Animation(200, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         )
