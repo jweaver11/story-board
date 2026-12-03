@@ -3,7 +3,7 @@ The map class for all maps inside our story
 Maps are widgets that have their own drawing canvas, background image, information display, and locations
 '''
 
-from models.mini_widgets.map_location import MapLocation
+from models.mini_widgets.map_location import MapLocation, LOCATION_WIDTH, LOCATION_HEIGHT
 from styles.colors import colors
 from styles.text_styles import TextShadow
 from flet_color_pickers import ColorPicker
@@ -1011,12 +1011,26 @@ class Map(Widget):
 
     # Creates our location control in data, on the location_stack, and focuses it in the sidebar
     async def create_location(self, e: ft.Event[ft.Button]=None):
+
+        new_position = self.new_location_position
+        
+        # Clamp position
+        if new_position[0] < STACK_CUSHION:
+            new_position = (STACK_CUSHION, new_position[1])
+        elif new_position[0] > MAP_WIDTH - LABEL_WIDTH - STACK_CUSHION:
+            new_position = (MAP_WIDTH - LABEL_WIDTH - STACK_CUSHION, new_position[1])
+        if new_position[1] < STACK_CUSHION:
+            new_position = (new_position[0], STACK_CUSHION)
+        elif new_position[1] > MAP_HEIGHT - LOCATION_HEIGHT.get('Small') - STACK_CUSHION:
+            new_position = (new_position[0], MAP_HEIGHT - LOCATION_HEIGHT.get('Small') - STACK_CUSHION)
+
+
         # Create the new location and add it to data
         new_location = MapLocation(
             widget=self,
             is_new=True,
             data={
-                'position': self.new_location_position, 
+                'position': new_position, 
                 'title': "New Location",
             },
         )

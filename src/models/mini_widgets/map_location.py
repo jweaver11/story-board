@@ -21,6 +21,13 @@ from constants import STACK_CUSHION
 
 LOCATION_WIDTH = 150
 
+LOCATION_HEIGHT = {
+    'Small': 30,
+    'Medium': 65,
+    'Large': 100,
+    'Beefy': LOCATION_WIDTH
+}
+
 # Locations that appear on our map
 class MapLocation(MiniWidget):
 
@@ -73,15 +80,15 @@ class MapLocation(MiniWidget):
         self.left += e.local_delta.x
         self.top += e.local_delta.y
 
-        # Clamp our position to the bounds of our map
+        # Clamp 
         if self.left < STACK_CUSHION:
             self.left = STACK_CUSHION
         elif self.left > self.widget.map_width - LOCATION_WIDTH - STACK_CUSHION:
             self.left = self.widget.map_width - LOCATION_WIDTH - STACK_CUSHION
         if self.top < STACK_CUSHION:
             self.top = STACK_CUSHION
-        elif self.top > self.widget.map_height - LOCATION_WIDTH - STACK_CUSHION: 
-            self.top = self.widget.map_height - LOCATION_WIDTH - STACK_CUSHION
+        elif self.top > self.widget.map_height - LOCATION_HEIGHT.get(self.data.get('icon_size', 'Small'), 30) - STACK_CUSHION: 
+            self.top = self.widget.map_height - LOCATION_HEIGHT.get(self.data.get('icon_size', 'Small'), 30) - STACK_CUSHION
         self.update()
 
     
@@ -238,6 +245,11 @@ class MapLocation(MiniWidget):
                 leading=ft.Icon(ft.Icons.INFO_OUTLINE, self.data.get('color', "primary"), size=20),
                 content="Show Info",
                 on_click=self.show_mini_widget,
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.data.get('color', 'primary'), size=20), 
+                content="Rename", 
+                on_click=self.handle_rename, 
             ),
             shad.Separator(ft.Margin.symmetric(vertical=4)),
             label_color_popover := shad.Popover(
@@ -512,10 +524,9 @@ class MapLocation(MiniWidget):
         )
 
         # Create our icon with the right color and size
-        icon_size_map = {"Small": 30, "Medium": 65, "Large": 100, "Beefy": LOCATION_WIDTH}
         self.icon = ft.Icon(
             all_icons.get(self.data.get('icon'), ft.Icons.LOCATION_PIN), self.data.get('color', None), expand=False, 
-            size=icon_size_map.get(self.data.get('icon_size', 30), 30),
+            size=LOCATION_HEIGHT.get(self.data.get('icon_size', 'Small'), 30),
             animate_size=ft.Animation(200, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         )
         
@@ -528,17 +539,19 @@ class MapLocation(MiniWidget):
                     on_pan_start=start_drag,
                     on_pan_update=self.move_location, 
                     on_pan_end=self.save_position,
-                    on_double_tap=self.handle_rename,
-                    on_tap=self.handle_rename,
+                    #on_double_tap=self.handle_rename,
+                    on_tap=self.show_mini_widget,
+                    #on_tap=self.handle_rename,
                     on_enter=self.highlight, on_exit=self.stop_highlight,
-                    mouse_cursor=ft.MouseCursor.TEXT,
+                    mouse_cursor=ft.MouseCursor.CLICK,
                     drag_interval=20,
                 ),
                 ft.Row([        # Constrain icon size to not fit our whole width
                     ft.GestureDetector(     # GD that holds our icon and allows us to drag
                         ft.Container(self.icon, shape=ft.BoxShape.CIRCLE),    # Stick in container so we can apply shadows
                         mouse_cursor=ft.MouseCursor.CLICK,
-                        on_enter=self.highlight, on_exit=self.stop_highlight,
+                        on_enter=self.highlight, 
+                        on_exit=self.stop_highlight,
                         on_pan_start=start_drag,
                         on_pan_update=self.move_location, 
                         on_pan_end=self.save_position,
