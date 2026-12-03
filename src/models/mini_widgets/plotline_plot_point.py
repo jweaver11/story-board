@@ -11,6 +11,7 @@ from styles.icons import icons
 from models.app import app
 from styles.colors import colors
 import flet_shadcn_ui as shad
+from styles.text_styles import ContextMenuTextStyle
 
 # Plotpoint mini widget object that appear on plotlines and arcs
 class PlotlinePlotPoint(MiniWidget):
@@ -75,15 +76,26 @@ class PlotlinePlotPoint(MiniWidget):
             close_popovers()
             self.update_data(**{'color': e.control.data})
             self.icon.color = e.control.data
-            self.icon.update()
-            self.content.items = self.get_menu_options()
-
-        def handle_icon_change(e: ft.Event[shad.MenuItem]):
-            close_popovers()
-            self.update_data(**{'icon': e.control.data})
-            self.icon.icon = icons.get(e.control.data, ft.Icons.CIRCLE)
+            self.content.controls[0].items = self.get_menu_options()
             self.update()
-                
+            
+
+        def get_icon_options():
+            async def change_icon(e: ft.Event[shad.Button]):
+                            
+                close_popovers()
+                self.update_data(**{'icon': e.control.data})
+                self.icon.icon = icons.get(e.control.data, ft.Icons.CIRCLE)
+                self.content.controls[0].items = self.get_menu_options()
+                self.update()
+            return [
+                shad.Button(
+                    ft.Icon(icon, self.data.get('color', "primary")),
+                    on_click=change_icon, data=icon_str,
+                    variant=shad.ButtonVariant.GHOST,
+                    size=shad.ButtonSize.SM,
+                ) for icon_str, icon in icons.items()
+            ]
             
             
         def toggle_color_popover(e=None):
@@ -98,6 +110,13 @@ class PlotlinePlotPoint(MiniWidget):
             icon_popover.update()
             color_popover.update()
         return [
+            ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.INFO_OUTLINE, self.data.get('color', "primary"), size=20),
+                content="Show Info",
+                on_click=self.show_mini_widget,
+            ),
+            shad.Separator(ft.Margin.symmetric(vertical=4)),
             color_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('color', "primary"), size=20),
@@ -112,10 +131,10 @@ class PlotlinePlotPoint(MiniWidget):
                         on_click=handle_color_change, data=color,
                         expand=True
                     ) for color in colors
-                ], tight=True, spacing=0, width=100, scroll=ft.ScrollMode.AUTO, height=min(375, ft.context.page.height * 0.45),),
+                ], tight=True, spacing=0, width=100, scroll=ft.ScrollMode.HIDDEN, height=min(375, ft.context.page.height * 0.45),),
                 on_dismiss=close_popovers
             ), 
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             icon_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(icons.get(self.data.get('icon'), ft.Icons.CIRCLE), self.data.get('color', "primary"), size=20),
@@ -124,23 +143,20 @@ class PlotlinePlotPoint(MiniWidget):
                     close_on_click=False,
                 ),
                 ft.Column([
-                    shad.MenuItem(
-                        content=ft.Icon(icon, color=self.data.get('color', "primary"), size=20),
-                        on_click=handle_icon_change, data=icon_str,
-                    ) for icon_str, icon in icons.items()
-                ], tight=True, spacing=0, width=100, scroll=ft.ScrollMode.AUTO, height=min(375, ft.context.page.height * 0.45),),
+                    ft.Row(
+                        get_icon_options(),
+                        width=min(300, ft.context.page.width * 0.3), 
+                        wrap=True, expand=True,
+                        spacing=0, run_spacing=0
+                    ),
+                ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45)),
                 on_dismiss=close_popovers, 
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.INFO_OUTLINE, ft.Colors.PRIMARY, size=20),
-                content="Show Info",
-                on_click=self.show_mini_widget,
-            ),
-            shad.Separator(ft.Margin.symmetric(vertical=4)),
+            
             shad.MenuItem(
                 on_click=self.handle_delete,
-                content=f"Delete {self.data.get('title')}",
+                content=f"Delete",
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
             ),
             
@@ -318,6 +334,11 @@ class PlotlinePlotPoint(MiniWidget):
         self.plotline_title_tf.value = new_title
         self.plotline_title_tf.update()
 
+    def save_rename(self, e: ft.Event[ft.TextField]):
+        super().save_rename(e)
+        self.content.controls[0].items = self.get_menu_options()
+        self.content.update()
+
     def build(self):
         """ Rebuilds our plotline control that holds our plot point and slider """
 
@@ -403,7 +424,7 @@ class PlotlinePlotPoint(MiniWidget):
             shad.ContextMenu(
                 self.highlight_container,
                 self.get_menu_options(),
-                open_on_tap=True
+                #open_on_tap=True
             ),
             ft.Container(expand=True, width=1, bgcolor=ft.Colors.ON_SURFACE_VARIANT, height=PLOTLINE_HEIGHT / 8, margin=ft.Margin.only(top=10)),
             self.plotline_title_tf,

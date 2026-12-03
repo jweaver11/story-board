@@ -14,6 +14,7 @@ from constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT
 import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
 from styles.icons import widget_icons
+from styles.text_styles import ContextMenuTextStyle
 
 NODE_STACK_PADDING = 125
 
@@ -846,8 +847,8 @@ class ConnectionMap(Widget):
                     connection.update()
 
         return [
-            ft.Row([ft.Text(f"Views", italic=True)], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-            shad.MenuItem(
+            ft.Row([ft.Text(f"Views", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            shad.MenuItem( 
                 "Curved", data="curved",
                 leading=ft.Icon(ft.Icons.GESTURE, ft.Colors.PRIMARY, size=20),
                 on_click=set_view_mode,
@@ -864,7 +865,7 @@ class ConnectionMap(Widget):
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             ft.Row([
-                ft.Text("Drag widgets from the rail to add them to the map.", italic=True, color=ft.Colors.ON_SURFACE_VARIANT, size=12, width=100, text_align=ft.TextAlign.CENTER)
+                ft.Text("Drag widgets from the rail to add them to the map.",  width=110, text_align=ft.TextAlign.CENTER, style=ContextMenuTextStyle(italic=True, size=12))
             ], alignment=ft.MainAxisAlignment.CENTER)
         ]
             

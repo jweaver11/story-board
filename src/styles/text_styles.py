@@ -20,3 +20,12 @@ class TextShadow(list):
             ft.BoxShadow(color=color, offset=ft.Offset(thickness, -thickness), blur_radius=blur_radius),
             ft.BoxShadow(color=color, offset=ft.Offset(-thickness, -thickness), blur_radius=blur_radius),       
         ])
+
+class ContextMenuTextStyle(ft.TextStyle):
+    def __init__(self, *args, **kwargs):
+        super().__init__(
+            color=ft.Colors.ON_SURFACE_VARIANT,
+            weight=ft.FontWeight.W_500,
+            *args,
+            **kwargs,
+        )

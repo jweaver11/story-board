@@ -16,6 +16,7 @@ from styles.colors import colors
 from styles.text_styles import TextShadow
 from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
+from styles.text_styles import ContextMenuTextStyle
 
 
 
@@ -148,10 +149,12 @@ class MapLocation(MiniWidget):
             ''' Returns a list of all available colors for icon changing '''
             async def change_label_color(e: ft.Event[ft.MenuItemButton]):
                 close_popovers()
-                self.content.items = self.get_menu_options()
+                
                 self.update_data(**{'label_color': e.control.data})
                 self.map_label_tf.color = e.control.data
                 self.map_label_tf.update()
+                self.content.items = self.get_menu_options()
+                self.update()
                 if self.widget.visible_mw_id == self.data.get('id', ''):
                     self.widget.sidebar_header.controls = self.create_sidebar_header_ctrls()    # Rebuild our header if we're shown in sidebar
                     self.widget.sidebar_header.update()
@@ -169,9 +172,9 @@ class MapLocation(MiniWidget):
             # Changes our color in data and the UI to reflect
             async def change_color(e: ft.Event[ft.MenuItemButton]):
                 close_popovers()
-                self.content.items = self.get_menu_options()
                 self.update_data(**{'color': e.control.data})
                 self.icon.color = e.control.data
+                self.content.items = self.get_menu_options()
                 self.update()
                 if self.widget.visible_mw_id == self.data.get('id', ''):
                     self.widget.sidebar_header.controls = self.create_sidebar_header_ctrls()    # Rebuild our header if we're shown in sidebar
@@ -186,9 +189,10 @@ class MapLocation(MiniWidget):
         def get_icon_options() -> list[ft.Control]:
             ''' Returns a list of all available icons for icon changing '''
             async def change_icon(e: ft.Event[ft.MenuItemButton]):
-                self.content.items = self.get_menu_options()
+                
                 self.update_data(**{'icon': e.control.data})
                 self.icon.icon = location_icons.get(e.control.data, ft.Icons.LOCATION_PIN)
+                self.content.items = self.get_menu_options()
                 self.update()
                 if self.widget.visible_mw_id == self.data.get('id', ''):
                     self.widget.sidebar_header.controls = self.create_sidebar_header_ctrls()    # Rebuild our header if we're shown in sidebar
@@ -227,7 +231,13 @@ class MapLocation(MiniWidget):
             icon_popover.update()
             
         return [
-           
+            ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.INFO_OUTLINE, self.data.get('color', "primary"), size=20),
+                content="Show Info",
+                on_click=self.show_mini_widget,
+            ),
+            shad.Separator(ft.Margin.symmetric(vertical=4)),
             label_color_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('label_color', ft.Colors.PRIMARY), size=20),
@@ -238,10 +248,10 @@ class MapLocation(MiniWidget):
                 ),
                 ft.Column(
                     get_label_color_options(),
-                    tight=True, spacing=0, width=100,),
+                    tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.HIDDEN),
                 on_dismiss=close_popovers
             ), 
-            shad.Separator(ft.Margin.symmetric(vertical=4)),
+            #shad.Separator(ft.Margin.symmetric(vertical=4)),
 
             icon_color_popover := shad.Popover(
                 shad.MenuItem(
@@ -253,10 +263,10 @@ class MapLocation(MiniWidget):
                 ),
                 ft.Column(
                     get_color_options(),
-                 tight=True, spacing=0, width=100,),
+                 tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.HIDDEN),
                 on_dismiss=close_popovers
             ), 
-            shad.Separator(ft.Margin.symmetric(vertical=4)),
+           # shad.Separator(ft.Margin.symmetric(vertical=4)),
 
             icon_popover := shad.Popover(
                 shad.MenuItem(
@@ -269,16 +279,16 @@ class MapLocation(MiniWidget):
                 ft.Column([
                     ft.Row(
                         get_icon_options(),
-                        width=min(400, ft.context.page.width * 0.3), 
-                        wrap=True, tight=True, 
+                        width=min(300, ft.context.page.width * 0.3), 
+                        wrap=True, expand=True,
                         spacing=0, run_spacing=0
                     ),
-                ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45),),
+                ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45)),
                 on_dismiss=close_popovers,
             ), 
             
             
-            shad.Separator(ft.Margin.symmetric(vertical=4)),
+           # shad.Separator(ft.Margin.symmetric(vertical=4)),
             size_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.PHOTO_SIZE_SELECT_SMALL_OUTLINED, self.data.get('color', "primary"), size=20),
@@ -294,12 +304,8 @@ class MapLocation(MiniWidget):
                 on_dismiss=close_popovers
             ), 
             shad.Separator(ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.INFO_OUTLINE, self.data.get('color', "primary"), size=20),
-                content="Show Info",
-                on_click=self.show_mini_widget,
-            ),
-            shad.Separator(ft.Margin.symmetric(vertical=4)),
+            
+            
             shad.MenuItem(
                 on_click=self.handle_delete,
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
@@ -466,6 +472,8 @@ class MapLocation(MiniWidget):
         super().save_rename(e)
         self.map_label_tf.value = e.control.value
         self.map_label_tf.update()
+        self.content.items = self.get_menu_options()
+        self.content.update()
     
 
     # Called from reload_mini_widget

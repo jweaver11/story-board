@@ -213,9 +213,11 @@ class Workspace(ft.Container):
         )
     
     # Updates the color of a widget tab in the workspace
-    async def update_widget_tab_color(self, idx: int, color: str):
-        if idx < 0 or idx >= len(self.tab_bar.tabs):
-            self.page.show_dialog(SnackBar("Error: Widget index out of range when trying to update tab color in workspace: " + str(idx)))
+    async def update_widget_tab_color(self, widget_id: int, color: str):
+        idx = next((i for i, tab in enumerate(self.tab_bar.tabs) if tab.data == widget_id), -1)
+
+        if idx < 0 or idx >= len(self.tab_bar.tabs):  # Should be impossible
+            print("Error: Widget index out of range when trying to remove from workspace: " + str(idx))
             return
 
         # Update the tab icon color

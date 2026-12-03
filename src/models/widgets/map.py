@@ -30,6 +30,7 @@ import os
 from PIL import Image, ImageColor
 import utils.drawing as drawing
 import flet_shadcn_ui as shad
+from styles.text_styles import ContextMenuTextStyle
 
 
 MAP_WIDTH = 2000
@@ -227,6 +228,7 @@ class Map(Widget):
                 self.color = e.control.data
                 self.widget.update_data(**{'labels': {self.id: {'color': self.color}}})
                 self.label_tf.color = self.color
+                self.content.items = self.get_label_options()
                 self.update()
 
             # Handles deleteing a label
@@ -245,9 +247,16 @@ class Map(Widget):
                 color_popover.update()
 
             return [
+                ft.Row([ft.Text(f"{self.label}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+                shad.MenuItem(        # Edit label text
+                    "Rename",
+                    leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.color, size=20),
+                    on_click=self.label_tf.focus,
+                ),
+                shad.Separator(ft.Margin.symmetric(vertical=4)),
                 color_popover := shad.Popover(
                     shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, ft.Colors.PRIMARY, size=20),
+                        leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.color, size=20),
                         content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                         trailing=ft.Icons.ARROW_RIGHT,
                         on_click=toggle_color_popover,
@@ -263,14 +272,9 @@ class Map(Widget):
                     on_dismiss=close_popovers
                 ), 
                 shad.Separator(ft.Margin.symmetric(vertical=4)),
-                shad.MenuItem(        # Edit label text
-                    "Rename",
-                    leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.color, size=20),
-                    on_click=self.label_tf.focus,
-                ),
-                shad.Separator(ft.Margin.symmetric(vertical=4)),
+                
                 shad.MenuItem(        # Delete label
-                    "Delete label", 
+                    "Delete", 
                     leading=ft.Icon(ft.Icons.DELETE_OUTLINE_OUTLINED, ft.Colors.ERROR, size=20),
                     on_click=handle_delete, data={"icon": "location_pin"},
                 )
@@ -1375,6 +1379,7 @@ class Map(Widget):
             
 
         return [
+            ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, ft.Colors.PRIMARY, size=20), 
                 content="New Location",
@@ -1387,6 +1392,13 @@ class Map(Widget):
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.INFO_OUTLINE, ft.Colors.PRIMARY, size=20),
+                content="Show Info",
+                on_click=self.show_info,
+            ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            
             bg_popover := shad.Popover(
                 shad.MenuItem(
                     content=ft.Row([ft.Text("Background"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
@@ -1394,8 +1406,9 @@ class Map(Widget):
                     on_click=toggle_bg_popover, close_on_click=False, 
                 ),
                 ft.Column([
+                    ft.Row([ft.Text(f"Custom", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                     shad.MenuItem(      # Folders
-                        leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY), content="Upload Image", 
+                        leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY, size=20), content="Upload Image", 
                         tooltip="Upload an image to use as the background for this map",
                         on_click=handle_set_bg_image,
                     ),  
@@ -1412,7 +1425,7 @@ class Map(Widget):
                     ), 
                     
                     shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                    ft.Row([ft.Text(f"Built in", italic=True)], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+                    ft.Row([ft.Text(f"Built in", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                     shad.MenuItem(      # 1
                         "Dark Fantasy", leading=ft.Icon(ft.Icons.MAP_OUTLINED, ft.Colors.PRIMARY), 
                         data="map_bg_fantasy_dark.png", on_click=handle_set_built_in_image,
@@ -1432,12 +1445,7 @@ class Map(Widget):
                 ], tight=True, width=150, spacing=0),
                 on_dismiss=close_popovers
             ),
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.INFO_OUTLINE, ft.Colors.PRIMARY, size=20),
-                content="Show Info",
-                on_click=self.show_info,
-            ),
+            #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.LOCK_OUTLINED if not self.data.get('locked', False) else ft.Icons.LOCK_OPEN_OUTLINED, ft.Colors.PRIMARY, size=20),
                 content="Lock Map" if not self.data.get('locked') else "Unlock Map",
@@ -1559,7 +1567,7 @@ class Map(Widget):
             expand=True,
 
             # Drawing event handlers
-            on_tap=self.handle_tap,
+            #on_tap=self.handle_tap,
             #on_pan_start=self.handle_pan_start,
             #on_pan_update=self.handle_pan_update,
             #on_pan_end=self.handle_pan_end,

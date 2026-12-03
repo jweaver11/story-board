@@ -18,6 +18,7 @@ from styles.colors import colors
 from styles.text_fields import TextField, SingleLineTextField
 from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
+from styles.text_styles import ContextMenuTextStyle
 
 
 class Plotline(Widget):
@@ -199,7 +200,15 @@ class Plotline(Widget):
                     
                     
                 return [
+                    ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                     
+                    shad.MenuItem(
+                        on_click=handle_rename,
+                        content="Rename", 
+                        leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.data.get('color', "primary"), size=20),
+                        data=self.data.get('id', ''),
+                    ),
+                    shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                     color_popover := shad.Popover(
                         shad.MenuItem(
                             leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('color', "primary"), size=20),
@@ -218,16 +227,10 @@ class Plotline(Widget):
                         on_dismiss=close_popovers
                     ), 
                     shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                    shad.MenuItem(
-                        on_click=handle_rename,
-                        content=f"Rename {self.data.get('title')}", 
-                        leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY, size=20),
-                        data=self.data.get('id', ''),
-                    ),
-                    shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+                    
                     shad.MenuItem(
                         on_click=delete_marker,
-                        content=f"Delete {self.data.get('title')}",
+                        content=f"Delete",
                         leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
                     ),
                 ]
@@ -318,14 +321,59 @@ class Plotline(Widget):
             self.time_label.visible = self.data.get('show_division_labels', True)
             self.update()
 
+        # Called when a color option is clicked on popup menu to change icon color
+        def get_color_options():
+            async def _change_icon_color(e: ft.Event[ft.Control]):
+                ''' Passes in our kwargs to the widget, and applies the updates '''
+                
+                color = e.control.data
+
+                # Update the data
+                self.update_data(**{'color': color})
+                await self.save_file()  # Force a file save to persist the color change
+                
+                if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
+                    await self.story.workspace.update_widget_tab_color(self.data.get('id'), self.data.get('color'))  # Update the color of the tab in the workspace if we're visible
+                    
+                self.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the color change
+                close_popovers()
+                self.redraw_plotline_canvas()
+                self.plotline_canvas.update()
+
+            # List for our colors when formatted
+            color_controls = [] 
+
+            # Create our controls for our color options
+            for color in colors:
+                color_controls.append(
+                    shad.MenuItem(
+                        content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
+                        on_click=_change_icon_color, close_on_click=True, data=color,
+                    )
+                )
+
+            return color_controls
+
         def toggle_new_popover(e=None):
             new_popover.open = not new_popover.open
             new_popover.update()
+        def toggle_color_popover(e=None):
+            color_popover.open = not color_popover.open
+            color_popover.update()
         def close_popovers(e=None):
+            self.cm.items = self.get_new_event_menu_options()
+            self.cm.update()
+            return
             new_popover.open = False
+            color_popover.open = False
+            color_popover.update()
             new_popover.update()
 
+        
+
         return [
+            ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+
             new_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
@@ -392,6 +440,17 @@ class Plotline(Widget):
                 close_on_click=False,
                 on_click=edit_division_count, data="add",
             ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            color_popover := shad.Popover(
+                shad.MenuItem(
+                    leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('color', 'primary'), size=20),
+                    content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+                    trailing=ft.Icons.ARROW_RIGHT,
+                    on_click=toggle_color_popover,
+                    close_on_click=False,
+                ),
+                ft.Column(get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
+            ), 
         ]
 
     # Simple highlight and stop highlight functions
@@ -812,11 +871,7 @@ class Plotline(Widget):
                     border_radius=4
                 ),
 
-                
-
                 self.plotline_canvas,   # Canvas holding the plotline shapes
-
-                
 
                 # Start, time, and end labels for timeline
                 self.start_label,
@@ -849,8 +904,8 @@ class Plotline(Widget):
                 
         self.redraw_plotline_canvas()
 
-    def did_mount(self):
-        self.page.run_task(self.transform_iv)
+    #def did_mount(self):
+        #self.page.run_task(self.transform_iv)
 
 
 

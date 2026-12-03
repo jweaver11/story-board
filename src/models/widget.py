@@ -345,7 +345,7 @@ class Widget(ft.Container):
                     
             self.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the name change
 
-            if self.data.get('visible', False) == True:
+            if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
                 await self.story.workspace.update_widget_tab_title(self.data.get('index'), self.data.get('title'))  # Update the title of the tab in the workspace if we're visible
         
         e.page.pop_dialog()
@@ -363,8 +363,8 @@ class Widget(ft.Container):
             self.update_data(**{'color': color})
             await self.save_file()  # Force a file save to persist the color change
             
-            if self.data.get('visible', False) == True:
-                await self.story.workspace.update_widget_tab_color(self.data.get('index'), self.data.get('color'))  # Update the color of the tab in the workspace if we're visible
+            if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
+                await self.story.workspace.update_widget_tab_color(self.data.get('id'), self.data.get('color'))  # Update the color of the tab in the workspace if we're visible
                 
             self.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the color change
 

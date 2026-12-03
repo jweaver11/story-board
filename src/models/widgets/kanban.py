@@ -190,7 +190,8 @@ class Kanban(Widget):
                 controls=[build_card(card) for card in cards],
                 show_default_drag_handles=False,
                 on_reorder=lambda e: reorder(e, cards),
-                margin=ft.Margin.only(left=8, right=8, top=4)
+                margin=ft.Margin.only(left=8, right=8, top=4),
+                expand=True
             )
             menu = shad.ContextMenu(
                 HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT), use_padding=True),
@@ -220,7 +221,11 @@ class Kanban(Widget):
                 border_radius=8,
             )
             board_control = ft.Container(
-                ft.Column([header_control, card_list], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH, scroll=ft.ScrollMode.ALWAYS),
+                ft.Column(
+                    [
+                        header_control, 
+                        ft.Column([card_list], expand=True, scroll=ft.ScrollMode.AUTO),
+                    ], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
                 bgcolor=BOARD_BG_COLOR, border_radius=8, expand=True,
                 shadow=ft.BoxShadow(2, 4, ft.Colors.with_opacity(0.5, board.get('color', 'on_surface')))
             )
@@ -230,7 +235,7 @@ class Kanban(Widget):
                         board_control, expand=True,
                         mouse_cursor=ft.MouseCursor.GRAB,
                     ),
-                ],  expand=True,  spacing=0),
+                ],  expand=True, spacing=0, scroll=ft.ScrollMode.AUTO),
                 width=300, margin=ft.Margin.only(right=10, top=10, left=10), alignment=ft.Alignment.TOP_CENTER,
                 key=str(uuid.uuid4()),
             )

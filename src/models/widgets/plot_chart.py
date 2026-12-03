@@ -14,6 +14,7 @@ import uuid
 from styles.text_fields import NoLabelTextField
 import flet_shadcn_ui as shad
 import math
+from styles.text_styles import ContextMenuTextStyle
 
 
 NODE_STACK_PADDING = 200
@@ -572,7 +573,7 @@ class PlotChart(Widget):
                     #data="right_click"
                 ),
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                ft.Row([ft.Text(f"Views", italic=True)], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+                ft.Row([ft.Text(f"Views", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
 
                 shad.MenuItem(
                     "Curved", data="curved",
