@@ -98,8 +98,8 @@ class SmallTextField(TextField):
         super().__init__(*args, **kwargs)
 
         self.label_style = ft.TextStyle(weight=ft.FontWeight.W_500, size=12)
-        self.content_padding=ft.Padding.all(0)
-        self.text_style=ft.TextStyle(italic=True, color=ft.Colors.ON_SURFACE_VARIANT, size=12)
+        self.content_padding=ft.Padding.all(4)
+        self.text_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT, size=12)
         self.capitalization=ft.TextCapitalization.SENTENCES
         self.multiline=True
         self.text_align=ft.TextAlign.CENTER

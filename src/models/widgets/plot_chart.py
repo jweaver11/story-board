@@ -362,9 +362,8 @@ class PlotChart(Widget):
             # Text field for editing the node's description
             self.description_ctrl = SmallTextField(
                 self.data.get('description', ''),
-                expand=True, 
                 on_blur=_save_description,
-                enable_interactive_selection=False
+                expand=True
             )
 
             self.title_tf = NoLabelTextField(
@@ -566,6 +565,7 @@ class PlotChart(Widget):
                 self.update()
 
             return [
+                
                 shad.MenuItem(
                     "New Node",
                     leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
@@ -599,6 +599,7 @@ class PlotChart(Widget):
                 ft.Container(
                     width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT,
                     border=ft.Border.all(2, ft.Colors.OUTLINE_VARIANT),
+                    ignore_interactions=True,
                 ),
                 width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT,
                 on_hover=self.set_mouse_coords,
@@ -629,10 +630,7 @@ class PlotChart(Widget):
         for edge in self.data.get('edges', []):
             self.edge_canvas.shapes.append(self.Edge(self, edge))
 
-        
-            
-        
-
+  
         # Interactive viewer to hold the stack for UI manipulation
         self.iv = ft.InteractiveViewer(
             content=ft.Stack([      # Hold the edge canvas and node stack
@@ -640,7 +638,14 @@ class PlotChart(Widget):
                     image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
                     expand=True, border_radius=4
                 ),
-                self.edge_canvas,
+                shad.ContextMenu(
+                    ft.Container(width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, ignore_interactions=True),
+                    get_new_node_menu_options(),
+                    expand=True,
+                    open_on_tap=False
+                ),
+                    
+                ft.TransparentPointer(self.edge_canvas),
                 self.node_stack, 
             ], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT),
             expand=3, 
@@ -652,13 +657,7 @@ class PlotChart(Widget):
 
         # Set up our main conent
         self.content = ft.Stack([
-            shad.ContextMenu(
-                ft.Container(width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT),
-                get_new_node_menu_options(),
-                open_on_long_press=True,
-                expand=True,
-            ),
-            ft.TransparentPointer(self.iv),
+            self.iv,
             ft.Row(
                 [self.toggle_sidebar_visibility_button, self.sidebar], 
                 spacing=0, expand=True, alignment=ft.MainAxisAlignment.END, 

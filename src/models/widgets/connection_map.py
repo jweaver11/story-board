@@ -731,7 +731,7 @@ class ConnectionMap(Widget):
             )
 
             self.notes_popover = shad.Popover(
-                ft.Container(),
+                ft.Container(width=2),  # Set a width of 2
                 self.notes_text,
             )
 
@@ -742,10 +742,11 @@ class ConnectionMap(Widget):
                         ft.Icon(all_icons.get(self.icon, ft.Icons.ERROR), self.color, size=30),
                         shape=ft.BoxShape.CIRCLE,
                         bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
-                        padding=ft.Padding.all(6)
+                        padding=ft.Padding.all(6),
+                        margin=ft.Margin.only(left=2)   # Offset the width of 2 from the popover
                     ),
                     self.notes_popover
-                ]),
+                ], spacing=0),
                 self._get_menu_options(),
                 open_on_tap=True
             )
