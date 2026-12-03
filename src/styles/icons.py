@@ -7,6 +7,33 @@ def add_all_icons(start_dict: dict) -> dict:
         start_dict[key] = value
     return start_dict
 
+# Build in widget icons
+widget_icons = {
+    'google_doc': ft.Icons.CLOUD_OUTLINED,
+    'manuscript': ft.Icons.DESCRIPTION_OUTLINED,
+    'note': ft.Icons.LIBRARY_BOOKS_OUTLINED,
+    'kanban': ft.Icons.VIEW_KANBAN_OUTLINED,
+    'plotline': ft.Icons.TIMELINE_OUTLINED,
+    'plot_chart': ft.Icons.ACCOUNT_TREE_OUTLINED,
+    'map': ft.Icons.MAP_OUTLINED,
+    'radar_chart': ft.CupertinoIcons.COMPASS,
+    'bar_chart': ft.Icons.INSERT_CHART_OUTLINED,
+    'connection_map': ft.Icons.LINK_OUTLINED,
+    'canvas_board': ft.Icons.SPACE_DASHBOARD_OUTLINED,
+    'character': ft.Icons.PERSON_OUTLINED,
+    'world': ft.Icons.PUBLIC_OUTLINED,
+    'weapon': ft.Icons.GAVEL_OUTLINED,
+    'armor': ft.Icons.SHIELD_OUTLINED,
+    'item': ft.Icons.DIAMOND_OUTLINED,
+    'macguffin': ft.Icons.STAR_OUTLINE_ROUNDED,
+
+    # Not in use
+    'web_view': ft.Icons.WEB_OUTLINED,
+    'canvas': ft.Icons.BRUSH_OUTLINED,
+    'comic_preview': ft.Icons.SLIDESHOW_OUTLINED,
+    'error': ft.Icons.ERROR_OUTLINE,
+}
+
 # Icons used for plot points
 plot_point_icons = {
     'circle': ft.Icons.CIRCLE,
@@ -47,27 +74,12 @@ plot_point_icons = {
     'auto_awesome': ft.Icons.AUTO_AWESOME,
 }
 
-# Icons used for character relationship maps
-connection_icons = {
-    'link': ft.Icons.LINK,
-    'favorite': ft.Icons.FAVORITE,
-    'heart_broken': ft.Icons.HEART_BROKEN,
-    'sentiment_satisfied_outlined': ft.Icons.SENTIMENT_SATISFIED_OUTLINED,
-    'sentiment_dissatisfied_outlined': ft.Icons.SENTIMENT_DISSATISFIED_OUTLINED,
-    'handshake': ft.Icons.HANDSHAKE,
-    'school': ft.Icons.SCHOOL,
-    'work_outlined': ft.Icons.WORK_OUTLINED,
-    'family_restroom_outlined': ft.Icons.FAMILY_RESTROOM_OUTLINED,
-    'people_outlined': ft.Icons.PEOPLE_OUTLINED,
-    'health_and_safety': ft.Icons.HEALTH_AND_SAFETY,
-    'sports_esports': ft.Icons.SPORTS_ESPORTS,
-}
-
 # Icons for locations on maps
 location_icons = {
     'location_pin': ft.Icons.LOCATION_PIN,
     'terrain': ft.Icons.TERRAIN,
     'forest': ft.Icons.FOREST,
+    'park': ft.Icons.PARK,
     'water': ft.Icons.WATER,
     'location_city': ft.Icons.LOCATION_CITY,
     'home': ft.Icons.HOME,
@@ -80,38 +92,42 @@ location_icons = {
     'star': ft.Icons.STAR,
     'flare': ft.Icons.FLARE,
     'fireplace': ft.Icons.FIREPLACE,
+    'wb_sunny': ft.Icons.WB_SUNNY,
+    'grass': ft.Icons.GRASS,
+    'wind': ft.CupertinoIcons.WIND,
+    'drop': ft.CupertinoIcons.DROP
 }
 
-widget_icons = {
-    'google_doc': ft.Icons.CLOUD_OUTLINED,
-    'manuscript': ft.Icons.DESCRIPTION_OUTLINED,
-    'note': ft.Icons.LIBRARY_BOOKS_OUTLINED,
-    'kanban': ft.Icons.VIEW_KANBAN_OUTLINED,
-    'plotline': ft.Icons.TIMELINE_OUTLINED,
-    'plot_chart': ft.Icons.ACCOUNT_TREE_OUTLINED,
-    'map': ft.Icons.MAP_OUTLINED,
-    'radar_chart': ft.CupertinoIcons.COMPASS,
-    'bar_chart': ft.Icons.INSERT_CHART_OUTLINED,
-    'connection_map': ft.Icons.LINK_OUTLINED,
-    'canvas_board': ft.Icons.SPACE_DASHBOARD_OUTLINED,
-    'character': ft.Icons.PERSON_OUTLINED,
-    'world': ft.Icons.PUBLIC_OUTLINED,
-    'weapon': ft.Icons.GAVEL_OUTLINED,
-    'armor': ft.Icons.SHIELD_OUTLINED,
-    'item': ft.Icons.DIAMOND_OUTLINED,
-    'macguffin': ft.Icons.STAR_OUTLINE_ROUNDED,
 
-    # Not in use
-    'web_view': ft.Icons.WEB_OUTLINED,
-    'canvas': ft.Icons.BRUSH_OUTLINED,
-    'comic_preview': ft.Icons.SLIDESHOW_OUTLINED,
-    'error': ft.Icons.ERROR_OUTLINE,
+
+# Icons used for connction maps
+connection_icons = {
+    'link': ft.Icons.LINK,
+    'favorite': ft.Icons.FAVORITE,
+    'heart_broken': ft.Icons.HEART_BROKEN,
+    'sentiment_satisfied_outlined': ft.Icons.SENTIMENT_SATISFIED_OUTLINED,
+    'sentiment_dissatisfied_outlined': ft.Icons.SENTIMENT_DISSATISFIED_OUTLINED,
+    'volunteer_activism': ft.Icons.VOLUNTEER_ACTIVISM,
+    'local_fire_department': ft.Icons.LOCAL_FIRE_DEPARTMENT,
+    'people_alt': ft.Icons.PEOPLE_ALT,
+    'badge': ft.Icons.BADGE,
+    'person': ft.Icons.PERSON,
+    'person_search': ft.Icons.PERSON_SEARCH,
+    'sports_mma': ft.Icons.SPORTS_MMA,
+    'verified_user': ft.Icons.VERIFIED_USER,
+    'chat': ft.Icons.CHAT,
+    'volunteer_activism': ft.Icons.VOLUNTEER_ACTIVISM,
+    'person_off': ft.Icons.PERSON_OFF,
+    'handshake': ft.Icons.HANDSHAKE,
+    'school': ft.Icons.SCHOOL,
+    'work': ft.Icons.WORK,
+    'family_restroom': ft.Icons.FAMILY_RESTROOM,
+    'health_and_safety': ft.Icons.HEALTH_AND_SAFETY,
+    'sports_esports': ft.Icons.SPORTS_ESPORTS,
 }
 
 # All other icons anyone could possibly want
-all_icons = {
-    
-}
+all_icons = {}
 
 # Make sure we contain the rest of the icons
 all_icons.update(widget_icons)
@@ -132,5 +148,3 @@ all_icons.update({
 
 # TODO: Could not find (ASK AI):
 # desert, valley, plains, river, natural features, geography, regions,
-
-# Start with main icons for each section (location, plotpoint, etc), then add the additional icons onto them
