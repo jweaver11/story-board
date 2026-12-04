@@ -1642,5 +1642,10 @@ class Map(Widget):
             )
         ], expand=True, alignment=ft.Alignment.CENTER_RIGHT)
 
+    # Upon first creation, alert users how to add widgets to the stack
     def did_mount(self):
-        self.page.run_task(self.transform_iv)
+        if self.page.route == "/tutorial":
+            return
+        if self.data.get('has_shown_new_widget_toast', True) == False:
+            self.page.show_dialog(shad.Toast("Right click the map background to add new locations and labels.", duration=ft.Duration(seconds=8)))
+            self.update_data(**{'has_shown_new_widget_toast': True})

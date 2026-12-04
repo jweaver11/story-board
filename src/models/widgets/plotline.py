@@ -904,8 +904,13 @@ class Plotline(Widget):
                 
         self.redraw_plotline_canvas()
 
-    #def did_mount(self):
-        #self.page.run_task(self.transform_iv)
+    # Upon first creation, alert users how to add widgets to the stack
+    def did_mount(self):
+        if self.page.route == "/tutorial":
+            return
+        if self.data.get('has_shown_new_widget_toast', True) == False:
+            self.page.show_dialog(shad.Toast("Click the plotline to add new plot points and markers.", duration=ft.Duration(seconds=8)))
+            self.update_data(**{'has_shown_new_widget_toast': True})
 
 
 

@@ -44,7 +44,7 @@ class ConnectionMap(Widget):
                 'color': app.settings.get('widget_defaults', {}).get('connection_map', {}).get('color'),
 
                 'show_sidebar': False,  # Start hidden so our toast notification is more visible
-                'show_alert': True,
+                
                 'view_mode': app.settings.get('widget_defaults', {}).get('connection_map', {}).get('view_mode', "curved"),
                 'widgets': {
                     #'id': (position) # Widget id, tied to a position
@@ -951,9 +951,9 @@ class ConnectionMap(Widget):
     def did_mount(self):
         if self.page.route == "/tutorial":
             return
-        if self.data.get('show_alert', True) == True:
+        if self.data.get('has_shown_new_widget_toast', True) == False:
             self.page.show_dialog(shad.Toast("Drag widgets from the rail to add them to the map.", duration=ft.Duration(seconds=8)))
-            self.update_data(**{'show_alert': False})
+            self.update_data(**{'has_shown_new_widget_toast': True})
         return
         self.page.run_task(self.transform_iv)
         

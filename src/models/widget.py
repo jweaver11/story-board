@@ -59,6 +59,7 @@ class Widget(ft.Container):
                 'notes': list(),                # Several widgets have notes{'label': str(), 'value': str()}
                 'description': str(),
                 'images': ["", "", "", "", ""], # images of this widget. Only template uses it, but Connection Maps view them as well
+                'has_shown_new_widget_toast': False,     # Certain widgets have info toasts to show when first created
 
                 'interactive_viewer': {
                     'scale': 1.0,
