@@ -50,6 +50,9 @@ jni = "^1.1.0"
 url = "https://github.com/flet-dev/flutter_colorpicker"
 ref = "material-ui"
 
+[tool.flet.windows.boot_screen.flet]
+theme_mode = "dark"
+
 [tool.uv]
 dev-dependencies = [
     "flet[all]==1.1.0",
