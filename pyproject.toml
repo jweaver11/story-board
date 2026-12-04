@@ -52,6 +52,7 @@ ref = "material-ui"
 
 [tool.flet.windows.boot_screen.flet]
 theme_mode = "dark"
+spinner_size = 30
 
 [tool.uv]
 dev-dependencies = [
