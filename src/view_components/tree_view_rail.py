@@ -18,6 +18,7 @@ import flet_shadcn_ui as shad
 import asyncio
 from styles.tooltip import Tooltip
 from styles.icons import widget_icons
+from styles.text_styles import ContextMenuTextStyle
 
 # Class is created in main on program startup
 class TreeViewRail(ft.Container):
@@ -65,16 +66,18 @@ class TreeViewRail(ft.Container):
         )
 
         # Add container to the bottom to make sure the drag target and gesture detector fill the rest of the space
-        self.directory_view.controls.append(
-            ft.Container(
+        #self.directory_view.controls.append(
+            #ft.Container(
                 #shad.ContextMenu(
-                    #ft.Container(expand=True, height=1000), # Force CM to work until bottom of page
+                    #ft.Container(expand=True), # Force CM to work until bottom of page
                     #expand=True,
                     #items=self.new_item_options()
-                #)
-                expand=True, min_height=600     # Min height for scroll padding
-            )
-        )
+                #),
+                #expand=True, 
+                #min_height=self.page.height * 0.75,     # Min height for scroll padding
+                #max_height=self.page.height
+            #)
+        #)
 
         if update:
             self.update()
@@ -200,6 +203,7 @@ class TreeViewRail(ft.Container):
         
 
         return [
+            ft.Row([ft.Text(f"Widgets", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             shad.MenuItem(      # Folders
                 leading=ft.Icon(ft.Icons.FOLDER_OUTLINED, ft.Colors.PRIMARY, size=20), content="Folder", 
                 data="folder", on_click=self.new_item_clicked, close_on_click=True,
@@ -280,7 +284,7 @@ class TreeViewRail(ft.Container):
                 visible=False
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            ft.Row([ft.Text(f"Templates")], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            ft.Row([ft.Text(f"Templates", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             shad.MenuItem(
                 leading=ft.Icon(widget_icons.get('character', 'error'), ft.Colors.PRIMARY, size=20), content="Character",
                 data="character", on_click=self.new_item_clicked, close_on_click=True,
@@ -347,36 +351,38 @@ class TreeViewRail(ft.Container):
 
     def sort_options(self) -> list[ft.Control]:
         return [
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.SORT_OUTLINED, ft.Colors.PRIMARY, size=20), content="Default", 
-                on_click=self.change_sort_method, close_on_click=True, data="default", 
-                tooltip="Let your Operating System decide the order.", visible=False
-            ),  
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4), visible=False),
+            ft.Row([ft.Text(f"Sort", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+             
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.SORT_BY_ALPHA_OUTLINED, ft.Colors.PRIMARY, size=20), content="Alphabetical", 
+                trailing="Desc",
                 on_click=self.change_sort_method, close_on_click=True, data="alphabetical", 
             ),  
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.SORT_BY_ALPHA_OUTLINED, ft.Colors.PRIMARY, size=20), content="Alphabetical Reversed", 
+                leading=ft.Icon(ft.Icons.SORT_BY_ALPHA_OUTLINED, ft.Colors.PRIMARY, size=20), content="Alphabetical", 
+                trailing="Asc",
                 on_click=self.change_sort_method, close_on_click=True, data="alphabetical_reversed", 
             ),  
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, ft.Colors.PRIMARY, size=20), content="Color", 
+                trailing="Desc",
                 on_click=self.change_sort_method, close_on_click=True, data="color",
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, ft.Colors.PRIMARY, size=20), content="Color Reversed", 
+                leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, ft.Colors.PRIMARY, size=20), content="Color", 
+                trailing="Asc",
                 on_click=self.change_sort_method, close_on_click=True, data="color_reversed",
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.UPDATE_OUTLINED, ft.Colors.PRIMARY, size=20), content="Creation Date", 
+                trailing="Desc",
                 on_click=self.change_sort_method, close_on_click=True, data="creation_date",
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.UPDATE_OUTLINED, ft.Colors.PRIMARY, size=20), content="Creation Date Reversed", 
+                leading=ft.Icon(ft.Icons.UPDATE_OUTLINED, ft.Colors.PRIMARY, size=20), content="Creation Date", 
+                trailing="Asc",
                 on_click=self.change_sort_method, close_on_click=True, data="creation_date_reversed",
             ),
         ]
