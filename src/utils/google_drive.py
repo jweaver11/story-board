@@ -1,4 +1,4 @@
-﻿'''
+'''
 Google Drive sync: OAuth (installed-app flow) and manual settings and story JSON sync.
 All functions here are blocking; call them with asyncio.to_thread from the UI.
 '''

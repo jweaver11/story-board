@@ -1,4 +1,4 @@
-﻿''' Class for the Notes widget. Displays as its own tab for easy access to pinning '''
+''' Class for the Notes widget. Displays as its own tab for easy access to pinning '''
 
 import flet as ft
 from models.views.story import Story
