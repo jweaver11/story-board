@@ -173,7 +173,8 @@ class Story(ft.View):
     async def create_template_content(self):
         match self.template:
             case "blank":   # None. Stories that are loaded (not just created) run this, so their content remains empty/unchanged
-                await self.create_widget("Summary", "manuscript", update=False)
+                summary = await self.create_widget("Summary", "manuscript", update=False)
+                self.data.get('visible_widgets', []).append(summary.data.get('id', ''))
             case "default":
                 content_directory = self.data.get('content_directory_path', '')
                 folders = (
@@ -198,7 +199,8 @@ class Story(ft.View):
                     await self.create_folder(name, dir_path, update=False)
                     
                     #os.makedirs(path, exist_ok=True)
-                await self.create_widget("Summary", "manuscript", update=False)
+                summary = await self.create_widget("Summary", "manuscript", update=False)
+                self.data.get('visible_widgets', []).append(summary.data.get('id', ''))
             case _:
                 return
                     
@@ -691,7 +693,7 @@ class Story(ft.View):
                 return None
         
     # Called to create a new widget based on tag (document, note, character, etc)
-    async def create_widget(self, title: str, tag: str, directory_path: str=None, data: dict={}, update: bool=True):
+    async def create_widget(self, title: str, tag: str, directory_path: str=None, data: dict={}, update: bool=True) -> ft.Control:
         ''' Creates our new widget based on the tag passed in and directory_path passed in'''
 
         if directory_path is None:
@@ -735,7 +737,7 @@ class Story(ft.View):
             if not success:
                 self.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 self.unblock_page()
-                return
+                return widget
 
         # Force a file write for newly created widgets
         if widget:
@@ -754,6 +756,8 @@ class Story(ft.View):
             # Reload the rail to reflect the newly added widget
             self.tree_view_rail.reload_rail()
             self.unblock_page()
+
+        return widget
 
 
     def rebuild_widget(self, widget) -> ft.Control:
