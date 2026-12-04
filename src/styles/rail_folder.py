@@ -653,10 +653,12 @@ class RailFolder(ft.Container):
                 content=self.expansion_tile,
                 theme=ft.Theme(
                     hover_color=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+                    focus_color=ft.Colors.TRANSPARENT,
                     list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
                 ),
                 dark_theme=ft.Theme(
                     hover_color=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+                    focus_color=ft.Colors.TRANSPARENT,
                     list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
                 ),
             ),

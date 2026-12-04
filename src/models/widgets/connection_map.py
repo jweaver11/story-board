@@ -311,7 +311,7 @@ class ConnectionMap(Widget):
 
             # color, rename, sever connections, set image, remove from map
             return [
-
+                ft.Row([ft.Text(f"{self.ref_widget.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                 color_popover := shad.Popover(
                     shad.MenuItem(
                         leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.ref_widget.data.get('color', 'primary'), size=20),

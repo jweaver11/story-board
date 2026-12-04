@@ -167,6 +167,7 @@ class PlotChart(Widget):
                 self.widget.update()
             
             return [
+                ft.Row([ft.Text(f"{self.data.get('label', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                 shad.MenuItem(
                     on_click=sever_connections,
                     content="Sever Connections", 
@@ -175,7 +176,7 @@ class PlotChart(Widget):
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
                 shad.MenuItem(
                     on_click=self.delete_clicked,
-                    content="Delete Node",
+                    content="Delete",
                     leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
                 )
             ] 
@@ -572,7 +573,7 @@ class PlotChart(Widget):
                 self.update()
 
             return [
-                
+                ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                 shad.MenuItem(
                     "New Node",
                     leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
