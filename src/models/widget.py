@@ -48,7 +48,7 @@ class Widget(ft.Container):
 
         # Give us default data if we're new. Child class will for a file save
         if self.is_new == True:
-            self.data = {
+            self.data: dict = {
                 'id': str(uuid.uuid4()),       # Unique ID for each widget
                 'title': title,                            # Title of our widget  
                 'directory_path': directory_path,          # Directory path to the file this widget's data is stored in

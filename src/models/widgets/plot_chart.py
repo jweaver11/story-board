@@ -30,6 +30,11 @@ CONNECTOR_HEIGHT = 30
 NODE_BG_COLOR = ft.Colors.SURFACE_CONTAINER_HIGHEST
 CONNECTOR_COLOR = ft.Colors.GREY_800
 
+EDGE_PAINT: dict = {
+    'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True),
+    'shadow': ft.Paint(ft.Colors.with_opacity(0.25, ft.Colors.ON_SURFACE), stroke_width=10, style="stroke", anti_alias=True, blur_image=10),
+}
+
 class PlotChart(Widget):
 
     # Constructor
@@ -433,7 +438,7 @@ class PlotChart(Widget):
             self.target_node = data.get('target')
             self.widget = widget
 
-            super().__init__([], paint=ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True))
+            super().__init__([], paint=EDGE_PAINT.get('line'))
 
         def build(self):
             self.draw_edge()
@@ -496,6 +501,66 @@ class PlotChart(Widget):
                         x=end_x, y=end_y
                     ),
                 ]
+
+    def draw_edge(self, source_node: str, target_node: str) -> list[cv.Shape]:
+        start_position = None
+        end_position = None
+
+        # Go find our start and end position based on the node data
+        for node_data in self.data.get('nodes', []):
+            if node_data.get('id') == source_node:
+                start_position = node_data.get('position', (0, 0))
+            elif node_data.get('id') == target_node:
+                end_position = node_data.get('position', (0, 0))
+
+        # Catch errors
+        if not start_position or not end_position:
+            print("Error finding start or end position for edge")
+            return []
+
+        # Unpack into local vars so we don't mutate the stored tuples
+        start_x, start_y = start_position
+        end_x, end_y = end_position
+
+        # Straight edges between nodes
+        if self.data.get('view_mode', '') == "straight":
+            # Adjust for in/out nodes
+            if start_x < end_x:
+                start_x += NODE_WIDTH / 2
+                end_x -= NODE_WIDTH / 2
+            else:
+                end_x += NODE_WIDTH / 2
+                start_x -= NODE_WIDTH / 2
+                    
+            return [
+                cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT['line']),
+                cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT['shadow']),
+            ]
+
+        # ZigZags between nodes
+        elif self.data.get('view_mode', '') == "zigzag":
+            mid_x = (start_x + end_x) / 2
+            return [
+                cv.Path.MoveTo(start_x, start_y),
+                cv.Path.LineTo(mid_x, start_y),
+                cv.Path.LineTo(mid_x, end_y),
+                cv.Path.LineTo(end_x, end_y),
+            ]
+
+        # Curved edges between nodes
+        else:
+            direction = 1 if start_x < end_x else -1
+            start_x += direction * NODE_WIDTH / 2
+            end_x -= direction * NODE_WIDTH / 2
+            handle_length = max(abs(end_x - start_x) / 2, CONNECTOR_WIDTH)
+            return [
+                cv.Path.MoveTo(start_x, start_y),
+                cv.Path.CubicTo(
+                    start_x + direction * handle_length, start_y,
+                    end_x - direction * handle_length, end_y,
+                    x=end_x, y=end_y
+                ),
+            ]
 
 
     # Creates our node with given title if unique
@@ -641,17 +706,18 @@ class PlotChart(Widget):
         # Go through and draw our edges on the canvas
         for edge in self.data.get('edges', []):
             self.edge_canvas.shapes.append(self.Edge(self, edge))
+            #self.edge_canvas.shapes.extend(self.draw_edge(edge.get('source'), edge.get('target')))
 
   
         # Interactive viewer to hold the stack for UI manipulation
         self.iv = ft.InteractiveViewer(
             content=ft.Stack([      # Hold the edge canvas and node stack
-                ft.Container(
-                    image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
-                    expand=True, border_radius=4
-                ),
+                
                 shad.ContextMenu(
-                    ft.Container(width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, ignore_interactions=True),
+                    ft.Container(
+                        image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
+                        expand=True, border_radius=4, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, ignore_interactions=True
+                    ),
                     get_new_node_menu_options(),
                     expand=True,
                     open_on_tap=False
