@@ -343,7 +343,7 @@ class ConnectionMap(Widget):
                 ),
                 shad.MenuItem(
                     on_click=lambda: sever_connections(self.ref_widget.data.get('id')),
-                    content="Sever Connections", 
+                    content="Sever", 
                     leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, self.ref_widget.data.get('color', 'primary'), size=20),
                 ),
                 shad.MenuItem(

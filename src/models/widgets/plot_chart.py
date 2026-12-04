@@ -170,7 +170,7 @@ class PlotChart(Widget):
                 ft.Row([ft.Text(f"{self.data.get('label', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                 shad.MenuItem(
                     on_click=sever_connections,
-                    content="Sever Connections", 
+                    content="Sever", 
                     leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ft.Colors.PRIMARY, size=20),
                 ),
                 shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
@@ -498,7 +498,7 @@ class PlotChart(Widget):
     async def create_node(self, e: ft.Event[ft.Control]):
 
         # Default label
-        node_label = f"Node {len(self.data.get('nodes', [])) + 1}"
+        node_label = f"Event {len(self.data.get('nodes', [])) + 1}"
 
         # Clamp
         if self.new_node_position[0] < NODE_STACK_PADDING + STACK_CUSHION:
@@ -575,7 +575,7 @@ class PlotChart(Widget):
             return [
                 ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
                 shad.MenuItem(
-                    "New Node",
+                    "New Event",
                     leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
                     on_click=_create_node,
                     #data="right_click"
