@@ -69,5 +69,5 @@ package-mode = false
 flet = {extras = ["all"], version = "1.1.0"}
 
 [tool.flet.macos]
-target_arch = ["arm64"]
 icon_background = "#1c1c1c"
+target_arch = ["arm64"]
