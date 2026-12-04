@@ -30,7 +30,7 @@ org = "com.mycompany"
 
 # project display name that is used as an app title on Android and iOS home screens,
 # shown in window titles and about app dialogs on desktop.
-product = "Story Board"
+product = "StoryBoard"
 
 # company name to display in about app dialogs
 company = "Flet"
@@ -49,6 +49,13 @@ jni = "^1.1.0"
 [tool.flet.flutter.pubspec.dependency_overrides.flutter_colorpicker.git]
 url = "https://github.com/flet-dev/flutter_colorpicker"
 ref = "material-ui"
+
+[tool.flet.windows]
+artifact = "storyboard"
+
+[tool.flet.windows.boot_screen.flet]
+theme_mode = "dark"
+spinner_size = 30
 
 [tool.uv]
 dev-dependencies = [
