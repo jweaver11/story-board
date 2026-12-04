@@ -42,10 +42,10 @@ class Kanban(Widget):
         def textfield_border(color=ft.Colors.TRANSPARENT, focused_color=ft.Colors.PRIMARY):
             return {
                 ft.ControlState.DEFAULT: ft.UnderlineInputBorder(
-                    side=ft.BorderSide(width=1, color=color, stroke_align=ft.BorderSideStrokeAlign.OUTSIDE), border_radius=0,
+                    side=ft.BorderSide(width=2, color=color, stroke_align=ft.BorderSideStrokeAlign.OUTSIDE), #border_radius=0,
                 ),
                 ft.ControlState.FOCUSED: ft.UnderlineInputBorder(
-                    side=ft.BorderSide(color=focused_color, width=2), border_radius=0,
+                    side=ft.BorderSide(color=focused_color, width=2), #border_radius=0,
                 ),
             }
 
@@ -102,7 +102,7 @@ class Kanban(Widget):
             )
             return popover
 
-        def build_board(board):
+        def build_board(board: dict):
             cards = board.setdefault('cards', [])
 
             def build_card(card):
@@ -135,6 +135,7 @@ class Kanban(Widget):
                     on_change=save_value, expand=True,
                     content_padding=ft.Padding.symmetric(horizontal=0, vertical=10),
                     margin=ft.Margin.only(right=8),
+                    
                 )
                 done_chip = ft.Chip(
                     label="Done", padding=0,
@@ -156,25 +157,28 @@ class Kanban(Widget):
                         spacing=0,
                         expand=True,
                         controls=[
-                            ft.ReorderableDragHandle(ft.Icon(ft.Icons.DRAG_INDICATOR, ft.Colors.OUTLINE), ft.MouseCursor.GRAB),
+                            ft.GestureDetector(
+                                ft.ReorderableDragHandle(ft.Icon(ft.Icons.DRAG_INDICATOR, ft.Colors.OUTLINE), ft.MouseCursor.GRAB if is_mac else None),
+                                mouse_cursor=ft.MouseCursor.RESIZE_UP_DOWN
+                            ),
                             ft.Column([
                                 value_field,
                                 ft.Row(
                                     spacing=4, 
-                                    margin=ft.Margin.only(left=8, bottom=4, right=8), 
+                                    margin=ft.Margin.only(bottom=4, right=8), 
                                     alignment=ft.MainAxisAlignment.END,
                                     controls=[
                                         done_chip, 
                                         delete_chip
                                     ],
                                 ),
-                            ], spacing=8, tight=True, expand=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
+                            ], spacing=6, tight=True, expand=True, horizontal_alignment=ft.CrossAxisAlignment.STRETCH),
                         ]
                     ),
                     bgcolor=CARD_BG_COLOR,
                     key=str(uuid.uuid4()),
                     border_radius=8, 
-                    margin=ft.Margin.only(bottom=8),
+                    margin=ft.Margin.symmetric(vertical=5, horizontal=0),
                 )
                 return card_control
 
@@ -184,7 +188,8 @@ class Kanban(Widget):
                 card_list.controls.append(build_card(card))
                 save()
                 card_list.update()
-                #await board_control.scroll_to(offset=-1, duration=200)
+                await asyncio.sleep(0.05)
+                await card_list.parent.scroll_to(offset=-1, duration=200)
                 
             def delete_board(e):
                 index = identity_index(boards, board)
@@ -198,6 +203,8 @@ class Kanban(Widget):
                 board['color'] = color
                 save()
                 board_control.controls[0] = build_header_ctrl(board)
+                card_list.footer.content.color = board.get('color', 'on_surface')
+                board_control.controls[2].content.content.color = board.get('color', 'on_surface')
                 board_control.update()
 
             def save_title(e):
@@ -208,8 +215,6 @@ class Kanban(Widget):
                 menu = shad.ContextMenu(
                     HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, board.get('color', 'on_surface')), use_padding=True),
                     [
-                        #shad.MenuItem("Add Task", ft.Icon(ft.Icons.ADD, board.get('color', 'on_surface'), 20), on_click=add_card),
-                        #shad.Separator(ft.Margin.symmetric(vertical=4)),
                         color_popover(set_board_color, board),
                         shad.Separator(ft.Margin.symmetric(vertical=4)),
                         shad.MenuItem("Delete", ft.Icon(ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 20), on_click=delete_board),
@@ -222,43 +227,53 @@ class Kanban(Widget):
                     value=board.get('column_title', ''), hint_text="Column title", expand=True,
                     dense=True, capitalization=ft.TextCapitalization.WORDS,
                     text_style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16),
-                    border=textfield_border(board.get('color', 'on_surface'), board.get('color', 'on_surface')),
+                    border=textfield_border(ft.Colors.OUTLINE_VARIANT, board.get('color', 'on_surface')),
                     on_change=save_title, 
                     multiline=True,
-                    content_padding=ft.Padding.symmetric(horizontal=0, vertical=10),
-                    margin=ft.Margin.only(left=8)
+                    content_padding=ft.Padding.symmetric(horizontal=8, vertical=10),
+                    cursor_color=board.get('color', 'on_surface'),
+                    suffix_icon=menu
                 )
                 return ft.Container(
                     ft.Row([
-                        ft.ReorderableDragHandle(ft.Icon(ft.Icons.DRAG_INDICATOR, board.get('color', 'on_surface'), rotate=math.pi / 2), ft.MouseCursor.GRAB),
                         header_tf,
-                        menu,
-                    ], spacing=0),
+                    ],),
                     border_radius=8,
-                    margin=ft.Margin.only(left=8)
+                    #margin=ft.Margin.only(left=8)
                 )
 
             card_list = ft.ReorderableListView(
                 controls=[build_card(card) for card in cards],
                 footer=shad.Button(
-                    ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), 
-                    bgcolor=ft.Colors.SURFACE, hover_bgcolor=ft.Colors.SURFACE_CONTAINER, 
+                    ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, board.get('color', 'on_surface')), 
+                    bgcolor=CARD_BG_COLOR, hover_bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, 
                     on_click=add_card, size=shad.ButtonSize.SM,
+                    margin=ft.Margin.only(top=5),
                 ),
                 show_default_drag_handles=False,
                 on_reorder=lambda e: reorder(e, cards),
-                margin=ft.Margin.only(left=8, right=8, top=4, bottom=8),
-                expand=True
+                margin=ft.Margin.only(left=8, right=8, top=8, bottom=8),
+                expand=True,
             )
             
             header_control = build_header_ctrl(board)
+            
             board_control = ft.Column(
                 spacing=0, 
                 expand=True, 
                 tight=True,
+                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 controls=[
                     header_control, 
-                    ft.Column([card_list], expand=True, scroll=ft.ScrollMode.HIDDEN, tight=True)
+                    ft.Column([card_list], expand=True, scroll=ft.ScrollMode.HIDDEN, tight=True),
+                    ft.GestureDetector(
+                        ft.ReorderableDragHandle(
+                            ft.Icon(ft.Icons.DRAG_INDICATOR, board.get('color', 'on_surface'), rotate=math.pi / 2), 
+                            ft.MouseCursor.GRAB if is_mac else None
+                        ),
+                        mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,
+                    ),
+                    ft.Container(height=6),    # Spacer
                 ], 
             )
                 
@@ -272,12 +287,16 @@ class Kanban(Widget):
                 border_radius=8,
             )
 
-        def add_board(e):
-            board = {'column_title': '', 'cards': [new_card_data()], 'color': 'on_surface'}
+        async def add_board(e):
+            board = {'column_title': '', 'cards': [new_card_data()], 'color': 'primary'}
             boards.append(board)
             boards_lv.controls.append(build_board(board))
             save()
             boards_lv.update()
+            await asyncio.sleep(0.05)
+            await self.content.controls[0].scroll_to(offset=-1, duration=200)
+
+        is_mac = self.page.platform.is_apple()
 
         boards_lv = ft.ReorderableListView(
             controls=[build_board(board) for board in boards],
@@ -297,14 +316,20 @@ class Kanban(Widget):
 
         self.content = ft.Column([
             ft.Row(
-                [
+                expand=True, 
+                scroll=ft.Scrollbar(orientation=ft.ScrollbarOrientation.TOP), 
+                spacing=0,
+                controls=[
                     boards_lv,
                     shad.Button(
                         ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), 
                         bgcolor=ft.Colors.SURFACE, hover_bgcolor=ft.Colors.SURFACE_CONTAINER, 
                         on_click=add_board, size=shad.ButtonSize.SM,
-                        margin=ft.Margin.only(right=10, top=10)
+                        margin=ft.Margin.only(top=10, right=10),
+                        #rotate=math.pi / 2
                     )
-                ], expand=True, scroll=ft.ScrollMode.ALWAYS, spacing=0, vertical_alignment=ft.CrossAxisAlignment.START),
+                ], 
+                
+            ),
             ft.Row([self.description_tf]),
         ], expand=True)
