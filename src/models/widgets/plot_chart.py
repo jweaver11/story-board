@@ -27,6 +27,9 @@ NODE_STACK_PADDING = NODE_WIDTH / 2
 CONNECTOR_WIDTH = 16
 CONNECTOR_HEIGHT = 30
 
+NODE_BG_COLOR = ft.Colors.SURFACE_CONTAINER_HIGHEST
+CONNECTOR_COLOR = ft.Colors.GREY_800
+
 class PlotChart(Widget):
 
     # Constructor
@@ -348,7 +351,7 @@ class PlotChart(Widget):
                             ft.Colors.PRIMARY, size=CONNECTOR_WIDTH - 2,
                         ), 
                         height=CONNECTOR_HEIGHT, width=CONNECTOR_WIDTH, #border=ft.Border.all(1, color=ft.Colors.OUTLINE),
-                        border_radius=40, bgcolor=ft.Colors.GREY_800,
+                        border_radius=40, bgcolor=CONNECTOR_COLOR,
                     ), 
                     mouse_cursor=ft.MouseCursor.PRECISE,
                     data=self.data.get('id'),                        
@@ -378,8 +381,9 @@ class PlotChart(Widget):
             )
 
             self.highlight_ctrl = ft.Container(
-                expand=True, #shadow=ft.BoxShadow(0, 1, blur_style=ft.BlurStyle.OUTER),
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                expand=True, 
+                #shadow=ft.BoxShadow(0, 2, ft.Colors.with_opacity(0.5, ft.Colors.BLACK)),
+                bgcolor=NODE_BG_COLOR,
                 border_radius=8, 
                 padding=ft.Padding.only(top=0, bottom=8, left=8, right=8),
                 alignment=ft.Alignment.TOP_CENTER,
