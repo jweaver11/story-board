@@ -32,7 +32,8 @@ CONNECTOR_COLOR = ft.Colors.GREY_800
 
 EDGE_PAINT: dict = {
     'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True),
-    'shadow': ft.Paint(ft.Colors.with_opacity(0.25, ft.Colors.ON_SURFACE), stroke_width=10, style="stroke", anti_alias=True, blur_image=10),
+    'highlight': ft.Paint(ft.Colors.with_opacity(0.15, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),
+    'shadow': ft.Paint(ft.Colors.with_opacity(0.05, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),
 }
 
 class PlotChart(Widget):
@@ -70,8 +71,8 @@ class PlotChart(Widget):
 
         # State and management
         self.new_node_position = (NODE_STACK_PADDING, NODE_STACK_PADDING)     # Position we place new nodes
-        self.edge_canvas: cv.Canvas           # Canvas that holds our edges (cv.shapes)
         self.node_stack: ft.Stack           # Stack that holds our nodes (gesture detectors)
+        self.edge_stack: ft.Stack           # Stack that holds our edges (gesture detectors)
 
         # State trackers
         self.source_node: str = None        # Tracks which node we are dragging from when creating a new edge
@@ -139,7 +140,7 @@ class PlotChart(Widget):
                     node['position'] = (self.left, self.top)
                     break
             # Redraw any relevant edges
-            for edge in self.widget.edge_canvas.shapes:
+            for edge in self.widget.edge_stack.controls:
                 if isinstance(edge, self.widget.Edge) and (edge.source_node == self.data.get('id', '') or edge.target_node == self.data.get('id', '')):
                     edge.draw_edge()   
                     edge.update()
@@ -167,8 +168,8 @@ class PlotChart(Widget):
                     edge for edge in self.widget.data.get('edges', [])
                     if edge.get('source', '') != node_id and edge.get('target', '') != node_id
                 ]
-                self.widget.edge_canvas.shapes = [
-                    shape for shape in self.widget.edge_canvas.shapes
+                self.widget.edge_stack.controls = [
+                    shape for shape in self.widget.edge_stack.controls
                     if not (isinstance(shape, self.widget.Edge) and (shape.source_node == node_id or shape.target_node == node_id))
                 ]
                 self.widget.update_data(**{'edges': self.widget.data.get('edges', [])})
@@ -204,8 +205,8 @@ class PlotChart(Widget):
                 edge for edge in self.widget.data.get('edges', [])
                 if edge.get('source', '') != self.data.get('id', '') and edge.get('target', '') != self.data.get('id', '')
             ]
-            self.widget.edge_canvas.shapes = [
-                shape for shape in self.widget.edge_canvas.shapes
+            self.widget.edge_stack.controls = [
+                shape for shape in self.widget.edge_stack.controls
                 if not (isinstance(shape, self.widget.Edge) and (shape.source_node == self.data.get('id', '') or shape.target_node == self.data.get('id', '')))
             ]
 
@@ -264,15 +265,15 @@ class PlotChart(Widget):
                         target_node = edge_data['target']
 
                         # Remove from edge canvas
-                        for edge in self.widget.edge_canvas.shapes:
+                        for edge in self.widget.edge_stack.controls:
                             if not isinstance(edge, self.widget.Edge):
                                 continue
                             if edge.source_node == source_node and edge.target_node == target_node:
-                                self.widget.edge_canvas.shapes.remove(edge)
+                                self.widget.edge_stack.controls.remove(edge)
                                 #print("Removing edge from canvas")
                                 break
                             if edge.source_node == target_node and edge.target_node == source_node:
-                                self.widget.edge_canvas.shapes.remove(edge)
+                                self.widget.edge_stack.controls.remove(edge)
                                 #print("Removing edge from canvas")
                                 break
                             
@@ -295,13 +296,13 @@ class PlotChart(Widget):
                 handle_exit_connector(e)   # Stops the highlight
 
                 # Add edge to the canvas
-                self.widget.edge_canvas.shapes.append(
+                self.widget.edge_stack.controls.append(
                     self.widget.Edge(
                         self.widget,
                         self.widget.data.get('edges')[-1]
                     )
                 )
-                self.widget.edge_canvas.update()
+                self.widget.edge_stack.update()
 
                 
 
@@ -403,11 +404,12 @@ class PlotChart(Widget):
                 ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=6),
             )
 
+            is_mac = self.page.platform.is_apple()
             drag_handle = ft.GestureDetector(     # GD for moving the node via pan events
                 ft.Icon(ft.Icons.REMOVE, ft.Colors.OUTLINE),
                 on_pan_update=self.move_node,
                 on_pan_end=self.save_position,
-                mouse_cursor=ft.MouseCursor.MOVE,
+                mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
                 drag_interval=20,
                 top=0, 
                 offset=ft.Offset(0, -0.25)
@@ -431,16 +433,21 @@ class PlotChart(Widget):
             
                 
         
-    # Class for the Edges/Links between our nodes that show up as a line on the edge_canvas
-    class Edge(cv.Path):
+    # Class for the Edges/Links between our nodes that show up as a line on the stack
+    class Edge(cv.Canvas):
         def __init__(self, widget: 'PlotChart', data: dict):
             self.source_node = data.get('source')
             self.target_node = data.get('target')
             self.widget = widget
 
-            super().__init__([], paint=EDGE_PAINT.get('line'))
+            super().__init__(
+                shapes=[],
+                width=FIXED_STACK_WIDTH,
+                height=FIXED_STACK_HEIGHT
+            )
 
         def build(self):
+            self.content = ft.Container(width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, ignore_interactions=True)
             self.draw_edge()
 
         def draw_edge(self):
@@ -462,6 +469,7 @@ class PlotChart(Widget):
             start_x, start_y = self.start_position
             end_x, end_y = self.end_position
 
+
             # Straight edges between nodes
             if self.widget.data.get('view_mode', '') == "straight":
                 # Adjust for in/out nodes
@@ -471,20 +479,53 @@ class PlotChart(Widget):
                 else:
                     end_x += NODE_WIDTH / 2
                     start_x -= NODE_WIDTH / 2
-                     
-                self.elements = [
-                    cv.Path.MoveTo(start_x, start_y),
-                    cv.Path.LineTo(end_x, end_y),
+
+                # Three lines for the glow effect around the edge
+                self.shapes = [
+                    cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT.get('line')),
+                    cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT.get('highlight')),
+                    cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT.get('shadow')),
                 ]
 
             # ZigZags between nodes
             elif self.widget.data.get('view_mode', '') == "zigzag":
                 mid_x = (start_x + end_x) / 2
-                self.elements = [
-                    cv.Path.MoveTo(start_x, start_y),
-                    cv.Path.LineTo(mid_x, start_y),
-                    cv.Path.LineTo(mid_x, end_y),
-                    cv.Path.LineTo(end_x, end_y),
+
+                # Three lines for the glow effect around the edge
+                self.shapes = [
+
+                    # Line
+                    cv.Path(
+                        paint=EDGE_PAINT.get('line'),
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.LineTo(mid_x, start_y),
+                            cv.Path.LineTo(mid_x, end_y),
+                            cv.Path.LineTo(end_x, end_y),
+                        ]
+                    ),
+
+                    # Highlight
+                    cv.Path(
+                        paint=EDGE_PAINT.get('highlight'),
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.LineTo(mid_x, start_y),
+                            cv.Path.LineTo(mid_x, end_y),
+                            cv.Path.LineTo(end_x, end_y),
+                        ]
+                    ),
+
+                    # Shadow
+                    cv.Path(
+                        paint=EDGE_PAINT.get('shadow'),
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.LineTo(mid_x, start_y),
+                            cv.Path.LineTo(mid_x, end_y),
+                            cv.Path.LineTo(end_x, end_y),
+                        ]
+                    ),
                 ]
 
             # Curved edges between nodes
@@ -493,75 +534,48 @@ class PlotChart(Widget):
                 start_x += direction * NODE_WIDTH / 2
                 end_x -= direction * NODE_WIDTH / 2
                 handle_length = max(abs(end_x - start_x) / 2, CONNECTOR_WIDTH)
-                self.elements = [
-                    cv.Path.MoveTo(start_x, start_y),
-                    cv.Path.CubicTo(
-                        start_x + direction * handle_length, start_y,
-                        end_x - direction * handle_length, end_y,
-                        x=end_x, y=end_y
+                self.shapes = [
+
+                    # Line
+                    cv.Path(
+                        paint=EDGE_PAINT.get('line'),
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.CubicTo(
+                                start_x + direction * handle_length, start_y,
+                                end_x - direction * handle_length, end_y,
+                                x=end_x, y=end_y
+                            ),
+                        ]
                     ),
-                ]
 
-    def draw_edge(self, source_node: str, target_node: str) -> list[cv.Shape]:
-        start_position = None
-        end_position = None
+                    # Highlight
+                    cv.Path(
+                        paint=EDGE_PAINT.get('highlight'),
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.CubicTo(
+                                start_x + direction * handle_length, start_y,
+                                end_x - direction * handle_length, end_y,
+                                x=end_x, y=end_y
+                            ),
+                        ]
+                    ),
 
-        # Go find our start and end position based on the node data
-        for node_data in self.data.get('nodes', []):
-            if node_data.get('id') == source_node:
-                start_position = node_data.get('position', (0, 0))
-            elif node_data.get('id') == target_node:
-                end_position = node_data.get('position', (0, 0))
-
-        # Catch errors
-        if not start_position or not end_position:
-            print("Error finding start or end position for edge")
-            return []
-
-        # Unpack into local vars so we don't mutate the stored tuples
-        start_x, start_y = start_position
-        end_x, end_y = end_position
-
-        # Straight edges between nodes
-        if self.data.get('view_mode', '') == "straight":
-            # Adjust for in/out nodes
-            if start_x < end_x:
-                start_x += NODE_WIDTH / 2
-                end_x -= NODE_WIDTH / 2
-            else:
-                end_x += NODE_WIDTH / 2
-                start_x -= NODE_WIDTH / 2
+                    # Shadow
+                    cv.Path(
+                        paint=EDGE_PAINT.get('shadow'),
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.CubicTo(
+                                start_x + direction * handle_length, start_y,
+                                end_x - direction * handle_length, end_y,
+                                x=end_x, y=end_y
+                            ),
+                        ]
+                    ),
                     
-            return [
-                cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT['line']),
-                cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT['shadow']),
-            ]
-
-        # ZigZags between nodes
-        elif self.data.get('view_mode', '') == "zigzag":
-            mid_x = (start_x + end_x) / 2
-            return [
-                cv.Path.MoveTo(start_x, start_y),
-                cv.Path.LineTo(mid_x, start_y),
-                cv.Path.LineTo(mid_x, end_y),
-                cv.Path.LineTo(end_x, end_y),
-            ]
-
-        # Curved edges between nodes
-        else:
-            direction = 1 if start_x < end_x else -1
-            start_x += direction * NODE_WIDTH / 2
-            end_x -= direction * NODE_WIDTH / 2
-            handle_length = max(abs(end_x - start_x) / 2, CONNECTOR_WIDTH)
-            return [
-                cv.Path.MoveTo(start_x, start_y),
-                cv.Path.CubicTo(
-                    start_x + direction * handle_length, start_y,
-                    end_x - direction * handle_length, end_y,
-                    x=end_x, y=end_y
-                ),
-            ]
-
+                ]
 
     # Creates our node with given title if unique
     async def create_node(self, e: ft.Event[ft.Control]):
@@ -635,10 +649,9 @@ class PlotChart(Widget):
             async def set_view_mode(e: ft.Event[shad.MenuItem]):
                 view_mode = e.control.data
                 self.update_data(**{'view_mode': view_mode})
-                for edge in self.edge_canvas.shapes:
+                for edge in self.edge_stack.controls:
                     if isinstance(edge, self.Edge):
                         edge.draw_edge()
-                        edge.update()
                 self.update()
 
             return [
@@ -669,25 +682,10 @@ class PlotChart(Widget):
                 ),
             ]
             
-        # Canvas to hold our edge lines between nodes
-        self.edge_canvas = cv.Canvas(
-            [],  
-            content=ft.GestureDetector(
-                ft.Container(
-                    width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT,
-                    border=ft.Border.all(2, ft.Colors.OUTLINE_VARIANT),
-                    ignore_interactions=True,
-                ),
-                width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT,
-                on_hover=self.set_mouse_coords,
-                hover_interval=40,
-                data="right_click"
-            ),
-            width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT
-        )
 
-        # Stack that holdes our nodes
+        # Stack that holdes our nodes and edges
         self.node_stack = ft.Stack([], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
+        self.edge_stack = ft.Stack([], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
 
         self.sidebar_notes_label.margin = None
 
@@ -705,8 +703,7 @@ class PlotChart(Widget):
 
         # Go through and draw our edges on the canvas
         for edge in self.data.get('edges', []):
-            self.edge_canvas.shapes.append(self.Edge(self, edge))
-            #self.edge_canvas.shapes.extend(self.draw_edge(edge.get('source'), edge.get('target')))
+            self.edge_stack.controls.append(self.Edge(self, edge))
 
   
         # Interactive viewer to hold the stack for UI manipulation
@@ -714,16 +711,23 @@ class PlotChart(Widget):
             content=ft.Stack([      # Hold the edge canvas and node stack
                 
                 shad.ContextMenu(
-                    ft.Container(
-                        image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
-                        expand=True, border_radius=4, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, ignore_interactions=True
+                    ft.GestureDetector(
+                        ft.Container(
+                                image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
+                                border=ft.Border.all(2, ft.Colors.OUTLINE_VARIANT),
+                                expand=True, border_radius=4, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, ignore_interactions=True
+                            ),
+                        width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT,
+                        on_hover=self.set_mouse_coords,
+                        hover_interval=40,
+                        data="right_click"
                     ),
                     get_new_node_menu_options(),
                     expand=True,
                     open_on_tap=False
                 ),
                     
-                ft.TransparentPointer(self.edge_canvas),
+                ft.TransparentPointer(self.edge_stack),
                 self.node_stack, 
             ], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT),
             expand=3, 
