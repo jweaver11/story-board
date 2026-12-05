@@ -157,10 +157,7 @@ class Plotline(Widget):
                 self.update_data(**{'position': (self.left, None)})
                 self.is_dragging = False
                 stop_highlight()
-                # Refresh event data in the sidebar to match updated drag
-                if self.widget.showing_info:
-                    self.widget.sidebar_body.controls = self.widget.create_sidebar_body_ctrls()
-                    self.widget.sidebar_body.update()
+                
                 
 
             def get_menu_options() -> list[shad.MenuItem]:

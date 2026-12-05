@@ -35,8 +35,6 @@ EDGE_PAINT: dict = {
     'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True),
     'highlight': ft.Paint(ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),
     'shadow': ft.Paint(ft.Colors.with_opacity(0.02, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),
-    #'highlight': ft.Paint(ft.Colors.with_opacity(0.15, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),
-    #'shadow': ft.Paint(ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),
 }
 
 class PlotChart(Widget):
@@ -61,6 +59,7 @@ class PlotChart(Widget):
                 'color': app.settings.get('widget_defaults', {}).get('plot_chart', {}).get('color'),
 
                 'view_mode': app.settings.get('widget_defaults', {}).get('plot_chart', {}).get('view_mode', False),   # If the plot chart is in spider web view or not
+                'relevant_characters': dict(),  # keys and name to relevant characters. {'id': {'id': "id_val", 'name': "name_val"}...}
 
                 'nodes': [],
                   # List of all our Nodes/events
@@ -644,6 +643,140 @@ class PlotChart(Widget):
         self.new_node_position = (e.local_position.x, e.local_position.y)
         super().set_mouse_coords(e)
 
+    def create_sidebar_body_ctrls(self) -> list[ft.Control]:
+    
+        # Create a control for the relevant character in data, with a remove button
+        def create_relevant_character_ctrl(char_data: dict) -> ft.Row:
+
+            # Remove the character form data
+            def remove_relevant_character(e: ft.Event[ft.IconButton]):
+                char_id = e.control.data
+                if char_id in self.data.get('relevant_characters', []):
+                    self.data.get('relevant_characters', {}).pop(char_id, None)
+                    self.update_data(**{'relevant_characters': self.data.get('relevant_characters', [])})
+                    other_characters[char_id] = {'id': char_id, 'name': char_data.get('name')}
+                relevant_characters_row.controls.remove(e.control.parent.parent)
+                relevant_characters_row.update()
+                return
+    
+            return ft.Container( 
+                ft.Row([
+                    ft.Text(char_data.get('name'), weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),   # Char name
+                    ft.IconButton(      # Remove button
+                        ft.Icons.CLOSE, ft.Colors.ERROR, tooltip=f"Remove {char_data.get('name')} from relevant characters for this plotline",
+                        mouse_cursor=ft.MouseCursor.CLICK,
+                        on_click=remove_relevant_character,
+                        data=char_data.get('id'), 
+                    )
+                    ], spacing=0, margin=ft.Margin.only(left=8), tight=True
+                ),
+                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, 
+                border_radius=4,
+                padding=ft.Padding.only(left=6),
+            )
+            
+
+        # Pass in the characters you want
+        def create_search_bar_ctrls(characters: list[dict]):
+            return [
+                ft.ListTile(
+                    title=ft.Text(char_data.get('name')),
+                    data=char_data,
+                    on_click=handle_adding_relevant_characters,
+                ) for char_data in characters
+            ] 
+
+        # Adds the character to data and a control to the column
+        async def handle_adding_relevant_characters(e: ft.Event[ft.IconButton]):
+            new_char_data = e.control.data
+            new_char_id = new_char_data.get('id')
+            self.data.get('relevant_characters', {})[new_char_id] = new_char_data
+            self.update_data(**{'relevant_characters': self.data.get('relevant_characters', [])})
+            relevant_characters_row.controls.append(create_relevant_character_ctrl(new_char_data))
+            relevant_characters_row.update()
+            await close_search_bar()
+
+        # Handles when we type in search bar to filter our characters list
+        async def handle_change(e: ft.Event[ft.SearchBar]):
+            nonlocal character_search_bar, other_characters
+            query = e.control.value.strip().lower()
+            matching = [
+                {
+                    'id': char_data.get('id'),
+                    'name': char_data.get('name') 
+                } for char_data in other_characters.values() if char_data.get('name').lower().startswith(query) and char_data.get('id') not in self.data.get('relevant_characters', {})
+            ] if query else [
+                {
+                    'id': char_data.get('id'), 
+                    'name': char_data.get('name')
+                } for char_data in other_characters.values()
+            ]
+            character_search_bar.controls = create_search_bar_ctrls(matching)
+            character_search_bar.update()
+
+        # Opens search bar and populates correct controls
+        async def open_search_bar(e=None):
+            character_search_bar.controls = create_search_bar_ctrls([char_data for char_data in other_characters.values() if char_data.get('id') not in self.data.get('relevant_characters', {})])
+            character_search_bar.update()
+            await character_search_bar.open_view()
+
+        # Reset the value of the search bar
+        def reset_search_bar(e=None):
+            character_search_bar.value = ""
+            character_search_bar.update()
+
+        # When closing search bar, reset it and close the view
+        async def close_search_bar(e=None):
+            reset_search_bar()
+            await character_search_bar.close_view()
+
+        # All other characters in our story that are not relevant to this plot point, so we can add them
+        other_characters = {
+            widget.data.get('id'): {
+                'id': widget.data.get('id'), 
+                'name': widget.data.get('title')
+            } for widget in self.story.widgets.values() if widget.data.get('tag') == 'character' and widget.data.get('id') not in self.data.get('relevant_characters', {})
+        }        
+
+        # Build UI to display all relevant characters in our data
+        relevant_characters_row = ft.Row(
+            [create_relevant_character_ctrl(char_data) for char_data in self.data.get('relevant_characters', {}).values()],
+            wrap=True, margin=ft.Margin.only(bottom=10)
+        )
+
+        # Search bar for adding relevant characters
+        character_search_bar = ft.SearchBar(
+            value="", view_elevation=4,
+            controls=create_search_bar_ctrls([char_data for char_data in other_characters.values() if char_data.get('id') not in self.data.get('relevant_characters', {})]), 
+            bar_padding=ft.Padding.only(left=6, right=6),
+            divider_color=ft.Colors.PRIMARY,
+            bar_bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+            bar_hint_text="Search character names here",
+            bar_shape=ft.RoundedRectangleBorder(radius=4),
+            view_shape=ft.RoundedRectangleBorder(radius=4),
+            bar_size_constraints=ft.BoxConstraints(min_height=40, max_height=50, max_width=400),
+            on_tap=open_search_bar,
+            on_tap_outside_bar=close_search_bar,
+            on_change=handle_change,
+            on_blur=reset_search_bar,
+            capitalization=ft.TextCapitalization.WORDS,
+        )
+
+        
+        
+
+        return [
+                
+                ft.Text(f"Relevant Characters", style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=16), selectable=True, margin=ft.Margin.only(bottom=4)), 
+                
+                relevant_characters_row,
+                character_search_bar,
+                
+                self.sidebar_notes_label,
+                self.sidebar_notes_column,
+                
+            ]
+
     def build(self):
         super().build()
 
@@ -694,11 +827,7 @@ class PlotChart(Widget):
 
         self.sidebar_notes_label.margin = None
 
-        # Info container on the right to show details of our edges and nodes
-        self.sidebar_body.controls.extend([
-            self.sidebar_notes_label,
-            self.sidebar_notes_column
-        ])
+        self.sidebar_body.controls = self.create_sidebar_body_ctrls()
             
             
         # Add our nodes and edges to the stack/canvas
