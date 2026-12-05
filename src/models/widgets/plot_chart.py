@@ -392,7 +392,6 @@ class PlotChart(Widget):
 
             self.highlight_ctrl = ft.Container(
                 expand=True, 
-                #shadow=ft.BoxShadow(0, 2, ft.Colors.with_opacity(0.5, ft.Colors.BLACK)),
                 bgcolor=NODE_BG_COLOR,
                 border_radius=8, 
                 padding=ft.Padding.only(top=0, bottom=8, left=8, right=8),
