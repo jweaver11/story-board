@@ -335,9 +335,13 @@ class Widget(ft.Container):
         ]
     
     # Called when submitting our textfield.
-    async def submit_rename(self, e: ft.Event[ft.TextField]):
-        ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''          
-        name = e.control.value.strip()
+    async def submit_rename(self, e: ft.Event[ft.TextField]=None, new_name: str=""):
+        ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''   
+        if new_name:
+            name = new_name.strip()
+        else:
+            name = e.control.value.strip()
+        #name = e.control.value.strip()
         if not self.is_name_free(name, self.data.get('directory_path')):
             return
         # Update our live title, and associated data
@@ -350,7 +354,7 @@ class Widget(ft.Container):
             if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
                 await self.story.workspace.update_widget_tab_title(self.data.get('index'), self.data.get('title'))  # Update the title of the tab in the workspace if we're visible
         
-        e.page.pop_dialog()
+        ft.context.page.pop_dialog()
         
     
     def get_color_options(self) -> list[ft.Control]:

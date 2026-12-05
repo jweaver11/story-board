@@ -11,6 +11,7 @@ from models.app import app
 from styles.colors import colors
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
+from constants import STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 
 # Plotpoint mini widget object that appear on plotlines and arcs
 class PlotlinePlotPoint(MiniWidget):
@@ -308,7 +309,7 @@ class PlotlinePlotPoint(MiniWidget):
     # Called when hovering over our plot point to show the slider
     def highlight(self, e=None):
         if self.highlight_container.shadow is None:
-            self.highlight_container.shadow = ft.BoxShadow(20, 40, ft.Colors.with_opacity(.5, self.data.get('color'))) #if self.plotline_control.shadow is None else None
+            self.highlight_container.shadow = ft.BoxShadow(2, 20, self.data.get('color')) #if self.plotline_control.shadow is None else None
             self.update()
 
     # Hides are shadow unless our info display is visible, then stay highlighted

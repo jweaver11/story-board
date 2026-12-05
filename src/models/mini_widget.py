@@ -36,7 +36,7 @@ class MiniWidget(ft.GestureDetector):
 
         # Give us default data if we're new. Child class will for a file save
         if self.is_new == True:
-            self.data = {
+            self.data: dict = {
                 'id': str(uuid.uuid4()),
                 'title': data.get('title', ''),         # Title of the mini widget, should match the object title
                 'tag': str(),                           # Default mini widget tag, but should be overwritten by child classes

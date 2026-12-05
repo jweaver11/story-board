@@ -139,11 +139,7 @@ class Plotline(Widget):
                 self.is_dragging = True
 
             def highlight(e=None):
-                shadow = ft.BoxShadow(
-                    20, 40, 
-                    ft.Colors.with_opacity(0.24, self.data.get('color', ft.Colors.PRIMARY)), 
-                    #blur_style=ft.BlurStyle.OUTER
-                )
+                shadow = ft.BoxShadow(0, 30, self.data.get('color'))
                 #highlight_container1.shadow = shadow
                 highlight_container2.shadow = shadow
                 self.update()

@@ -16,6 +16,7 @@ import flet_shadcn_ui as shad
 import math
 from styles.text_styles import ContextMenuTextStyle
 from constants import STACK_CUSHION
+from constants import STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 
 
 
@@ -32,8 +33,10 @@ CONNECTOR_COLOR = ft.Colors.GREY_800
 
 EDGE_PAINT: dict = {
     'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True),
-    'highlight': ft.Paint(ft.Colors.with_opacity(0.15, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),
-    'shadow': ft.Paint(ft.Colors.with_opacity(0.05, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),
+    'highlight': ft.Paint(ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),
+    'shadow': ft.Paint(ft.Colors.with_opacity(0.02, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),
+    #'highlight': ft.Paint(ft.Colors.with_opacity(0.15, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),
+    #'shadow': ft.Paint(ft.Colors.with_opacity(0.04, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),
 }
 
 class PlotChart(Widget):
@@ -90,6 +93,8 @@ class PlotChart(Widget):
 
             self.highlight_ctrl: ft.Container = ft.Container()
 
+            self.data: dict
+
             super().__init__(
                 left=position[0],
                 top=position[1],
@@ -104,7 +109,7 @@ class PlotChart(Widget):
         def handle_enter_node(self, e=None):
             ''' Highlight the node when mouse enters it and set it correctly '''
             if self.widget.source_node:
-                self.highlight_ctrl.shadow = ft.BoxShadow(5, 10, ft.Colors.with_opacity(0.25, ft.Colors.ON_SURFACE))
+                self.highlight_ctrl.shadow = STACK_ITEM_HIGHLIGHT_SHADOW(ft.Colors.ON_SURFACE, 0)
                 self.highlight_ctrl.update()
                 self.widget.target_node = self.data.get('id', '')
             

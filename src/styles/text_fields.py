@@ -66,7 +66,7 @@ class NoLabelTextField(TextField):
         self.border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4)
         self.text_style=ft.TextStyle(size=14)
         self.multiline=kwargs.get('multiline', True)
-        self.content_padding=ft.Padding.all(0)
+        self.content_padding=kwargs.get('content_padding', ft.Padding.all(0))
         self.capitalization=ft.TextCapitalization.SENTENCES
         self.bgcolor=kwargs.get('bgcolor', ft.Colors.SURFACE_CONTAINER_HIGHEST)
         

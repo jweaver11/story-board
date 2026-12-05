@@ -97,7 +97,7 @@ class MapLocation(MiniWidget):
     def highlight(self, e=None):
         ''' Shows our slider and hides our map_marker. Makes sure all other sliders are hidden '''
         #self.map_label_tf.parent.shadow = ft.BoxShadow(4, 8, ft.Colors.with_opacity(0.25, self.data.get('color'))) 
-        self.icon.parent.shadow = ft.BoxShadow(20, 40, ft.Colors.with_opacity(0.5, self.data.get('color')))
+        self.icon.parent.shadow = ft.BoxShadow(5, 20, ft.Colors.with_opacity(0.5, self.data.get('color')))
         self.update()
         if self._hover_task:
             self._hover_task.cancel()

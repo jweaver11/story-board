@@ -261,7 +261,7 @@ class MenuBar(ft.Container):
             )
             title_tf = shad.Input(
                 value=self.story.data.get('title', ''),
-                autofocus=True, #capitalization=ft.TextCapitalization.WORDS,
+                autofocus=True,
                 on_submit=rename_story,
             )
 

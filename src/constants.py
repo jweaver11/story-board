@@ -1,4 +1,5 @@
 import os
+import flet as ft
 
 # Set our data path for the app, and our path to our settings file
 APP_DATA_PATH = os.getenv("FLET_APP_STORAGE_DATA")
@@ -24,3 +25,9 @@ PLOTLINE_PADDING = 75
 MAX_CONTEXT_MENU_WIDTH = 200
 MAX_CONTEXT_MENU_HEIGHT = 400
 CONTEXT_MENU_PADDING = 4
+
+# Highlight and unhighlight shadows for stack items
+def STACK_ITEM_HIGHLIGHT_SHADOW(color: str, spread_radius: int=5, blur_radius: int=20) -> ft.BoxShadow:
+    return ft.BoxShadow(spread_radius, blur_radius, color)
+def STACK_ITEM_UNHIGHLIGHT_SHADOW(color: str) -> ft.BoxShadow:
+    return ft.BoxShadow(1, 10, color)
