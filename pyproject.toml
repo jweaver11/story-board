@@ -57,6 +57,9 @@ artifact = "storyboard"
 theme_mode = "dark"
 spinner_size = 30
 
+[tool.flet.cleanup]
+packages = false
+
 [tool.uv]
 dev-dependencies = [
     "flet[all]==1.1.0",
