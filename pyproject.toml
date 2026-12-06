@@ -36,7 +36,7 @@ product = "StoryBoard"
 company = "Weaver Software LLC"
 
 # copyright text to display in about app dialogs
-copyright = "Copyright (C) 2025 by Flet"
+copyright = "Copyright (C) 2025 by Weaver Software LLC"
 
 [tool.flet.app]
 path = "src"
