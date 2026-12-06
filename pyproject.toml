@@ -5,8 +5,7 @@ description = ""
 readme = "README.md"
 requires-python = ">=3.12"
 authors = [
-    { name = "Josh Weaver", email = "nunyabusiness@gmail.com" },
-    { name = "Cory Malichar", email = "nunyabusiness@gmail.com" }
+    { name = "Josh Weaver", email = "joshuatweaver2000@gmail.com" }
 ]
 dependencies = [
   "flet-quill @ git+https://github.com/jweaver11/Flet-Quill",
@@ -26,7 +25,7 @@ dependencies = [
 [tool.flet]
 # org name in reverse domain name notation, e.g. "com.mycompany".
 # Combined with project.name to build bundle ID for iOS and Android apps
-org = "com.mycompany"
+org = "com.storyboardstudio"
 
 # project display name that is used as an app title on Android and iOS home screens,
 # shown in window titles and about app dialogs on desktop.
