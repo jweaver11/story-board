@@ -15,8 +15,7 @@ from styles.text_fields import NoLabelTextField
 import flet_shadcn_ui as shad
 import math
 from styles.text_styles import ContextMenuTextStyle
-from constants import STACK_CUSHION
-from constants import STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
+from constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 
 
 
@@ -31,11 +30,7 @@ CONNECTOR_HEIGHT = 30
 NODE_BG_COLOR = ft.Colors.SURFACE_CONTAINER_HIGHEST
 CONNECTOR_COLOR = ft.Colors.GREY_800
 
-EDGE_PAINT: dict = {
-    'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True),
-    'highlight': ft.Paint(ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),
-    'shadow': ft.Paint(ft.Colors.with_opacity(0.02, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),
-}
+
 
 class PlotChart(Widget):
 

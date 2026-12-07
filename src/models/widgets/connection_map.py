@@ -15,9 +15,8 @@ import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
 from styles.icons import widget_icons
 from styles.text_styles import ContextMenuTextStyle
-from constants import STACK_CUSHION
+from constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 import math
-from constants import STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 
 NODE_LABEL_HEIGHT = 20  # Height of label above each widget img
 NODE_IMAGE_SIZE = 150   # Size of the widget image itself
@@ -71,7 +70,7 @@ class ConnectionMap(Widget):
         self.source_widget: str = None
         self.target_widget: str = None
 
-        self.edges_canvas: cv.Canvas = None
+        # Controls to hold our edges and connections in the UI
         self.connections_stack: ft.Stack = None
 
         self.add_widget_position: tuple = (NODE_STACK_PADDING, NODE_STACK_PADDING)  # Where we add widgets to the stack 
@@ -144,7 +143,7 @@ class ConnectionMap(Widget):
         async def _create_new_connection(self, e: ft.PointerEvent):
             self.is_dragging = False
 
-            self.mouse_cursor = ft.MouseCursor.GRAB if not self.is_mac else ft.MouseCursor.GRAB
+            self.mouse_cursor = ft.MouseCursor.PRECISE if not self.is_mac else ft.MouseCursor.GRAB
             self.update()
             
             # Remove our visual feedback
@@ -179,7 +178,7 @@ class ConnectionMap(Widget):
                 if (connection['source_widget_id'] == new_connection['source_widget_id'] and connection['target_widget_id'] == new_connection['target_widget_id']) or (connection['source_widget_id'] == new_connection['target_widget_id'] and connection['target_widget_id'] == new_connection['source_widget_id']):
                     self.widget.data['connections'].remove(connection)  # Remove from data
                     self.widget.update_data(**{'connections': self.widget.data['connections']})
-                    self.widget.build_map_ctrls()
+                    self.widget.build_connection_map()
                     self.widget.update()
                     return
             
@@ -194,7 +193,7 @@ class ConnectionMap(Widget):
             self.widget.target_widget = None
 
             # Draw this new connection and give it an icon
-            self.widget.edges_canvas.shapes.append(self.widget.ConnectionEdge(self.widget, new_connection))
+            self.widget.connections_stack.controls.append(self.widget.ConnectionEdge(self.widget, new_connection))
             self.widget.connections_stack.controls.append(self.widget.ConnectionIcon(self.widget, new_connection))
             self.widget.connections_stack.update()
 
@@ -307,7 +306,7 @@ class ConnectionMap(Widget):
                 for connection in self.widget.data.get('connections', [])[:]:
                     if connection.get('source_widget_id') == widget_id or connection.get('target_widget_id') == widget_id:
                         self.widget.data['connections'].remove(connection)
-                self.widget.build_map_ctrls()
+                self.widget.build_connection_map()
                 self.widget.update()
 
             def remove_widget_from_map(e=None):
@@ -318,7 +317,7 @@ class ConnectionMap(Widget):
                         break
                 # Remove all connections involving the widget
                 sever_connections(widget_id)
-                self.widget.build_map_ctrls()
+                self.widget.build_connection_map()
                 self.widget.update()
 
             def handle_rename(e=None):
@@ -480,7 +479,7 @@ class ConnectionMap(Widget):
 
         async def _start_drag(self, e: ft.DragStartEvent):
             self.is_dragging = True
-            if self.is_mac:
+            if self.is_mac == True:
                 self.drag_handle.mouse_cursor = ft.MouseCursor.GRABBING
                 self.drag_handle.update()
             
@@ -504,22 +503,25 @@ class ConnectionMap(Widget):
 
             # Update the data in real time, but don't call a save until done dragging
             self.widget.data['widgets'][self.widget_id] = (self.left, self.top)
+            
+            # Update our controls on the stack
+            for ctrl in self.widget.connections_stack.controls:
 
-            # Update any edges connected to this widgetacter node as we move
-            for connection in self.widget.edges_canvas.shapes:
-                if isinstance(connection, self.widget.ConnectionEdge) and (connection.source_widget_id == self.widget_id or connection.target_widget_id == self.widget_id):
-                    connection.draw_connection()
-                    connection.update()
+                # Redraw the edges
+                if isinstance(ctrl, self.widget.ConnectionEdge):
+                    if (ctrl.source_widget_id == self.widget_id or ctrl.target_widget_id == self.widget_id):
+                        ctrl.draw_connection()
+                        ctrl.update()
 
-            # Make the icons follow us
-            for icon in self.widget.connections_stack.controls:
-                if isinstance(icon, self.widget.ConnectionIcon) and (icon.source_widget_id == self.widget_id or icon.target_widget_id == self.widget_id):
-                    icon.set_position()
+                # Update the icons positions
+                elif isinstance(ctrl, self.widget.ConnectionIcon):
+                    if (ctrl.source_widget_id == self.widget_id or ctrl.target_widget_id == self.widget_id):
+                        ctrl.set_position()
 
         # Handles when we stop dragging
         async def _drag_end(self, e: ft.DragEndEvent[ft.GestureDetector]):
             self.is_dragging = False
-            if self.is_mac:
+            if self.is_mac == True:
                 e.control.mouse_cursor = ft.MouseCursor.GRAB
                 self.update()
             
@@ -528,7 +530,7 @@ class ConnectionMap(Widget):
                 
 
     # Just for drawing the connection on the canvas, and icon on the stack
-    class ConnectionEdge(cv.Path):
+    class ConnectionEdge(cv.Canvas):
         def __init__(self, widget: 'ConnectionMap', data: dict):
 
             # Set our attributes
@@ -538,7 +540,13 @@ class ConnectionMap(Widget):
             self.widget = widget
             self.start_position: tuple
             self.end_position: tuple
-            super().__init__(data=data)
+            super().__init__(
+                data=data,
+                shapes=[],
+                width=FIXED_STACK_WIDTH,
+                height=FIXED_STACK_HEIGHT
+            )
+            
 
             # Set our content
             self.draw_connection()
@@ -555,27 +563,71 @@ class ConnectionMap(Widget):
             # Unpack into local vars so we don't mutate the stored tuples
             start_x, start_y = self.start_position
             end_x, end_y = self.end_position
-            self.paint = ft.Paint(self.color, stroke_width=3, style="stroke", anti_alias=True)  # Update our paint
+            #self.paint = ft.Paint(self.color, stroke_width=3, style="stroke", anti_alias=True)  # Update our paint
 
             # Offset the label at the top of the node so we go to middle of the image/icon
             start_y += NODE_LABEL_HEIGHT
             end_y += NODE_LABEL_HEIGHT
 
+            line_paint = EDGE_PAINT.get('line').copy()
+            highlight_paint = EDGE_PAINT.get('highlight').copy()
+            shadow_paint = EDGE_PAINT.get('shadow').copy()
+
+            # Update the colors
+            highlight_opacity = float(str(highlight_paint.color).split(',')[-1])
+            shadow_opacity = float(str(shadow_paint.color).split(',')[-1])
+
+            line_paint.color = self.color
+            highlight_paint.color = ft.Colors.with_opacity(highlight_opacity, self.color)
+            shadow_paint.color = ft.Colors.with_opacity(shadow_opacity, self.color)
+
             # Straight edges between nodes
             if self.widget.data.get('view_mode', '') == "straight":
-                self.elements = [
-                    cv.Path.MoveTo(start_x, start_y), 
-                    cv.Path.LineTo(end_x, end_y), 
+                # Three lines for the glow effect around the edge
+                self.shapes = [
+                    cv.Line(start_x, start_y, end_x, end_y, paint=line_paint),
+                    cv.Line(start_x, start_y, end_x, end_y, paint=highlight_paint),
+                    cv.Line(start_x, start_y, end_x, end_y, paint=shadow_paint),
                 ]
 
             # ZigZags between nodes
             elif self.widget.data.get('view_mode', '') == "zigzag":
                 mid_x = (start_x + end_x) / 2
-                self.elements = [
-                    cv.Path.MoveTo(start_x, start_y),
-                    cv.Path.LineTo(mid_x, start_y),
-                    cv.Path.LineTo(mid_x, end_y),
-                    cv.Path.LineTo(end_x, end_y),
+                # Three lines for the glow effect around the edge
+                self.shapes = [
+
+                    # Line
+                    cv.Path(
+                        paint=line_paint,
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.LineTo(mid_x, start_y),
+                            cv.Path.LineTo(mid_x, end_y),
+                            cv.Path.LineTo(end_x, end_y),
+                        ]
+                    ),
+
+                    # Highlight
+                    cv.Path(
+                        paint=highlight_paint,
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.LineTo(mid_x, start_y),
+                            cv.Path.LineTo(mid_x, end_y),
+                            cv.Path.LineTo(end_x, end_y),
+                        ]
+                    ),
+
+                    # Shadow
+                    cv.Path(
+                        paint=shadow_paint,
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.LineTo(mid_x, start_y),
+                            cv.Path.LineTo(mid_x, end_y),
+                            cv.Path.LineTo(end_x, end_y),
+                        ]
+                    ),
                 ]
 
             # Curved edges between nodes
@@ -584,13 +636,47 @@ class ConnectionMap(Widget):
                 start_x += direction 
                 end_x -= direction 
                 handle_length = abs(end_x - start_x) / 2
-                self.elements = [
-                    cv.Path.MoveTo(start_x, start_y),
-                    cv.Path.CubicTo(
-                        start_x + direction * handle_length, start_y,
-                        end_x - direction * handle_length, end_y,
-                        x=end_x, y=end_y
+                self.shapes = [
+                
+                    # Line
+                    cv.Path(
+                        paint=line_paint,
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.CubicTo(
+                                start_x + direction * handle_length, start_y,
+                                end_x - direction * handle_length, end_y,
+                                x=end_x, y=end_y
+                            ),
+                        ]
                     ),
+
+                    # Highlight
+                    cv.Path(
+                        paint=highlight_paint,
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.CubicTo(
+                                start_x + direction * handle_length, start_y,
+                                end_x - direction * handle_length, end_y,
+                                x=end_x, y=end_y
+                            ),
+                        ]
+                    ),
+
+                    # Shadow
+                    cv.Path(
+                        paint=shadow_paint,
+                        elements=[
+                            cv.Path.MoveTo(start_x, start_y),
+                            cv.Path.CubicTo(
+                                start_x + direction * handle_length, start_y,
+                                end_x - direction * handle_length, end_y,
+                                x=end_x, y=end_y
+                            ),
+                        ]
+                    ),
+                    
                 ]
             
 
@@ -641,7 +727,7 @@ class ConnectionMap(Widget):
                     if (connection['source_widget_id'] == self.source_widget_id and connection['target_widget_id'] == self.target_widget_id) or (connection['source_widget_id'] == self.target_widget_id and connection['target_widget_id'] == self.source_widget_id):
                         self.widget.data['connections'].remove(connection)
                         self.widget.update_data(**{'connections': self.widget.data['connections']})
-                        self.widget.build_map_ctrls()
+                        self.widget.build_connection_map()
                         self.widget.update()
 
             async def _change_icon_color(e: ft.Event):
@@ -654,12 +740,12 @@ class ConnectionMap(Widget):
                 self.build_icon()
                 self.update()
 
-                # Update the lines color as well
-                for edge in self.widget.edges_canvas.shapes:
+                for edge in self.widget.connections_stack.controls:
                     if isinstance(edge, self.widget.ConnectionEdge) and ((edge.source_widget_id == self.source_widget_id and edge.target_widget_id == self.target_widget_id) or (edge.source_widget_id == self.target_widget_id and edge.target_widget_id == self.source_widget_id)):
                         edge.color = color_str
                         edge.draw_connection()
                         edge.update()
+                
 
             def toggle_icon_popover(e: ft.Event):
                 icon_popover.open = not icon_popover.open
@@ -805,7 +891,7 @@ class ConnectionMap(Widget):
                 open_on_tap=True
             )
 
-    def build_map_ctrls(self):
+    def build_connection_map(self):
         ''' Builds the connection map controls for the widgets on the map. '''
 
         # Update our mouse cursor when interacting with the drag target
@@ -853,20 +939,10 @@ class ConnectionMap(Widget):
     
             self.data['widgets'][widget_id] = new_position
 
-            self.build_map_ctrls()
+            self.build_connection_map()
             self.update()
 
         self.connections_stack.controls.clear()
-        self.edges_canvas.shapes.clear()
-
-        # Add our background and edges canvas to the stack
-        self.connections_stack.controls.extend([
-            ft.Container(
-                image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
-                expand=True, border_radius=4, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, 
-            ),
-            self.edges_canvas,
-        ])
 
         # Go through our data and draw the edges and icons onto the stack
         for connection in self.data['connections'][::-1]:
@@ -878,7 +954,7 @@ class ConnectionMap(Widget):
                 continue
 
             # Add the edge (line) between widgets and icon to represent the connection
-            self.edges_canvas.shapes.append(self.ConnectionEdge(self, connection))
+            self.connections_stack.controls.append(self.ConnectionEdge(self, connection))
             self.connections_stack.controls.append(self.ConnectionIcon(self, connection))
 
         
@@ -894,7 +970,7 @@ class ConnectionMap(Widget):
                 self.WidgetNode(widget_id, self, ref_widget, position)
             )
 
-        # Re-add the drag target to allow new widgets to be dropped onto the map
+        # Re-add the drag target on top to allow new widgets to be dropped onto the map
         self.connections_stack.controls.append(
             ft.DragTarget(
                 ft.Container(expand=True, ignore_interactions=True),
@@ -909,8 +985,8 @@ class ConnectionMap(Widget):
         async def set_view_mode(e: ft.Event[shad.MenuItem]):
             view_mode = e.control.data
             self.update_data(**{'view_mode': view_mode})
-            # Update any edges connected to this widgetacter node as we move
-            for connection in self.edges_canvas.shapes:
+
+            for connection in self.connections_stack.controls:
                 if isinstance(connection, self.ConnectionEdge):
                     connection.draw_connection()
                     connection.update()
@@ -945,30 +1021,27 @@ class ConnectionMap(Widget):
 
         super().build()
 
-        # Canvas that shows the drawn lines between widgets for their connections and icons
-        self.edges_canvas = cv.Canvas(
-            content=shad.ContextMenu(
-                content=ft.Container(width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT),
-                items=self.get_menu_options(),
-                expand=True,
-                width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT
-            ),
-            expand=True, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT
-        )
+        # Holds our widget nodes, icons, and edge canvases that draw the connections
+        self.connections_stack = ft.Stack([], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
 
-        # Create the stack to hold our bank, widgetacter nodes, and connections canvas
-        self.connections_stack = ft.Stack(
-            [], 
-            expand=True, alignment=ft.Alignment.CENTER_LEFT, 
-            width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, 
-        ) 
-
-        self.build_map_ctrls()
+        # Build/rebuild the connectio map
+        self.build_connection_map()
         
 
         # Interactive viewer to hold the stack for UI manipulation
         self.iv = ft.InteractiveViewer(
-            content=self.connections_stack,
+            content=shad.ContextMenu(
+                content=ft.Stack([
+                    ft.Container(   # BG Image
+                        image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
+                        expand=True, border_radius=4, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, 
+                    ),
+                    self.connections_stack,
+                ]),
+                items=self.get_menu_options(),
+                expand=True,
+                width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT
+            ),
             expand=True, 
             constrained=False,
             scale_factor=800, boundary_margin=1500,
