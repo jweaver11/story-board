@@ -8,14 +8,32 @@ import os
 import json
 import shutil
 import asyncio
-from utils.route_change import route_change
 from contexts.constants import SETTINGS_FILE_PATH, STORIES_DIRECTORY_PATH
 from utils import google_drive
 from styles.tooltip import Tooltip
 import flet_shadcn_ui as shad
 from contexts.constants import APP_DATA_PATH
+from dataclasses import dataclass, field
+from utils.context_loader import load_settings
+from utils.stories_loader import load_stories
+from views.home import HomeView
+from views.loading import LoadingView
+from views.pulling_from_cloud import PullingFromCloudView
+from views.pushing_to_cloud import PushingToCloudView
+from views.saving_to_cloud import SavingToCloudView
+from utils.configure_page import configure_page
+from views.story import StoryView
+from contexts.contexts import AppContext, SettingsContext, StoryContext
 
+
+@ft.observable
+@dataclass
 class App:
+
+    stories: dict[str, Story] = field(default_factory=dict)
+    current_story: Story = field(default=None)  # Current story view we're using
+    ignore_settings_change: bool = field(default=True)
+    #settings: dict = {}    # Move to settings context
 
     # Constructor
     def __init__(self):
@@ -25,8 +43,7 @@ class App:
         self.ignore_settings_change = True  # Ignore settings changes when page is loading itself and saving incorrect changes
 
         # Controls that the app uses for reference or other parts of the program use
-        #self.settings: ft.View = None       # Settings View
-        self.settings: dict = {}
+        
 
         # Cloud controls
         self.cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=False)  # Progress bar to indicate cloud operations (e.g., push/pull)
@@ -177,7 +194,8 @@ class App:
                 await asyncio.sleep(0.3)
                 old_story = self.stories.get(story_id)
                 try:
-                    story = await google_drive.pull_story_cloud(app, story_id)
+                    pass
+                    #story = await google_drive.pull_story_cloud(app, story_id)
                 except Exception:
                     if old_story is not None:
                         await ft.context.page.push_route(old_story.route)
@@ -290,103 +308,7 @@ class App:
         # Sets our app settings to our loaded settings. If none were loaded (I.E. first launch), Settings with create its own defaults
         self.settings = settings_data
 
-    def configure_page(self, page: ft.Page):
-        ''' Configure page styling and functionality '''
-
-        def page_resized(e: ft.WindowEvent):
-            # Catch page resizing when app is initializing and ignore them
-            if self.ignore_settings_change == True:     
-                return
-            
-            # If we're minmized, save nothing and just return
-            if e.page.window.minimized:
-                return
     
-            # If we maximized the page, just save that, not the size
-            if e.page.window.maximized:
-                self.update_settings_data(**{'page': {'is_maximized': True}})
-                return
-            
-            # If page not maximized or minimized, save the size
-            else:
-                self.update_settings_data(**{
-                    'page': {
-                        'is_maximized': False,
-                        'width': e.page.width,
-                        'height': e.page.height,
-                        'left': e.page.window.left,
-                        'top': e.page.window.top,
-                    }
-                })
-
-        # Intercept the close event BEFORE the window tears down so canvas.capture() still works.
-        async def on_window_event(e: ft.WindowEvent):
-            if e.type == ft.WindowEventType.CLOSE:
-
-                # Save the story thats open (its widgets) and our settings
-                await self.save_current_story()
-                await self.save_settings()  
-                
-                page.window.prevent_close = False
-                await page.window.destroy()
-
-        # Sets our app title
-        page.title = "StoryBoard (alpha)"
-
-        # Sets our themes based on settings
-        page.theme = ft.Theme(color_scheme_seed=self.settings.get('page', {}).get('theme_color', "blue"))  
-        page.dark_theme = ft.Theme(color_scheme_seed=self.settings.get('page', {}).get('theme_color', "blue")) 
-        page.theme_mode = self.settings.get('page', {}).get('theme_mode', "dark")  
-    
-        # Sets the title of our app, padding, and maximizes the window
-        page.padding = ft.Padding.only(top=0, left=0, right=0, bottom=0)    
-
-        page.window.prevent_close = True
-
-
-        # Set the window size as maximized or not
-        if self.settings.get('page', {}).get('is_maximized', False):
-            page.window.maximized = True
-        else:
-            width = self.settings.get('page', {}).get('width', 1920)
-            height = self.settings.get('page', {}).get('height', 1080)
-            left = self.settings.get('page', {}).get('left', 0)
-            top = self.settings.get('page', {}).get('top', 0)
-            if width is not None:
-                page.window.width = width
-            if height is not None:
-                page.window.height = height
-            if left is not None:
-                page.window.left = left
-            if top is not None:
-                page.window.top = top
-
-        # Handle page events
-        page.on_resize = page_resized
-        page.window.on_event = on_window_event
-        page.on_route_change = route_change 
-        
-
-        #print("Settings loaded with data: ", self.settings.data)
-        page.fonts = {
-            "Arial": None,
-            "Open Sans": "/fonts/OpenSans-VariableFont_wdth,wght.ttf",
-            "Pacifico": "/fonts/Pacifico-Regular.ttf",
-            "Ibarra Real Nova": "/fonts/IbarraRealNova-VariableFont_wght.ttf",
-            "Nunito": "/fonts/Nunito-VariableFont_wght.ttf",
-            "Roboto": "/fonts/Roboto-VariableFont_wght.ttf",
-        }       
-
-        # Load our custom fonts
-        for saved_font in self.settings.get('text_options', {}).get('fonts', []):
-            font_name = saved_font.get('font_name')
-            file_name = saved_font.get('file_name')
-            if font_name and file_name:
-                page.fonts[font_name] = f"/fonts/{file_name}"
-
-        page.update()   # Apply page configs
-
-
       # Called on app startup in main
     async def load_previous_story(self, page: ft.Page):
         ''' Loads our saved stories from the json files in story folders within the stories directory. If none exist, do nothing '''
@@ -468,7 +390,80 @@ class App:
         asyncio.create_task(page.push_route(story.route))
         self.update_settings_data(**{'page': {'route': story.route}})
         return story
+
+# View for errors, should be impossible
+@ft.component
+def ErrorView() -> ft.View:
+    return ft.View(
+        [ft.Text("An error has occurred within the router")]
+    )
+
+# Handles a view for a story, and loads that story and returns its view
+# Only called when route starts with 'stories/'
+@ft.component
+def StoryRoute() -> ft.View:
+
+    # Grab current route and extract the story ID from it
+    current_route = ft.context.page.route
+    app = ft.use_context(AppContext)
+    story_id = current_route.split("/")[-1]  
+    story, _ = ft.use_state(app.stories.get(story_id))
+    story = ft.use_memo(lambda: app.stories.get(story_id), dependencies=[story_id])
+
+    # See where the story exists in the apps dictionary, and return its view
+    if story_id in app.stories:
+        # Returns our story view with needed contexts
+        return StoryContext(
+            story,
+            lambda: StoryView()
+        )
     
-# Sets our global app object that main uses and some functions call
-app: App = App()
+    # Return errors
+    return HomeView()
+
+# Build the router that will handle which view to display based on the current route
+@ft.component
+def build_router():
+
+    return ft.Router(
+        [
+            ft.Route(index=True, component=HomeView),
+            ft.Route("loading", component=LoadingView),
+            #ft.Route("settings", component=SettingsView),
+            ft.Route("pulling_from_cloud", component=PullingFromCloudView),
+            ft.Route("pushing_to_cloud", component=PushingToCloudView),
+            ft.Route("saving_to_cloud", component=SavingToCloudView),
+            #ft.Route(path="tutorial", component=lambda: TutorialView()),
+            ft.Route("stories/:story_id", component=StoryRoute)
+        ],
+        not_found=ErrorView(),
+        manage_views=True
+    )
+
+@ft.component
+def AppView() -> list[ft.Control]:
+
+    # Give us an app and settings state objects that we will attach to our context.
+    app, _ = ft.use_state(App())
+    settings, _ = ft.use_state(load_settings())
+    
+    page = ft.context.page  # Grab the page so we can configure it easier
+
+    # Load our stories into the app dict, and configure the page
+    def _initialize():
+        load_stories(app)  # Load all stories based on the current settings
+        configure_page(app, settings, page)  # Will load last route based on settings
+        
+
+    ft.use_effect(_initialize, dependencies=[])
+
+    # Set the context available fore each component
+    return AppContext(
+        app,
+        lambda: SettingsContext(
+            settings, 
+            build_router
+        )
+    )
+    
 

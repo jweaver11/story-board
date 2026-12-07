@@ -4,26 +4,36 @@ Initializes the app, settings, page data, and renders our UI onto the page
 '''
 
 import flet as ft
-from models.app import app
+from pathlib import Path
+from models.app import App, AppView
+import traceback
 
-# Remove auto updates so we can improve performance
-ft.context.disable_auto_update()
+from flet.components.component import Component
 
-# Main function
-async def main(page: ft.Page):
-     
-    # Load settings and previous story (if one exists)
-    app.load_settings() 
-    app.configure_page(page)
- 
-    # If its our first launch, show the welcome view
-    if app.settings.get("is_first_launch", True):
-        await page.push_route("/welcome")
+#logging.basicConfig(level=logging.INFO)
 
-    # Otherwise start loading the previous story
-    else: 
-        await page.push_route("/loading")   
-        await app.load_previous_story(page)     
+_orig_update = Component.update
+_orig_before_update = Component.before_update
+
+def _traced(orig):
+    def wrapper(self):
+        try:
+            orig(self)
+        except Exception:
+            fn = getattr(self, "fn", None)
+            name = f"{fn.__module__}.{fn.__qualname__}" if fn else "?"
+            print(f"\n--- Component render crashed in: {name} ---")
+            traceback.print_exc()
+            raise
+    return wrapper
+
+Component.update = _traced(_orig_update)
+Component.before_update = _traced(_orig_before_update)
+
+def main(page: ft.Page):
+    page.render_views(AppView)
+    
 
 # Runs the app
-ft.run(main)
+if __name__ == "__main__":
+    ft.run(main)

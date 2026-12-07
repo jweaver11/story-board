@@ -13,6 +13,108 @@ from styles.text_fields import SectionFieldTextField
 from styles.tooltip import Tooltip
 import webbrowser
 from styles.icons import widget_icons
+from models.dataclasses.character_template import default_character_template_data
+from models.dataclasses.item_template import default_item_template_data
+from models.dataclasses.world_template import default_world_template_data
+from models.dataclasses.weapon_template import default_weapon_template_data
+from models.dataclasses.armor_template import default_armor_template_data
+from models.dataclasses.macguffin_template import default_macguffin_template_data
+from dataclasses import dataclass, field, asdict
+from contexts.constants import APP_DATA_PATH, SETTINGS_FILE_PATH
+import os
+import json
+
+from models.views.story import Story, StoryView
+from models.views.home import HomeView
+from models.views.loading import LoadingView
+from models.views.saving_to_cloud import SavingToCloudView
+
+@ft.observable
+@dataclass
+class Settings:
+
+    # If first launch of the program
+    is_first_launch: bool = True 
+
+    # Page settings
+    page_route: str = "/"
+    window_maximized: bool = True
+    page_width: int = 0
+    page_height: int = 0
+    theme_mode: str = "dark"
+    theme_color: str = "#A0CAFD"
+
+    # UI settings for story and tree view rail
+    tree_view_rail_width: int = 250
+    default_folder_color: str = "primary"
+    show_canvas_rail: bool = True
+    rail_sort_method: str = "alphabetical"
+
+    # Template settings for our various template widgets
+    character_template: dict = field(default_factory=default_character_template_data)
+    world_template: dict = field(default_factory=default_world_template_data)
+    item_template: dict = field(default_factory=default_item_template_data)
+    weapon_template: dict = field(default_factory=default_weapon_template_data)
+    armor_template: dict = field(default_factory=default_armor_template_data)
+    macguffin_template: dict = field(default_factory=default_macguffin_template_data)
+
+    # New widget default colors and settings
+    google_doc_color: str = "primary"
+    manuscript_color: str = "primary"
+    manuscript_export_file_type: str = ".docx"
+    canvas_color: str = "primary"
+    canvas_export_file_type: str = ".png"
+    note_color: str = "primary"
+    character_color: str = "primary"
+    plotline_color: str = "primary"
+    plotline_show_division_labels: bool = True
+    plotline_starting_division_count: int = 9
+    plotline_plot_point_color: str = "white"
+    canvas_board_color: str = "primary"
+    map_color: str = "primary"
+    map_locked: bool = False
+    map_background_image_type: str = "default"
+    map_background_color: str = None
+    map_background_image: str = "map_bg_fantasy_dark.png"
+    world_color: str = "primary"
+    item_color: str = "primary"
+    weapon_color: str = "primary"
+    armor_color: str = "primary"
+    macguffin_color: str = "primary"
+    plot_chart_color: str = "primary"
+    plot_chart_node_color: str = "white"
+    plot_chart_view_mode: str = "curved"
+    bar_chart_color: str = "primary"
+    bar_chart_show_labels: bool = True
+    bar_chart_rod_shape: str = "rounded"
+    bar_chart_rod_width: int = 30
+    bar_chart_rod_spacing: int = 4
+    bar_chart_stack_rods: bool = False
+    bar_chart_show_horizontal_grid_lines: bool = True
+    bar_chart_show_vertical_grid_lines: bool = False
+    radar_chart_color: str = "primary"
+    radar_chart_make_chart_round: bool = True
+    radar_chart_tick_count: int = 2
+    radar_chart_show_tick_labels: bool = False
+    radar_chart_rotate_node_titles: bool = True
+    connection_map_color: str = "primary"
+    connection_map_view_mode: str = "curved"
+    web_view_color: str = "primary"
+    kanban_color: str = "primary"
+
+    # Called whenever there are changes in our data
+    async def save_file(self):
+        ''' Saves our current data to the json file '''
+
+        try:
+            os.makedirs(APP_DATA_PATH, exist_ok=True)
+            # Save the data to the file (creates file if doesnt exist)
+            with open(SETTINGS_FILE_PATH, "w", encoding='utf-8') as f:   
+                json.dump(asdict(self), f, indent=4)   # asdict() strips observable bookkeeping, unlike self.__dict__
+        
+        except Exception as e:
+            print(f"Error saving settings to {SETTINGS_FILE_PATH}: {e}")
+
 
 
 def show_settings(page: ft.Page, story: Story=None):

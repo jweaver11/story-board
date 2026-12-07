@@ -6,19 +6,20 @@ import flet_shadcn_ui as shad
 
 
 # Called when creating our home view (No stories exist or none active)
-def create_home_view(page: ft.Page) -> ft.View: 
+@ft.component
+def HomeView() -> ft.View: 
     ''' Creates a custom menu bar with new, open, and import new story buttons, and a create new story button in the middle'''
-    from models.app import app
+    #from models.app import app
 
-    menubar = MenuBar()
+    #menubar = MenuBar()
 
 
     # Called when file -> new is clicked
     def handle_create_story(e):
         ''' Opens a dialog to create a new story. Checks story is unique or not '''
 
-        if page.route == "/tutorial":
-            return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+        if ft.context.page.route == "/tutorial":
+            return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
         
 
         async def submit_new_story(e=None):
@@ -26,8 +27,8 @@ def create_home_view(page: ft.Page) -> ft.View:
 
             title = story_title_field.value.strip()
 
-            if app.create_new_story(title, ft.context.page, template=template.value) is None:
-                return  # Title was invalid or already used. Keep the dialog open
+            #if app.create_new_story(title, ft.context.page, template=template.value) is None:
+                #return  # Title was invalid or already used. Keep the dialog open
             ft.context.page.pop_dialog()
 
         # Create a reference to the text field so we can access its value
@@ -72,7 +73,7 @@ def create_home_view(page: ft.Page) -> ft.View:
     return ft.View(
         route="/",
         controls=[
-            menubar,
+            #menubar,
 
             # Row of workspaces rail to the left (None selected)
             ft.Container(

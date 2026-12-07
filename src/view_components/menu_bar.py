@@ -20,7 +20,7 @@ from styles.snack_bar import SnackBar
 from utils import google_drive
 import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
-from utils.settings import show_settings
+from contexts.settings import show_settings
 
 
 
