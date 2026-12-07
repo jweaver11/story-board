@@ -31,7 +31,7 @@ from PIL import Image, ImageColor
 import utils.drawing as drawing
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
-from constants import STACK_CUSHION
+from contexts.constants import STACK_CUSHION
 
 
 MAP_WIDTH = 2000

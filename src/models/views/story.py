@@ -9,7 +9,7 @@ import flet as ft
 import os
 import shutil
 import json
-import constants
+import contexts.constants as constants
 from styles.snack_bar import SnackBar
 from utils.safe_string_checker import return_safe_name
 import asyncio
@@ -19,7 +19,7 @@ from concurrent.futures import ThreadPoolExecutor
 import time
 import flet_shadcn_ui as shad
 from styles.menu_item import MenuItemButton, MenuDivider
-from constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
+from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
 
 RAIL_RESIZER_WIDTH = 6
 

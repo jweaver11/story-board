@@ -9,11 +9,11 @@ import json
 import shutil
 import asyncio
 from utils.route_change import route_change
-from constants import SETTINGS_FILE_PATH, STORIES_DIRECTORY_PATH
+from contexts.constants import SETTINGS_FILE_PATH, STORIES_DIRECTORY_PATH
 from utils import google_drive
 from styles.tooltip import Tooltip
 import flet_shadcn_ui as shad
-from constants import APP_DATA_PATH
+from contexts.constants import APP_DATA_PATH
 
 class App:
 

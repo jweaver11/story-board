@@ -1,6 +1,6 @@
 import flet as ft
 from styles.tooltip import Tooltip
-from constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
+from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
 
 
 # Styling for our menu option buttons

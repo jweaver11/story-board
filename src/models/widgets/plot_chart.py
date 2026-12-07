@@ -9,13 +9,13 @@ import flet.canvas as cv
 from styles.snack_bar import SnackBar
 from styles.colors import colors
 import asyncio
-from constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT, FIXED_STACK_PADDING
+from contexts.constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT, FIXED_STACK_PADDING
 import uuid
 from styles.text_fields import NoLabelTextField
 import flet_shadcn_ui as shad
 import math
 from styles.text_styles import ContextMenuTextStyle
-from constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
+from contexts.constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 
 
 

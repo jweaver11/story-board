@@ -24,7 +24,7 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload, MediaIoBaseUpload
 import keyring.errors
-from constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
+from contexts.constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
 from models.dataclasses.templates import TEMPLATE_DEFAULTS, get_template
 
 if sys.platform == "win32":

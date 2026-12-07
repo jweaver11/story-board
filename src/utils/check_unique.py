@@ -1,6 +1,6 @@
 import os
 
-import constants
+import contexts.constants as constants
 from utils.safe_string_checker import return_safe_name
 
 

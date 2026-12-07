@@ -5,13 +5,13 @@ import math
 from styles.text_styles import text_style
 import flet.canvas as cv
 from styles.text_fields import TextField
-from constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT
+from contexts.constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT
 from styles.icons import plot_point_icons, add_all_icons, all_icons
 from models.app import app
 from styles.colors import colors
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
-from constants import STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
+from contexts.constants import STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 
 # Plotpoint mini widget object that appear on plotlines and arcs
 class PlotlinePlotPoint(MiniWidget):

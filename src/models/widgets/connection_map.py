@@ -10,12 +10,12 @@ import flet.canvas as cv
 from styles.text_fields import NoLabelTextField
 from styles.icons import connection_icons, add_all_icons, all_icons
 from styles.colors import colors
-from constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT
+from contexts.constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT
 import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
 from styles.icons import widget_icons
 from styles.text_styles import ContextMenuTextStyle
-from constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
+from contexts.constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 import math
 
 NODE_LABEL_HEIGHT = 20  # Height of label above each widget img

@@ -17,7 +17,7 @@ from styles.text_styles import TextShadow
 from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
-from constants import STACK_CUSHION
+from contexts.constants import STACK_CUSHION
 
 LOCATION_WIDTH = 150
 
