@@ -8,7 +8,6 @@ import flet as ft
 from collections import deque
 from models.widget import Widget
 from models.views.story import Story
-from styles.snack_bar import SnackBar
 from models.dataclasses.canvas_state import State
 import flet.canvas as cv
 import math
@@ -17,13 +16,13 @@ import base64
 from io import BytesIO
 from PIL import Image
 import asyncio
-from models.dataclasses.canvas_shape import CanvasShape    
+#from models.dataclasses.canvas_shape import CanvasShape    
 from styles.text_fields import TextField
 import time
 import uuid
 import os
 from PIL import Image, ImageColor
-import utils.drawing as drawing
+#import utils.drawing as drawing
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 
@@ -137,7 +136,7 @@ class Canvas(Widget):
         self.mouse_cursor: ft.Icon  # Our 'mouse cursor' that sits overtop the canvas_controller
         
         # Tool and shape stuff
-        self.current_tool: CanvasShape = None                     # The active shape being added if we're using a tool
+        #self.current_tool: CanvasShape = None                     # The active shape being added if we're using a tool
         #self.tool_rotate_handle: ft.GestureDetector         # Handle for rotating the current tool 
         
         # Sidebar controls. Undo/redo buttons
@@ -241,6 +240,7 @@ class Canvas(Widget):
     # If we have an active tool/shape that we are manipulating, paint it on the canvas
     async def paint_tool_on_canvas(self):
         ''' Converts the displayed shapes rotation and size onto our active layer and paints it there '''
+        return
 
         canvas: cv.Canvas = self.layer_stack.controls[self.active_layer_idx]
         self.state.manipulating_shape = False   # Update state
@@ -253,6 +253,7 @@ class Canvas(Widget):
 
     # Updates any live text tools if we changed a setting that would affect it
     def update_tool_preview(self):
+        return
         if self.state.manipulating_shape:
             drawing.update_tool_preview(self.current_tool)
 
@@ -669,7 +670,7 @@ class Canvas(Widget):
 
         # Update state and add our text control to the canvas stack
         self.state.manipulating_shape = True
-        self.current_tool = CanvasShape("text", left=e.local_position.x, top=e.local_position.y)
+        #self.current_tool = CanvasShape("text", left=e.local_position.x, top=e.local_position.y)
         self.canvas_controller.parent.controls.append(self.current_tool)
         self.canvas_controller.parent.update()
         self.canvas_controller.parent.controls.append(self.current_tool.rotate_handle)
@@ -677,6 +678,7 @@ class Canvas(Widget):
         
     # Adds our initial stroke (cv.Shape) to the canvas with correct settings
     def start_stroke(self, e: ft.DragStartEvent):
+        return
 
         # Grab our canvas and update state
         canvas: cv.Canvas = self.layer_stack.controls[self.active_layer_idx]
@@ -688,6 +690,7 @@ class Canvas(Widget):
         
     # Updates the current stroke shape on the canvas depending on our settings
     def update_stroke(self, e: ft.DragUpdateEvent):
+        return
 
         # Grab canvas and catch errors
         canvas: cv.Canvas =  self.layer_stack.controls[self.active_layer_idx]

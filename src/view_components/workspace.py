@@ -10,7 +10,6 @@ from models.views.story import Story
 from models.widget import Widget
 import json
 from styles.colors import dark_gradient
-from styles.snack_bar import SnackBar
 from models.isolated_controls.row import IsolatedRow
 from models.isolated_controls.column import IsolatedColumn
 from models.isolated_controls.tab_bar_view import IsolatedTabBarView
@@ -234,7 +233,7 @@ class Workspace(ft.Container):
     # Updates the title of a widget tab in the workspace
     async def update_widget_tab_title(self, idx: int, title: str):
         if idx < 0 or idx >= len(self.tab_bar.tabs):
-            self.page.show_dialog(SnackBar("Error: Widget index out of range when trying to update tab title in workspace: " + str(idx)))
+            print("Error: Widget index out of range when trying to update tab title in workspace: " + str(idx))
             return
 
         # Update the tab title text

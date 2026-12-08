@@ -9,34 +9,31 @@ from styles.colors import colors
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 import math
+from dataclasses import dataclass, field, fields
 
+
+# Notes contain cards (note cards) with a label, body, color, and strikethrough option
+@ft.observable
+@dataclass
+class Card:
+    label: str = ''
+    body: str = ''
+    color: str = 'white'
+    strikethrough: bool = False
+
+@ft.observable
+@dataclass
 class Note(Widget):
 
-    # Constructor
-    def __init__(self, title: str, directory_path: str, story: Story, data: dict={}, is_new: bool=False):
- 
-        # Initialize from our parent class 'Widget'. 
-        super().__init__(
-            title = title,                      # Title of the note
-            directory_path = directory_path,    # Path to our notes json file
-            story = story,                      # Reference to our story object
-            data = data,
-            is_new = is_new
-        )
+    tag: str = "note"
+    card_data: list[dict] = field(default_factory=lambda: [Card()])
 
-        # If we're new, give default values for our data 
-        if self.is_new == True:
-            self.data.update({ 
-                'tag': "note", 
-                #'color': app.settings.get('widget_defaults', {}).get('note', {}).get('color'),
-
-                #'card_size': app.settings.get('widget_defaults', {}).get('note', {}).get('card_size'),
-
-                # Note card data. Stored as list so we can duplicate labels
-                'card_data': [ 
-                    {"label": "", "value": "", 'color': 'onsurface', 'strikethrough': False},
-                ]
-            })
+    # Load our card data into card objects
+    def __post_init__(self):
+        self.card_data = [
+            Card(**card) if isinstance(card, dict) else card
+            for card in self.card_data
+        ]
 
 
     # Called after any changes happen to the data that need to be reflected in the UI, usually just ones that require a rebuild

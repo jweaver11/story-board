@@ -8,7 +8,6 @@ from styles.text_fields import TextField
 import base64
 from PIL import Image
 from io import BytesIO
-from styles.snack_bar import SnackBar
 import asyncio
 from flet_color_pickers import BlockPicker
 from styles.colors import colors
@@ -74,8 +73,6 @@ class ComicPreview(Widget):
 
                     if not widget:
                         self.page.pop_dialog()
-                        self.page.show_dialog(SnackBar("Widget not found"))
-                        self.story.unblock_page()
                         return
 
                     encoded_string = widget.get_snapshot_string()

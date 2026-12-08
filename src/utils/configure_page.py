@@ -1,5 +1,4 @@
 import flet as ft
-#from models.app import App
 from contexts.settings import Settings
 
 def configure_page(app, settings: Settings, page: ft.Page):

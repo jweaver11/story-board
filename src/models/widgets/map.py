@@ -11,7 +11,6 @@ import flet as ft
 from collections import deque
 from models.widget import Widget
 from models.views.story import Story
-from styles.snack_bar import SnackBar
 from models.dataclasses.canvas_state import State
 import flet.canvas as cv
 import math
@@ -20,14 +19,14 @@ import base64
 from io import BytesIO
 from PIL import Image
 import asyncio
-from styles.menu_item import MenuItemButton
-from models.dataclasses.canvas_shape import CanvasShape
+#from styles.menu_item import MenuItemButton
+#from models.dataclasses.canvas_shape import CanvasShape
 from styles.text_fields import TextField
 import time
 import uuid
 import os
 from PIL import Image, ImageColor
-import utils.drawing as drawing
+#import utils.drawing as drawing
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 from contexts.constants import STACK_CUSHION
@@ -107,7 +106,7 @@ class Map(Widget):
         self.map_height = self.data.get('height', MAP_HEIGHT)
         self.manipulating_shape = False     # Whether we're currently manipulating a shape or not, so we know whether to update our active path or not when dragging
         #self.current_path = cv.Path(elements=[], paint=ft.Paint(**app.settings.get('paint_settings', {})))
-        self.active_tool: CanvasShape                    # The active shape being added if we're using a tool
+        #self.active_tool: CanvasShape                    # The active shape being added if we're using a tool
 
         # The canvas we draw on and the stack that holds our location controls
         self.bg_image: ft.Container
@@ -129,7 +128,7 @@ class Map(Widget):
         self.current_path: cv.Path = None      # The current path being drawn on the canvas, if any
         
         # Tool and shape stuff
-        self.current_tool: CanvasShape = None                     # The active shape being added if we're using a tool
+        #self.current_tool: CanvasShape = None                     # The active shape being added if we're using a tool
         #self.tool_rotate_handle: ft.GestureDetector         # Handle for rotating the current tool 
         
         # Sidebar controls. Undo/redo buttons
@@ -222,7 +221,7 @@ class Map(Widget):
             self.stop_highlight()
 
         # Returns our options for our label
-        def get_label_options(self) -> list[MenuItemButton]:
+        def get_label_options(self) -> list[shad.MenuItem]:
 
             # Changes our label text color in data, on our tf, and updates
             def change_label_color(e: ft.Event[ft.MenuItemButton]):
@@ -332,7 +331,7 @@ class Map(Widget):
 
         
         if not self.canvas.visible or self.current_tool is None:  # Catch errors
-            self.page.show_dialog(SnackBar("Error finding visible canvas or tool."))
+            #self.page.show_dialog(SnackBar("Error finding visible canvas or tool."))
             return
 
         self.state.manipulating_shape = False   # Update state
@@ -358,7 +357,7 @@ class Map(Widget):
         shape_capture = await self.current_tool.canvas.get_capture()
 
         if not shape_capture:
-            self.page.show_dialog(SnackBar("Error capturing shape."))
+            #self.page.show_dialog(SnackBar("Error capturing shape."))
             return
 
         # Grab the image and rotate
@@ -866,7 +865,7 @@ class Map(Widget):
     # Adds our initial stroke (cv.Shape) to the canvas with correct settings
     def start_stroke(self, e: ft.DragStartEvent):
         canvas: cv.Canvas = self.canvas
-        drawing.start_stroke(canvas, e.local_position, ft.Offset(self.state.x, self.state.y))
+        #drawing.start_stroke(canvas, e.local_position, ft.Offset(self.state.x, self.state.y))
         self.state.x, self.state.y = e.local_position.x, e.local_position.y
 
     # Sets our mouse cursor on hovering for feedback, depending on drawing or using tool
@@ -907,7 +906,7 @@ class Map(Widget):
 
     # Updates the current stroke shape on the canvas depending on our settings
     def update_stroke(self, e: ft.DragUpdateEvent):
-        drawing.update_stroke(self.canvas, e.local_position, ft.Offset(self.state.x, self.state.y))
+        #drawing.update_stroke(self.canvas, e.local_position, ft.Offset(self.state.x, self.state.y))
         self.state.x, self.state.y = e.local_position.x, e.local_position.y
 
     # Ends the current stroke and flattens it when the retained shape count is too large.
@@ -1279,14 +1278,14 @@ class Map(Widget):
                     return
                 widget = self.story.get_widget_by_id(canvas_id)
                 if widget is None:
-                    self.page.show_dialog(SnackBar("Canvas not found. Please try again."))
+                    #self.page.show_dialog(SnackBar("Canvas not found. Please try again."))
                     self.page.pop_dialog()
                     return
 
                 snapshot_str = widget.get_snapshot_string()
                 title = widget.data.get('title', 'Untitled')
                 if snapshot_str is None:
-                    self.page.show_dialog(SnackBar("Failed to get canvas snapshot. Please try again."))
+                    #self.page.show_dialog(SnackBar("Failed to get canvas snapshot. Please try again."))
                     self.page.pop_dialog()
                     return
 

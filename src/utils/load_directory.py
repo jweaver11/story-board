@@ -11,13 +11,12 @@ from models.views.story import Story
 from styles.rail_folder import RailFolder
 from styles.rail_file import RailFile
 import math
+from contexts.contexts import SettingsContext
 
 
-def sort_entries(entrys: list, entry_type: str="file") -> list:
+def sort_entries(settings, entrys: list, entry_type: str="file") -> list:
     '''Sort folders or files by the selected rail sort method, preserving their controls.'''
-    #from models.app import app
-    return
-    sort_method = app.settings.get('story', {}).get('rail_sort_method', 'default')
+    sort_method = settings.rail_sort_method
 
     if sort_method not in (
         "alphabetical", "alphabetical_reversed",
@@ -48,10 +47,8 @@ def sort_entries(entrys: list, entry_type: str="file") -> list:
 
     return sorted(entrys, key=sort_key, reverse=reverse)
 
-
-
-
 def load_directory_controls(
+    settings,
     story: Story,                                         # Story reference for any story related data
     directory: str,                                       # The directory to load data from
     in_base_directory: bool=False                           # Optional column to add to if this is the top most call with no parent expansion tile
@@ -59,7 +56,8 @@ def load_directory_controls(
     
     def _canon_path(p: str) -> str:
         return os.path.normcase(os.path.normpath(p))
-
+    print("Loading directory", directory)
+    return [ft.Text("Loading...")]
     try: 
 
         # Gives us a list of all files and folders in our current directory
@@ -154,8 +152,8 @@ def load_directory_controls(
                 continue
 
         
-        directory_ctrls = sort_entries(directory_ctrls, "folder")
-        file_ctrls = sort_entries(file_ctrls, "file")
+        directory_ctrls = sort_entries(settings, directory_ctrls, "folder")
+        file_ctrls = sort_entries(settings, file_ctrls, "file")
 
         # Return the parent expansion tile or column depending on what was provided
         return directory_ctrls + file_ctrls

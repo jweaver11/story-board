@@ -15,7 +15,6 @@ import uuid
 from contexts.constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT
 from styles.colors import colors
 from styles.text_fields import TextField, SingleLineTextField
-from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 
@@ -295,7 +294,7 @@ class Plotline(Widget):
                 if len(self.data.get('divisions', [])) < 30:
                     self.data.get('divisions', []).append(str(len(self.data.get('divisions', [])) + 1))
                 else:
-                    self.page.show_dialog(SnackBar("The maximum number of divisions is 30"))
+                    #self.page.show_dialog(SnackBar("The maximum number of divisions is 30"))
                     return
             else:
                 if len(self.data.get('divisions', [])) > 0:

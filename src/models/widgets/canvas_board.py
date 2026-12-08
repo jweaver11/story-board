@@ -8,18 +8,17 @@ from models.views.story import Story
 import flet.canvas as cv
 from models.dataclasses.canvas_state import State
 import math
-from styles.snack_bar import SnackBar
 import asyncio
 import base64
 from io import BytesIO
 from PIL import Image
 from styles.text_fields import TextField
-import utils.drawing as drawing
+#import utils.drawing as drawing
 import os
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 from styles.colors import colors
-from utils.drawing_controls import DrawingControls
+#from utils.drawing_controls import DrawingControls
 
 MAX_SHAPES_BEFORE_CAPTURE = 30
 SKETCH_SIZE = (500, 500)
@@ -125,6 +124,7 @@ class CanvasBoard(Widget):
 
     # Adds our initial stroke (cv.Shape) to the canvas with correct settings
     def start_stroke(self, e: ft.DragStartEvent):
+        return
 
         # Grab our canvas and update state
         canvas: cv.Canvas = e.control.parent
@@ -135,6 +135,7 @@ class CanvasBoard(Widget):
 
     # Updates the current stroke shape on the canvas depending on our settings
     def update_stroke(self, e: ft.DragUpdateEvent):
+        return
 
         # Grab canvas and catch errors
         canvas: cv.Canvas =  e.control.parent
@@ -269,13 +270,13 @@ class CanvasBoard(Widget):
                     widget = self.story.get_widget_by_id(canvas_id)
                     if widget is None:
                         self.page.pop_dialog()
-                        self.page.show_dialog(SnackBar("Canvas not found. Please try again."))
+                        print("Canvas not found. Please try again.")
                         return
                     snapshot_str = widget.get_snapshot_string(quality="medium")
                     title = widget.data.get('title', 'Untitled')
                     if not snapshot_str:
                         self.page.pop_dialog()
-                        self.page.show_dialog(SnackBar("Empty Canvas cannot be made as the image"))
+                        print("Empty Canvas cannot be made as the image")
                         return
                     self.data['panels'][panel_idx]['canvas_id'] = canvas_id
                     self.data['panels'][panel_idx]['capture'] = ""
@@ -533,7 +534,8 @@ class CanvasBoard(Widget):
 
         self.panels_row = ft.Row(build_panel_row(), spacing=0, run_spacing=0, expand=True, wrap=True)
 
-        drawing_controls = DrawingControls(self)
+        #drawing_controls = DrawingControls(self)
+        drawing_controls = None
         
         # Body of the tab, which is the content of flet container
         body = ft.Column(

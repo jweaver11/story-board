@@ -14,7 +14,6 @@ import time
 import asyncio
 from styles.colors import colors
 from styles.text_styles import TextShadow
-from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 from contexts.constants import STACK_CUSHION
@@ -373,13 +372,13 @@ class MapLocation(MiniWidget):
                 widget = self.widget.story.get_widget_by_id(canvas_id)
                 if widget is None:
                     self.page.pop_dialog()
-                    self.page.show_dialog(SnackBar("Canvas not found. Please try again."))
+                    #self.page.show_dialog(SnackBar("Canvas not found. Please try again."))
                     return
 
                 snapshot_str = widget.get_snapshot_string(quality="low")
                 if not snapshot_str:
                     self.page.pop_dialog()
-                    self.page.show_dialog(SnackBar("Empty Canvas cannot be made as the image"))
+                    #self.page.show_dialog(SnackBar("Empty Canvas cannot be made as the image"))
                     return
 
                 self.update_data(**{'thumbnail': snapshot_str})

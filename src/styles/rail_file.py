@@ -1,52 +1,48 @@
 import flet as ft
 from models.widget import Widget
-from styles.menu_item import MenuItemButton, MenuDivider, MenuPopupMenuButton
 from styles.rail_folder import RailFolder
 from styles.colors import colors
 from styles.text_fields import TextField
 import os
 import asyncio
 import math
-from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 from styles.icons import all_icons
 from styles.text_styles import ContextMenuTextStyle
 
 # Class for items within a tree view on the rail
-class RailFile(ft.GestureDetector):
+@ft.component
+def RailFile(widget: Widget=None):
 
-    def __init__(
-        self, 
-        widget: Widget, 
-    ):
-        
-        
-        # Set our widget reference and tag
-        self.widget = widget
-        tag = widget.data.get('tag', 'error')
+    if not widget:
+        return ft.Text("No widget for this RailFile")
+    return ft.Text("Loading...")
 
-        self.icon = all_icons.get(tag)
+    # Set our widget reference and tag
+    tag = widget.tag
 
-        # Set our text style
-        self.text_style = ft.TextStyle(
-            size=14,
-            color=ft.Colors.ON_SURFACE,
-            weight=ft.FontWeight.W_500,
-            overflow=ft.TextOverflow.ELLIPSIS,
-        )
+    icon = all_icons.get(tag)
 
-        # Get icon color from widget data if it exists
-        self.icon_color = widget.data.get('color', 'primary')
+    # Set our text style
+    text_style = ft.TextStyle(
+        size=14,
+        color=ft.Colors.ON_SURFACE,
+        weight=ft.FontWeight.W_500,
+        overflow=ft.TextOverflow.ELLIPSIS,
+    )
 
-        # Parent constructor
-        super().__init__(
-            on_enter = self._highlight,
-            on_exit = self._stop_highlight,
-            on_tap = self.widget.show_widget,
-            #on_secondary_tap = lambda: self.widget.story.open_context_menu(self.get_menu_options()),
-            mouse_cursor = ft.MouseCursor.CLICK,
-        )
+    # Get icon color from widget data if it exists
+    icon_color = widget.data.get('color', 'primary')
+
+    # Parent constructor
+    #super().__init__(
+        #on_enter = _highlight,
+        #on_exit = _stop_highlight,
+        #on_tap = widget.show_widget,
+        #on_secondary_tap = lambda: widget.story.open_context_menu(get_menu_options()),
+        #mouse_cursor = ft.MouseCursor.CLICK,
+    #)
 
     
     # Called when this item is right clicked
@@ -54,14 +50,15 @@ class RailFile(ft.GestureDetector):
         ''' Pops open a column of the menu options for this tree view item'''
 
         async def handle_rename(e=None):
-            self.edit_title_tf.visible = True
-            self.title_text.visible = False
-            self.update()
-            await self.edit_title_tf.focus()
+            pass
+            #edit_title_tf.visible = True
+            #title_text.visible = False
+            #update()
+            #await edit_title_tf.focus()
 
         file_path = os.path.join(
-            self.widget.data.get('directory_path', ''),
-            f"{self.widget.data.get('id', '')}.json",
+            widget.data.get('directory_path', ''),
+            f"{widget.data.get('id', '')}.json",
         )
 
         def toggle_color_popover(e=None):
@@ -71,130 +68,100 @@ class RailFile(ft.GestureDetector):
         
 
         return [
-            ft.Row([ft.Text(f"{self.widget.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            ft.Row([ft.Text(f"{widget.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             color_popover := shad.Popover(
                 shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.widget.data.get('color', 'primary'), size=20),
+                    leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, widget.data.get('color', 'primary'), size=20),
                     content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                     trailing=ft.Icons.ARROW_RIGHT,
                     on_click=toggle_color_popover,
                     close_on_click=False,
                 ),
-                ft.Column(self.widget.get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
+                ft.Column(widget.get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
             ), 
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.widget.data.get('color', 'primary'), size=20), 
+                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, widget.data.get('color', 'primary'), size=20), 
                 content="Rename", 
                 on_click=handle_rename, 
             ),   
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.FILE_DOWNLOAD_OUTLINED, self.widget.data.get('color', 'primary'), size=20), 
+                leading=ft.Icon(ft.Icons.FILE_DOWNLOAD_OUTLINED, widget.data.get('color', 'primary'), size=20), 
                 content="Export", data=file_path,
-                on_click=self.widget.story.handle_export,
-                visible=self.widget.data.get('tag', '') == 'canvas' or self.widget.data.get('tag', '') == 'manuscript',
+                on_click=widget.story.handle_export,
+                visible=widget.data.get('tag', '') == 'canvas' or widget.data.get('tag', '') == 'manuscript',
             ),   
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), content="Delete", 
-                on_click=self.widget.delete_clicked, close_on_click=True, 
+                on_click=widget.delete_clicked, close_on_click=True, 
             ),   
         ]
 
-        # Old menu styling
-        return [
-            MenuPopupMenuButton(
-                content=ft.Row([
-                    ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.widget.data.get('color', 'primary'), size=20),
-                    ft.Text("Color", expand=True), 
-                    ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)
-                ]),
-                items=[ft.PopupMenuItem("Red"), ft.PopupMenuItem("Green"), ft.PopupMenuItem("Blue")]
-            ),
-            MenuDivider(),
-            MenuItemButton(
-                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.widget.data.get('color', 'primary'), size=20), 
-                content=f"Rename {self.widget.data.get('title')}", 
-                on_click=handle_rename, 
-            ),
-                        
-            MenuDivider(),
-            MenuItemButton(
-                leading=ft.Icon(ft.Icons.FILE_DOWNLOAD_OUTLINED, self.widget.data.get('color', 'primary'), size=20), 
-                content=f"Export {self.widget.data.get('title')}", data=file_path,
-                on_click=self.widget.story.handle_export,
-                visible=self.widget.data.get('tag', '') == 'canvas' or self.widget.data.get('tag', '') == 'manuscript',
-            ),
-            MenuDivider(visible=self.widget.data.get('tag', '') == 'canvas' or self.widget.data.get('tag', '') == 'manuscript'),
-            MenuItemButton(
-                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), 
-                content=f"Delete {self.widget.data.get('title')}", 
-                on_click=self.widget.delete_clicked, 
-            ),
-        ]
 
     # Called when hovering mouse over a tree view item
     async def _highlight(self, e=None):
-        self.content.content.content.bgcolor = ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE)
-        self.context_menu.opacity = 1
-        self.update()
+        return
+        content.content.content.bgcolor = ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE)
+        context_menu.opacity = 1
+        update()
 
     # Called when stopping hover over a tree view item
     async def _stop_highlight(self, e=None):
-        self.content.content.content.bgcolor = ft.Colors.TRANSPARENT
-        self.context_menu.opacity = 0
-        self.update()
+        return
+        content.content.content.bgcolor = ft.Colors.TRANSPARENT
+        context_menu.opacity = 0
+        update()
 
 
-    # Called to reload our tree view file display
-    def build(self):
+   
 
         
-        leading_control = ft.Icon(self.icon, color=self.icon_color, margin=ft.Margin.only(left=6))
+    leading_control = ft.Icon(icon, color=icon_color, margin=ft.Margin.only(left=6))
 
-        def hide_edit_title_tf(e=None):
-            self.edit_title_tf.visible = False
-            self.title_text.visible = True
-            self.update()
+    def hide_edit_title_tf(e=None):
+        edit_title_tf.visible = False
+        title_text.visible = True
+        #update()
 
-        self.edit_title_tf = ft.TextField(
-            value=self.widget.data.get('title', 'untitled'),
-            visible=False, expand=True,
-            on_blur=hide_edit_title_tf,
-            on_submit=self.widget.submit_rename,
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            dense=True, capitalization=ft.TextCapitalization.SENTENCES,
-        )
+    edit_title_tf = ft.TextField(
+        value=widget.data.get('title', 'untitled'),
+        visible=False, expand=True,
+        on_blur=hide_edit_title_tf,
+        on_submit=widget.submit_rename,
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        dense=True, capitalization=ft.TextCapitalization.SENTENCES,
+    )
 
-        self.title_text = ft.Text(self.widget.data.get('title', 'untitled'), style=self.text_style, expand=True, overflow=ft.TextOverflow.ELLIPSIS)
+    title_text = ft.Text(widget.data.get('title', 'untitled'), style=text_style, expand=True, overflow=ft.TextOverflow.ELLIPSIS)
 
-        self.context_menu = shad.ContextMenu(   # CM for opening menu when right clicking title of expansion tile
-            HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT)),
-            items=self.get_menu_options(),
-            open_on_tap=True,
-            opacity=0,
-            margin=ft.Margin.only(right=6)
-        )
+    context_menu = shad.ContextMenu(   # CM for opening menu when right clicking title of expansion tile
+        HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT)),
+        items=get_menu_options(),
+        open_on_tap=True,
+        opacity=0,
+        margin=ft.Margin.only(right=6)
+    )
 
-        self.content = ft.Draggable( 
-            group="widgets",
-            data=self.widget.data.get('id', ""),
-            content_feedback=ft.TextButton(ft.Row([ft.Icon(self.icon, self.icon_color, expand=True), ft.Text(self.widget.data.get('title', 'untitled'), style=self.text_style, expand=True)], expand=True)),
-            content=shad.ContextMenu(
-                ft.Container(
-                    ft.Row([
-                        leading_control, 
-                        self.title_text,
-                        self.edit_title_tf,
-                        self.context_menu
-                    ], spacing=6),
-                    border_radius=4,
-                    on_click=self.widget.show_widget,
-                    padding=ft.Padding.symmetric(vertical=2),
-                ),
-                items=self.get_menu_options(),
-                open_on_long_press=True if ft.context.page.platform.is_mobile() else False, 
+    content = ft.Draggable( 
+        group="widgets",
+        data=widget.data.get('id', ""),
+        content_feedback=ft.TextButton(ft.Row([ft.Icon(icon, icon_color, expand=True), ft.Text(widget.data.get('title', 'untitled'), style=text_style, expand=True)], expand=True)),
+        content=shad.ContextMenu(
+            ft.Container(
+                ft.Row([
+                    leading_control, 
+                    title_text,
+                    edit_title_tf,
+                    context_menu
+                ], spacing=6),
+                border_radius=4,
+                on_click=widget.show_widget,
+                padding=ft.Padding.symmetric(vertical=2),
             ),
-            
+            items=get_menu_options(),
+            open_on_long_press=True if ft.context.page.platform.is_mobile() else False, 
+        ),
+        
     )

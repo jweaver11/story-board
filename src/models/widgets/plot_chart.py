@@ -5,7 +5,6 @@ from models.views.story import Story
 from models.widget import Widget
 from styles.text_fields import SmallTextField, TextField
 import flet.canvas as cv
-from styles.snack_bar import SnackBar
 from styles.colors import colors
 import asyncio
 from contexts.constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT, FIXED_STACK_PADDING

@@ -37,9 +37,7 @@ class App:
     stories: dict[str, Story] = field(default_factory=dict)
     current_story: Story = field(default=None)  # Current story view we're using
     ignore_settings_change: bool = field(default=True)
-    
 
-    
 
     def is_cloud_authed(self) -> bool:
         ''' Returns True if the app is authenticated with the cloud (Google Drive) '''

@@ -6,7 +6,6 @@ after editing is done, and the shape is then painted onto the canvas
 import flet as ft
 import flet.canvas as cv
 import math
-from models.app import app
 
 class CanvasShape(cv.Text):
 
@@ -19,11 +18,11 @@ class CanvasShape(cv.Text):
             max_width=180, 
             alignment=ft.Alignment.CENTER,
             text_align=ft.TextAlign.CENTER,
-            style=ft.TextStyle(app.settings.data.get('text_settings', {})),
+            #style=ft.TextStyle(app.settings.data.get('text_settings', {})),
         )
 
         self.shape_type = shape_type
-        self.paint = ft.Paint(**app.settings.data.get('paint_settings', {}))
+        #self.paint = ft.Paint(**app.settings.data.get('paint_settings', {}))
     
 
         # State management for rotation and resizing
@@ -373,7 +372,7 @@ class CanvasShape(cv.Text):
             case "rectangle":
                 self.cv_shape = cv.Rect(
                     10, 10, 180, 180, paint=self.paint, 
-                    border_radius=ft.BorderRadius.all(app.settings.data.get('canvas_settings', {}).get('rectangle_border_radius', 0))
+                    #border_radius=ft.BorderRadius.all(app.settings.data.get('canvas_settings', {}).get('rectangle_border_radius', 0))
                 )
             case "triangle":
                 self.cv_shape = cv.Path(
@@ -390,6 +389,7 @@ class CanvasShape(cv.Text):
             case "oval":
                 self.cv_shape = cv.Oval(10, 10, 180, 180, paint=self.paint)
             case "text":
+                return
                 match app.settings.data.get('canvas_settings', {}).get('text_shape_decoration', "None"):
                     case "Underline": decoration = ft.TextDecoration.UNDERLINE
                     case "Overline": decoration = ft.TextDecoration.OVERLINE

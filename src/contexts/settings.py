@@ -126,9 +126,6 @@ class Settings:
         except Exception as e:
             print(f"Error saving settings to {SETTINGS_FILE_PATH}: {e}")
 
-    def set_tree_view_width(self, width: int):
-        self.tree_view_rail_width = width
-
 
 def show_settings(settings, app, page: ft.Page, story: Story=None):
     ''' Returns our settings dialog '''

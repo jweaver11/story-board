@@ -8,11 +8,7 @@ import flet as ft
 from contexts.contexts import AppContext, SettingsContext
 from models.views.story import Story
 from utils.load_directory import load_directory_controls
-from styles.menu_item import MenuItemButton
-from models.isolated_controls.column import IsolatedColumn
-from models.isolated_controls.list_view import IsolatedListView
 from utils.new_canvas import new_canvas_alert_dlg
-from styles.snack_bar import SnackBar
 import os
 import flet_shadcn_ui as shad
 import asyncio
@@ -36,7 +32,7 @@ def TreeViewRail(story: Story):
         ''' Moves our widgets or folders into this directory from wherever they were '''
 
         draggable = e.page.get_control(e.src_id)
-        stop_highlight_rail()
+        set_highlighting_rail(False)
 
         # Import RailFolder here to avoid circular imports
         from styles.rail_folder import RailFolder
@@ -72,41 +68,39 @@ def TreeViewRail(story: Story):
     async def new_item_clicked(e: ft.Event[ft.Control]):
         ''' Handles setting our textfield for new category creation '''
 
+        # Set the tag, and show our textfield
         tag = str(e.control.data)
         
-        # Make textfield visible, reset its value, and give it right data for logic
-        new_item_tf.visible = True
-        new_item_tf.value = None
-        new_item_tf.data = tag
-        new_item_tf.error = None
-        new_item_tf.label = None
-        new_item_tf.icon = None
-
+        # Canvas get their own dialog
         if tag == "canvas":
             page.show_dialog(new_canvas_alert_dlg(page, story))
             return
+
+        # Make sure we're authed if its a Google Doc
         elif tag == "google_doc":
             if not app.is_cloud_authed():
                 page.show_dialog(shad.Toast("Connect to Google Drive to create a new Google Doc", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
-
-        hint_text = tag.capitalize().replace("_", " ") + " Name"
-        new_item_tf.hint_text = hint_text
+            
+        # Otherwise, set our state variables
+        set_new_item_tag(tag)
+        set_new_item_visible(True)
+        set_new_item_hint(tag.capitalize().replace("_", " ") + " Name")
 
         # Open the textfield early since we have to wait for async close menu
-        new_item_tf.update()
-        await directory_view.scroll_to(offset=0, duration=200)
-        directory_view.update()
-        await asyncio.sleep(0.1)
+        #await directory_view.scroll_to(offset=0, duration=200)
+        #await asyncio.sleep(0.05)
 
         await new_item_tf.focus()
         
         
 
     # Called when clicking off the textfield and after submission
-    def on_new_item_blur(e=None):
-        new_item_tf.visible = False
-        new_item_tf.update()
+    def reset_new_item_state(e=None):
+        set_new_item_visible(False)
+        set_new_item_hint("")
+        set_new_item_tag("")
+        set_new_item_value("")
 
 
     # Called whenever we submit a new item (Chapter, note, category, etc.) via enter key
@@ -126,24 +120,10 @@ def TreeViewRail(story: Story):
             await story.create_folder(name=title)
         else:
             await story.create_widget(title, tag)
-            
-
-        
-
-            
-    # Called when new character button or menu option is clicked
-    def new_canvas_clicked(e: ft.Event=None):
-        ''' Handles setting our textfield for new character creation '''
-
-        # Close the menu (if ones is open), which will update the page as well
-        page.show_dialog(new_canvas_alert_dlg(page, story))
-        
-
 
     async def change_sort_method(e: ft.Event[ft.MenuItemButton]):
         sort_method = e.control.data
-        app.update_settings_data(**{'story': {'rail_sort_method': sort_method}})
-        story.tree_view_rail.reload_rail()
+        settings.__setattr__('rail_sort_method', sort_method)
 
     def new_item_options() -> list[ft.Control]:
 
@@ -334,28 +314,11 @@ def TreeViewRail(story: Story):
             ),
         ]
      
-
-    def highlight_rail(_=None):
-        ''' Changes our rails background to a transparent color on hover '''
-        highlight_container.bgcolor = ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE_VARIANT)
-        highlight_container.update()
-
-    def stop_highlight_rail(_=None):  
-        ''' Changes our rails background back to normal when not hovering '''
-        highlight_container.bgcolor = ft.Colors.with_opacity(0.0, ft.Colors.ON_SURFACE)
-        highlight_container.update()
       
 
-    # Reload our rail on startup
-
-    
-    def highlight_header_button(e: ft.Event[ft.GestureDetector]):
-        e.control.content.bgcolor = ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE)
-        e.control.update()
-
-    def unhighlight_header_button(e: ft.Event[ft.GestureDetector]):
-        e.control.content.bgcolor = None
-        e.control.update()
+    highlighting_rail, set_highlighting_rail = ft.use_state(False)
+    highlighting_new_item_button, set_highlighting_new_item_button = ft.use_state(False)
+    highlighting_sort_button, set_highlighting_sort_button = ft.use_state(False)
 
 
     header = ft.Row(
@@ -364,16 +327,28 @@ def TreeViewRail(story: Story):
         controls=[
             shad.ContextMenu(
                 ft.GestureDetector(
-                    ft.Container(ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), border_radius=6, padding=6),
-                    on_enter=highlight_header_button, on_exit=unhighlight_header_button, mouse_cursor=ft.MouseCursor.CLICK
+                    ft.Container(
+                        ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), 
+                        border_radius=6, padding=6,
+                        bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_new_item_button else None
+                    ),
+                    on_enter=lambda: set_highlighting_new_item_button(True), 
+                    on_exit=lambda: set_highlighting_new_item_button(False), 
+                    mouse_cursor=ft.MouseCursor.CLICK
                 ),
                 open_on_tap=True,
                 items=new_item_options(),
             ),
             shad.ContextMenu(
                 ft.GestureDetector(
-                    ft.Container(ft.Icon(ft.Icons.SORT_OUTLINED, ft.Colors.PRIMARY), border_radius=6, padding=6),
-                    on_enter=highlight_header_button, on_exit=unhighlight_header_button, mouse_cursor=ft.MouseCursor.CLICK
+                    ft.Container(
+                        ft.Icon(ft.Icons.SORT_OUTLINED, ft.Colors.PRIMARY), 
+                        border_radius=6, padding=6,
+                        bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_sort_button else None
+                    ),
+                    on_enter=lambda: set_highlighting_sort_button(True), 
+                    on_exit=lambda: set_highlighting_sort_button(False), 
+                    mouse_cursor=ft.MouseCursor.CLICK
                 ),
                 open_on_tap=True,
                 items=sort_options(),
@@ -381,19 +356,26 @@ def TreeViewRail(story: Story):
         ]
     )
 
+    new_item_visible, set_new_item_visible = ft.use_state(False)
+    new_item_tag, set_new_item_tag = ft.use_state("")
+    new_item_value, set_new_item_value = ft.use_state("")
+    new_item_hint, set_new_item_hint = ft.use_state("")
+
 
     # Textfield for creating new folders and widgets
     new_item_tf = ft.TextField(     
-        hint_text="", data="",                 # Hint text and data tag for logic                      
+        value=new_item_value,
+        hint_text=new_item_hint, 
+        data=new_item_tag,                 # Hint text and data tag for logic  
+        visible=new_item_visible,                      
         autofocus=True, dense=True,                 
-        capitalization=ft.TextCapitalization.SENTENCES,     # Capitalize sentences for names
-        visible=False,                                      # Hidden by default
+        capitalization=ft.TextCapitalization.SENTENCES,     # Capitalize sentences for names                          
         text_style=ft.TextStyle(
             size=14,
             color=ft.Colors.ON_SURFACE,
             weight=ft.FontWeight.BOLD,
         ),                         # Text style for consistency
-        on_blur=on_new_item_blur,                      # Called when clicking off the textfield and after submitting
+        on_blur=reset_new_item_state,                      # Called when clicking off the textfield and after submitting
         on_submit=submit_item,                         # Called when enter is pressed and textfield is focused
         suffix_icon=ft.IconButton(
             ft.Icons.ADD_OUTLINED, ft.Colors.PRIMARY,
@@ -403,11 +385,12 @@ def TreeViewRail(story: Story):
         margin=ft.Margin.only(left=10, right=10, top=6),
     )
 
-    directory_view = IsolatedListView(
+    directory_view = ft.ListView(
         scroll=ft.ScrollMode.HIDDEN,
         spacing=0, 
         expand=True,
         controls=[new_item_tf] + load_directory_controls(
+            settings=settings,
             story=story,
             directory=story.get_content_directory_path(),
             in_base_directory=True,
@@ -432,8 +415,11 @@ def TreeViewRail(story: Story):
     # Container for highlighting the rail when we would accept a dragged widget 
     highlight_container = ft.Container(
         border_radius=6, expand=True,
+        bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_rail else None,
         content=ft.DragTarget(      # Accept the dragged widgets
-            group="widgets", on_will_accept=highlight_rail, on_leave=stop_highlight_rail,
+            group="widgets", 
+            on_will_accept=lambda: set_highlighting_rail(True), 
+            on_leave=lambda: set_highlighting_rail(False),
             content=directory_view,     # Our content is the content we built above
             on_accept=lambda e: move_widget_file(e, story.data.get('content_directory_path')),
             expand=True
@@ -464,7 +450,7 @@ def TreeViewRail(story: Story):
         content=ft.Column(width=RAIL_RESIZER_WIDTH),
         mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
         on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
-        on_pan_end=lambda: settings.set_tree_view_width(rail_width),  # Save the resize when app is done dragging
+        on_pan_end=lambda: settings.__setattr__('tree_view_width', rail_width),  # Save the resize when app is done dragging
         drag_interval=40,
         width=RAIL_RESIZER_WIDTH,
         visible=not ft.context.page.platform.is_mobile()

@@ -11,7 +11,6 @@ import os
 import json
 from styles.colors import dark_gradient
 from styles.colors import colors
-from styles.snack_bar import SnackBar
 import flet.canvas as cv
 import asyncio
 import uuid
@@ -19,57 +18,47 @@ from styles.text_fields import TextField, SidebarTitleTextField
 import time
 import flet_shadcn_ui as shad
 from utils.safe_string_checker import return_safe_name
+from dataclasses import dataclass, field, fields, asdict, is_dataclass
 
 
+@ft.observable
+@dataclass
+class Widget:
 
-@ft.control
-class Widget(ft.Container):
+    title: str
+    directory_path: str
+    tag: str
+
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+
+    description: str = ""
+    color: str = "primary"                  
+    sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data
+    #notes: list = field(default_factory=list)                # Several widgets have notes{'label': str(), 'value': str()}
+    #images: list = ["", "", "", "", ""]     # images of this widget. Only template uses it, but Connection Maps view them as well
+    #created_at = time.time()
+    has_shown_new_widget_toast: bool = False     # Certain widgets have info toasts to show when first created
     
+    # If we need a save or not
+    dirty: bool = True
+
+    # The miniwidget currently visible in the sidebar
+    visible_mw_id: str = ""
+
     # Constructor. All widgets require a title,  page reference, directory path, and story reference
-    def __init__(
-        self,  
-        title: str,             # Title of our widget
-        directory_path: str,    # Path to our directory that will contain our json file
-        story: Story,           # Reference to our story object that owns this widget
-        data: dict = None,       # Our data passed in if loaded (or none if new object)
-        is_new: bool = False   # Whether we need to create default data or use what was passed in
-    ):
+    def __init__(self):
+        return True
 
         # Parent constructor to set data and other attributes
-        super().__init__(
-            data=data, 
-            on_size_change=self._set_size, 
-            size_change_interval=50,
-            border_radius=6, 
-            padding=ft.Padding.all(20) if ft.context.page.platform.is_mobile() else None
-        )
-        
-        self.is_new: bool = is_new 
-
-        # Give us default data if we're new. Child class will for a file save
-        if self.is_new == True:
-            self.data: dict = {
-                'id': str(uuid.uuid4()),       # Unique ID for each widget
-                'title': title,                            # Title of our widget  
-                'directory_path': directory_path,          # Directory path to the file this widget's data is stored in
-                'tag': str(),                              # Tag to identify what type of widget this is
-                'created_at': time.time(),
-                'color': "primary",                   # Color of this widget's tab and icon in workspace and on rail
-                'show_sidebar': False,               # Whether to show the sidebar. Widgets that use it set to True in their own data
-                'notes': list(),                # Several widgets have notes{'label': str(), 'value': str()}
-                'description': str(),
-                'images': ["", "", "", "", ""], # images of this widget. Only template uses it, but Connection Maps view them as well
-                'has_shown_new_widget_toast': False,     # Certain widgets have info toasts to show when first created
-
-                'interactive_viewer': {
-                    'scale': 1.0,
-                    'translation_x': 0.0,
-                    'translation_y': 0.0
-                }
-            } 
+        #super().__init__(
+            #data=data, 
+            #on_size_change=self._set_size, 
+            #size_change_interval=50,
+            #border_radius=6, 
+        #)  
 
         # Set title and story references
-        self.story: Story = story   
+        #self.story: Story = story   
 
         # State tracking for widgets
         self.w: int = 0          # Width of content space of the widget
@@ -110,26 +99,34 @@ class Widget(ft.Container):
 
     # Returns our filename for comparison or file saving purposes (title+tag+id)
     def get_filename(self) -> str:
-        return f"{str(self.data.get('tag', 'untagged')).replace('_', ' ').title()} {return_safe_name(self.data.get('title', 'untitled'))}.json"
+        return f"{str(self.tag).replace('_', ' ').title()} {return_safe_name(self.title)}.json"
 
     # Writes our current data to the correct json file if we are dirty
     async def save_file(self):
-        if self.needs_file_write == True:
-            print("Saving widget to file: ", self.data.get('title', 'Untitled'))
+        if self.dirty:
+            print("Saving widget to file: ", self.title)
 
-            file_path = os.path.join(self.data.get('directory_path'), self.get_filename())
+            file_path = os.path.join(self.directory_path, self.get_filename())
 
             try:
-                os.makedirs(self.data.get('directory_path'), exist_ok=True)     # Make sure directory exists still
+                os.makedirs(self.directory_path, exist_ok=True)     # Make sure directory exists still
+                widget_data = {
+                    widget_field.name: getattr(self, widget_field.name)
+                    for widget_field in fields(self)
+                }
                 
                 # Save our json data to the file
                 with open(file_path, "w", encoding='utf-8') as f:   
-                    json.dump(self.data, f, indent=4)
-
-                self.needs_file_write = False   # Mark as clean
-                self.is_new = False   # Mark as not new anymore
+                    def _to_json(o):
+                        if is_dataclass(o):
+                            return {f_.name: getattr(o, f_.name) for f_ in fields(o)}
+                        return str(o)
+                    json.dump(widget_data, f, indent=4, default=_to_json)
+                
             except Exception as e:
-                print(f"Error saving widget {self.data.get('title', 'untitled')} to file: {e}")
+                print(f"Error saving widget {self.title} to file: {e}")
+            finally:
+                self.dirty = False
             
     # Called when moving widget files
     async def delete_file(self) -> bool:
@@ -150,7 +147,7 @@ class Widget(ft.Container):
 
         # Handle errors
         except Exception as e:
-            self.page.show_dialog(SnackBar(f"Error deleting file {old_file_path}: {e}"))
+            print(f"Error deleting file {old_file_path}: {e}")
             return False
         
     def is_name_free(self, title: str, directory: str) -> bool:
@@ -593,6 +590,7 @@ class Widget(ft.Container):
 
 
     # Builds functionality for widget
+    @ft.component
     def build(self):
 
         # Description textfield we use in the sidebar

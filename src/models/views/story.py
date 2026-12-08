@@ -10,18 +10,15 @@ import os
 import shutil
 import json
 import contexts.constants as constants
-from styles.snack_bar import SnackBar
 from utils.safe_string_checker import return_safe_name
 import asyncio
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 import time
 import flet_shadcn_ui as shad
-from styles.menu_item import MenuItemButton, MenuDivider
 from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
 from dataclasses import dataclass, field, fields
 from contexts.contexts import AppContext, SettingsContext
-
 
 
 
@@ -49,7 +46,6 @@ class Story:
         #print("Set story route to: ", self.route)
         if not self.template_created:
             ft.context.page.run_task(self.create_template_content)
-        self.load_widgets() 
         
 
     def get_directory_path(self, title: str="") -> str:
@@ -155,7 +151,6 @@ class Story:
     # Called when a new folder is created.
     async def create_folder(self, name: str, directory_path: str=None, update: bool=True):
         ''' Creates a new folderinside of our story structure for content organization '''
-        #from models.app import app
         return
 
         if directory_path is None:
@@ -354,7 +349,6 @@ class Story:
     # Wrapper function to call save widgets to file every 5 minutes
     async def _periodic_save_widget(self):
         '''Runs our periodic task every 5 minutes until this view unmounts.'''
-        #from models.app import app
         return
         while self._periodic_worker_running:
             
@@ -380,7 +374,7 @@ class Story:
         ''' Loads our content from our content folder inside of our story folder '''
 
         # If we are being re-loaded after settings or another story, clear our content so we can load it fresh
-        self.widgets.clear()
+        #self.widgets.clear()
         
         # Check if the characters folder exists. Creates it if it doesn't. Exists in case people delete this folder
         if not os.path.exists(self.get_content_directory_path()):
@@ -413,9 +407,9 @@ class Story:
                         widget = self.widget_builder(tag)(
                             title=title, 
                             directory_path=directory_path, 
-                            story=self, 
-                            data=widget_data, 
-                            is_new=False
+                            #story=self, 
+                            #data=widget_data, 
+                            #is_new=False
                         )
 
                         if widget is not None and id != "":
@@ -429,7 +423,6 @@ class Story:
 
     # Opens the dialog to export
     async def handle_export(self, e=ft.Event[ft.Button]):
-        #from models.app import app
         return
 
         async def export_confirmed(e=None):
@@ -608,16 +601,15 @@ class Story:
     # Called to create a new widget based on tag (document, note, character, etc)
     async def create_widget(self, title: str, tag: str, directory_path: str=None, data: dict={}, update: bool=True) -> ft.Control:
         ''' Creates our new widget based on the tag passed in and directory_path passed in'''
+        from utils.check_unique import check_widget_unique
 
         if directory_path is None:
             directory_path = self.get_content_directory_path()
 
         # Widgets in the same folder share a filename pattern, so titles must be unique per tag within a folder
-        from utils.check_unique import check_widget_unique
         if not check_widget_unique(self, title, None, tag, directory_path):
             ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
             return
-
         
         # Special widgets that need specific handling before creation
         match tag:
@@ -634,33 +626,34 @@ class Story:
         widget = self.widget_builder(tag)(
             title=title, 
             directory_path=directory_path, 
-            story=self, 
-            data=data, 
-            is_new=True
+            #story=self, 
+            #data=data, 
+            #is_new=True
         )
 
         if not widget:
+            print("Error creating widget")
             return
 
+        
+
         # For google doc, make sure creates in cloud before proceeding. 
-        if widget and widget.data.get('tag', '') == 'google_doc':
+        if widget and widget.tag == 'google_doc':
             ft.context.page.show_dialog(shad.Toast(f"Creating Google Doc {title} in the cloud..."))
             success, error = await widget.run_cloud_action('create')
             if not success:
                 ft.context.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
-                self.unblock_page()
                 return widget
 
-        # Force a file write for newly created widgets
-        if widget:
-            widget.needs_file_write = True
-            await widget.save_file()
         
         # Save our widget to our widgets list
-        self.widgets[widget.data['id']] = widget        
+        await widget.save_file()
+        self.widgets[widget.id] = widget       
+
+        return widget
 
         if update:
-            if widget.data.get('tag', '') == 'google_doc':  # Google docs are special, and get opened in a new tab rather than the workspace
+            if widget.tag == 'google_doc':  # Google docs are special, and get opened in a new tab rather than the workspace
                 await widget.show_widget()
             else:   # All other widgets are added to the workspace
                 await self.workspace.add_widget_to_workspace(widget)  
@@ -782,14 +775,13 @@ def StoryView(story: Story) -> ft.View:
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
 
+    story.load_widgets()
+
 
     # Set our specific event to detect keyboard events for the story
     page.on_keyboard_event = handle_keyboard_event 
     page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
-    settings.page_route = story.route
-
-    # Load our widgets
-    #story.load_widgets() 
+    settings.page_route = story.route   # Set the route
 
 
     return ft.View(

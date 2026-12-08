@@ -10,7 +10,6 @@ from styles.text_fields import TextField
 import flet_charts as fch
 from styles.colors import colors
 import math
-from styles.snack_bar import SnackBar
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 
