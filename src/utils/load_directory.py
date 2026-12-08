@@ -56,8 +56,8 @@ def load_directory_controls(
     
     def _canon_path(p: str) -> str:
         return os.path.normcase(os.path.normpath(p))
-    print("Loading directory", directory)
-    return [ft.Text("Loading...")]
+    print("load_directory_controls")
+    
     try: 
 
         # Gives us a list of all files and folders in our current directory

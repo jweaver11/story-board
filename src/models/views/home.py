@@ -12,8 +12,6 @@ def HomeView() -> ft.View:
     ''' Creates a custom menu bar with new, open, and import new story buttons, and a create new story button in the middle'''
 
     app = ft.use_context(AppContext)
-    settings = ft.use_context(SettingsContext)
-    settings.page_route = "/"
 
 
     # Called when file -> new is clicked

@@ -23,7 +23,7 @@ from dataclasses import dataclass, field, asdict, fields
 from contexts.constants import APP_DATA_PATH, SETTINGS_FILE_PATH
 import os
 import json
-
+from contexts.contexts import AppContext, SettingsContext
 from models.views.story import Story
 
 @ft.observable
@@ -126,9 +126,13 @@ class Settings:
         except Exception as e:
             print(f"Error saving settings to {SETTINGS_FILE_PATH}: {e}")
 
-
-def show_settings(settings, app, page: ft.Page, story: Story=None):
+@ft.component
+def show_settings(story: Story=None):
     ''' Returns our settings dialog '''
+
+    app = ft.use_context(AppContext)
+    settings = ft.use_context(SettingsContext)
+    page = ft.context.page
 
     def update_data(**kwargs):
         nonlocal data

@@ -22,6 +22,8 @@ RAIL_RESIZER_WIDTH = 8
 @ft.component
 def TreeViewRail(story: Story):
 
+    print("TreeViewRail")
+
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
     page = ft.context.page
@@ -397,20 +399,6 @@ def TreeViewRail(story: Story):
         )
     )
 
-
-    # Add container to the bottom to make sure the drag target and gesture detector fill the rest of the space
-    #directory_view.controls.append(
-        #ft.Container(
-            #shad.ContextMenu(
-                #ft.Container(expand=True), # Force CM to work until bottom of page
-                #expand=True,
-                #items=new_item_options()
-            #),
-            #expand=True, 
-            #min_height=page.height * 0.75,     # Min height for scroll padding
-            #max_height=page.height
-        #)
-    #) 
 
     # Container for highlighting the rail when we would accept a dragged widget 
     highlight_container = ft.Container(

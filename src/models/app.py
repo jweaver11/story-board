@@ -66,6 +66,7 @@ class App:
             await story.save_file() # Save the story's file
 
     def update_settings_data(self, **kwargs):
+        return
         # Allow updating of nested dicts without overriding the entire dict
         def _merge_data(target: dict, updates: dict):
             for key, value in updates.items():

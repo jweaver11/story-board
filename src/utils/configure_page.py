@@ -36,7 +36,8 @@ def configure_page(app, settings: Settings, page: ft.Page):
         if e.type == ft.WindowEventType.CLOSE:
 
             # Save the story thats open (its widgets) and our settings
-            await app.save_current_story()
+            #await app.save_current_story()
+            settings.page_route = page.route
             await settings.save_file()
             
             page.window.prevent_close = False
@@ -44,7 +45,7 @@ def configure_page(app, settings: Settings, page: ft.Page):
 
     # Sets our app title
     page.title = "StoryBoard (alpha)"
-    page.route = settings.page_route
+    page.navigate(settings.page_route)
 
     # Sets our themes based on settings
     page.theme = ft.Theme(color_scheme_seed=settings.theme_color)  

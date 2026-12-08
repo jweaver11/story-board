@@ -375,6 +375,7 @@ class Story:
 
         # If we are being re-loaded after settings or another story, clear our content so we can load it fresh
         #self.widgets.clear()
+        widgets = {}
         
         # Check if the characters folder exists. Creates it if it doesn't. Exists in case people delete this folder
         if not os.path.exists(self.get_content_directory_path()):
@@ -413,13 +414,13 @@ class Story:
                         )
 
                         if widget is not None and id != "":
-                            self.widgets[id] = widget
+                            widgets[id] = widget
                             
                     # Handle errors if the path is wrong
                     except (json.JSONDecodeError, FileNotFoundError, KeyError) as e:
                         print(f"Error loading content from {filename}: {e}") 
 
-        
+        self.widgets = widgets  # Apply them all at once so we don't reload like crazy
 
     # Opens the dialog to export
     async def handle_export(self, e=ft.Event[ft.Button]):
@@ -744,32 +745,8 @@ def StoryView(story: Story) -> ft.View:
     from view_components.tree_view_rail import TreeViewRail
     from view_components.workspace import Workspace
 
-     
 
-    # Handles keyboard events for the story
-    async def handle_keyboard_event(e: ft.KeyboardEvent):
-        ''' Handles keyboard events for the story '''
-        # Calls undo on our active widget
-        async def undo():
-            widget = story.workspace.tab_view.controls[story.workspace.tabs.selected_index]
-            await widget.undo_task()
-            
-        # Calls redo on our active widget
-        async def redo():
-            widget = story.workspace.tab_view.controls[story.workspace.tabs.selected_index]
-            await widget.redo_task()
-            
-        # Find out what keyboard shortcut was pressed and call the appropriate function
-        match e.key:
-            case 'Z':
-                if e.ctrl == True:
-                    if e.shift == True:
-                        await redo()
-                    else:
-                        await undo()
-            case 'Y':
-                if e.ctrl == True:
-                    await redo()
+    print("StoryView")
 
     page = ft.context.page
     app = ft.use_context(AppContext)
@@ -779,9 +756,7 @@ def StoryView(story: Story) -> ft.View:
 
 
     # Set our specific event to detect keyboard events for the story
-    page.on_keyboard_event = handle_keyboard_event 
     page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
-    settings.page_route = story.route   # Set the route
 
 
     return ft.View(

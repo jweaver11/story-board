@@ -25,6 +25,8 @@ from contexts.settings import show_settings
 @ft.component
 def MenuBar(story: Story=None):
 
+    print("MenuBar")
+
     page = ft.context.page
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
@@ -192,8 +194,9 @@ def MenuBar(story: Story=None):
                     return
             else:
                 story = app.stories[story_id]
-            #app.settings.story = story  # Gives our settings widget the story reference it needs
+
             await ft.context.page.push_route(story.route)
+            
             ft.context.page.update()
 
 

@@ -110,6 +110,7 @@ class Widget:
 
             try:
                 os.makedirs(self.directory_path, exist_ok=True)     # Make sure directory exists still
+                # Convert our data to dict
                 widget_data = {
                     widget_field.name: getattr(self, widget_field.name)
                     for widget_field in fields(self)
@@ -117,7 +118,7 @@ class Widget:
                 
                 # Save our json data to the file
                 with open(file_path, "w", encoding='utf-8') as f:   
-                    def _to_json(o):
+                    def _to_json(o):    # Converts sub dataclasses to dict
                         if is_dataclass(o):
                             return {f_.name: getattr(o, f_.name) for f_ in fields(o)}
                         return str(o)
@@ -606,7 +607,14 @@ class Widget:
         )   
         self.build_sidebar()
 
-        
+        # Events to handle this shid
+        #ft.on_mounted()    # Function to run when a component is mounted
+        #ft.on_unmounted()  # Function to run when a component is unmounted
+        #ft.on_updated()    # Function to run when a component is updated
+        #ft.use_callback()  # Memoizing a callback function so we don't recreate it unneccessarily
+        #ft.use_memo()      # Returns same value between renders unless there is a change
+        #ft.use_ref()       # Give us a mutable persistant value without re-rendering
+        #ft.use_effect()     # Run side functions when component mounts
 
         
 
