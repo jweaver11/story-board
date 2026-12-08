@@ -34,9 +34,9 @@ class Widget:
     description: str = ""
     color: str = "primary"                  
     sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data
-    #notes: list = field(default_factory=list)                # Several widgets have notes{'label': str(), 'value': str()}
-    #images: list = ["", "", "", "", ""]     # images of this widget. Only template uses it, but Connection Maps view them as well
-    #created_at = time.time()
+    notes: list = field(default_factory=list)                # Several widgets have notes{'label': str(), 'value': str()}
+    images: list = field(default_factory=lambda: ["", "", "", "", ""])     # images of this widget. Only template uses it, but Connection Maps view them as well
+    created_at: float = field(default_factory=lambda: time.time())
     has_shown_new_widget_toast: bool = False     # Certain widgets have info toasts to show when first created
     
     # If we need a save or not
@@ -44,6 +44,12 @@ class Widget:
 
     # The miniwidget currently visible in the sidebar
     visible_mw_id: str = ""
+
+    # Marks us dirty whenever a change happens
+    def __setattr__(self, name, value):
+        super().__setattr__(name, value)
+        if name != "dirty":
+            self.dirty = True
 
     # Constructor. All widgets require a title,  page reference, directory path, and story reference
     def __init__(self):
@@ -81,6 +87,7 @@ class Widget:
 
     # Updates data for this widget and marks it as dirty for the next file save
     def update_data(self, **kwargs):
+        return
         
         # Allow updating of nested dicts without overriding the entire dict
         def _merge_data(target: dict, updates: dict):
@@ -358,20 +365,6 @@ class Widget:
     def get_color_options(self) -> list[ft.Control]:
         ''' Returns a list of all available colors for icon changing '''
 
-        # Called when a color option is clicked on popup menu to change icon color
-        async def _change_icon_color(e: ft.Event[ft.Control]):
-            ''' Passes in our kwargs to the widget, and applies the updates '''
-            color = e.control.data
-
-            # Update the data
-            self.update_data(**{'color': color})
-            await self.save_file()  # Force a file save to persist the color change
-            
-            if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-                await self.story.workspace.update_widget_tab_color(self.data.get('id'), self.data.get('color'))  # Update the color of the tab in the workspace if we're visible
-                
-            self.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the color change
-
         # List for our colors when formatted
         color_controls = [] 
 
@@ -380,7 +373,7 @@ class Widget:
             color_controls.append(
                 shad.MenuItem(
                     content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                    on_click=_change_icon_color, close_on_click=True, data=color,
+                    on_click=lambda e: self.__setattr__('color', e.control.data), close_on_click=True, data=color,
                 )
             )
 

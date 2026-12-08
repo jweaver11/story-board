@@ -49,16 +49,15 @@ class App:
 
     def get_active_story(self) -> Story:
         ''' Returns the currently active story if there is one'''
-        return
+        
         page = ft.context.page
-        if page.views and isinstance(page.views[0], Story):
-            story = page.views[0]
-            return story
+        for story in self.stories.values():
+            if story.route == page.route:
+                return story
         return None
 
     async def save_current_story(self, e=None):
         ''' Saves our story on page '''
-        return
         story = self.get_active_story()
         if story:
             for widget in story.widgets.values():

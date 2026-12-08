@@ -392,7 +392,7 @@ def TreeViewRail(story: Story):
         spacing=0, 
         expand=True,
         controls=[new_item_tf] + load_directory_controls(
-            settings=settings,
+            sort_method=settings.rail_sort_method,
             story=story,
             directory=story.get_content_directory_path(),
             in_base_directory=True,
@@ -444,6 +444,7 @@ def TreeViewRail(story: Story):
         visible=not ft.context.page.platform.is_mobile()
     )
 
+    # The container that is our tree view size with styling
     rail_container = ft.Container(
         alignment=ft.Alignment.TOP_CENTER,
         padding=ft.Padding.only(top=10, bottom=10),
@@ -476,7 +477,3 @@ def TreeViewRail(story: Story):
         ]
     )
     
-    
-# Loads our directory conntrols when we mount the page
-#def did_mount(self):
-    #reload_rail()

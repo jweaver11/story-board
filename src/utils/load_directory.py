@@ -11,12 +11,10 @@ from models.views.story import Story
 from styles.rail_folder import RailFolder
 from styles.rail_file import RailFile
 import math
-from contexts.contexts import SettingsContext
 
 
-def sort_entries(settings, entrys: list, entry_type: str="file") -> list:
+def sort_entries(sort_method: str, entrys: list) -> list:
     '''Sort folders or files by the selected rail sort method, preserving their controls.'''
-    sort_method = settings.rail_sort_method
 
     if sort_method not in (
         "alphabetical", "alphabetical_reversed",
@@ -29,26 +27,21 @@ def sort_entries(settings, entrys: list, entry_type: str="file") -> list:
     method = sort_method.removesuffix("_reversed")
 
     def sort_key(entry):
-        # Nested entries are wrapped with an indentation control in a row.
-        control = entry.controls[1] if isinstance(entry, ft.Row) else entry
-        if entry_type == "folder":
-            if method == "alphabetical":
-                return control.title.lower()
-            if method == "color":
-                return str(control.color).lower()
-            return control.created_at
 
-        data = control.widget.data
+        if not entry.data:
+            print("Entry has no data:", entry)
+            return ""  # Return a default value if entry has no data
+
         if method == "alphabetical":
-            return (data.get('title') or '').lower()
+            return (entry.data.get('title') or '').lower()
         if method == "color":
-            return (data.get('color') or '').lower()
-        return data.get('created_at') or 0
+            return (entry.data.get('color') or '').lower()
+        return entry.data.get('created_at') or 0
 
     return sorted(entrys, key=sort_key, reverse=reverse)
 
 def load_directory_controls(
-    settings,
+    sort_method: str,
     story: Story,                                         # Story reference for any story related data
     directory: str,                                       # The directory to load data from
     in_base_directory: bool=False                           # Optional column to add to if this is the top most call with no parent expansion tile
@@ -89,7 +82,7 @@ def load_directory_controls(
             capital_dir_path = directory_name.capitalize()
             
             # Build a normalized map of folder metadata once per call in order to get the call
-            folders_meta = { _canon_path(k): v for k, v in story.data.get('folders', {}).items() }
+            folders_meta = { _canon_path(k): v for k, v in story.folders.items() }
 
             # Set our color and expanded state
             color = folders_meta.get(_canon_path(full_path), {}).get('color', "primary")
@@ -107,11 +100,16 @@ def load_directory_controls(
                 created_at=created_at,
                 notes=notes,
             )
+            sort_data = {'color': color, 'created_at': created_at, 'title': capital_dir_path}
             if in_base_directory == False:
-                new_folder = ft.Row([
-                    ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                    new_folder
-                ], spacing=0, vertical_alignment=ft.CrossAxisAlignment.START)
+                new_folder = ft.Row(
+                    data=sort_data,   # Set data for sorting
+                    spacing=0, vertical_alignment=ft.CrossAxisAlignment.START,
+                    controls=[
+                        ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
+                        new_folder
+                    ]
+                )
 
             directory_ctrls.append(new_folder)
 
@@ -133,17 +131,23 @@ def load_directory_controls(
                 continue
             
             
-            if widget is not None:
+            if widget:
 
                 # Create the file item
                 file = RailFile(widget)       
+                sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
+                file.data = sort_data
 
                 if in_base_directory == False:
                     file.expand = True
-                    file = ft.Row([
-                        ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                        file
-                    ], spacing=0)
+                    file = ft.Row(
+                        spacing=0,
+                        data=sort_data,
+                        controls=[
+                            ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
+                            file
+                        ], 
+                    )
 
                 file_ctrls.append(file)
 
@@ -152,8 +156,8 @@ def load_directory_controls(
                 continue
 
         
-        directory_ctrls = sort_entries(settings, directory_ctrls, "folder")
-        file_ctrls = sort_entries(settings, file_ctrls, "file")
+        directory_ctrls = sort_entries(sort_method, directory_ctrls)
+        file_ctrls = sort_entries(sort_method, file_ctrls)
 
         # Return the parent expansion tile or column depending on what was provided
         return directory_ctrls + file_ctrls
