@@ -20,6 +20,8 @@ from styles.tooltip import Tooltip
 from styles.icons import widget_icons
 from styles.text_styles import ContextMenuTextStyle
 
+RAIL_RESIZER_WIDTH = 8
+
 # Class is created in main on program startup
 @ft.component
 def TreeViewRail(story: Story):
@@ -55,7 +57,7 @@ def TreeViewRail(story: Story):
         page.run_task(widget.move_file, new_directory)
 
     # Helper method to move a folder to a new directory
-    async def _move_folder_to_directory(self, folder, new_directory: str):
+    async def _move_folder_to_directory(folder, new_directory: str):
         ''' Moves a folder and all its contents to a new directory '''
 
         new_folder_path = os.path.join(new_directory, os.path.basename(folder.full_path))
@@ -67,7 +69,7 @@ def TreeViewRail(story: Story):
 
 
     # Called when new category button or menu option is clicked
-    async def new_item_clicked(self, e: ft.Event[ft.Control]):
+    async def new_item_clicked(e: ft.Event[ft.Control]):
         ''' Handles setting our textfield for new category creation '''
 
         tag = str(e.control.data)
@@ -102,13 +104,13 @@ def TreeViewRail(story: Story):
         
 
     # Called when clicking off the textfield and after submission
-    def on_new_item_blur(self, e=None):
+    def on_new_item_blur(e=None):
         new_item_tf.visible = False
         new_item_tf.update()
 
 
     # Called whenever we submit a new item (Chapter, note, category, etc.) via enter key
-    async def submit_item(self, e=None):
+    async def submit_item(e=None):
         ''' Sets our state to submitting, and creates new item if unique. Father is either Plotline or arc for creating mini widgets '''
 
         # Grab our title from the textfield
@@ -130,7 +132,7 @@ def TreeViewRail(story: Story):
 
             
     # Called when new character button or menu option is clicked
-    def new_canvas_clicked(self, e: ft.Event=None):
+    def new_canvas_clicked(e: ft.Event=None):
         ''' Handles setting our textfield for new character creation '''
 
         # Close the menu (if ones is open), which will update the page as well
@@ -138,12 +140,12 @@ def TreeViewRail(story: Story):
         
 
 
-    async def change_sort_method(self, e: ft.Event[ft.MenuItemButton]):
+    async def change_sort_method(e: ft.Event[ft.MenuItemButton]):
         sort_method = e.control.data
         app.update_settings_data(**{'story': {'rail_sort_method': sort_method}})
         story.tree_view_rail.reload_rail()
 
-    def new_item_options(self) -> list[ft.Control]:
+    def new_item_options() -> list[ft.Control]:
 
         
 
@@ -294,7 +296,7 @@ def TreeViewRail(story: Story):
         ]
 
 
-    def sort_options(self) -> list[ft.Control]:
+    def sort_options() -> list[ft.Control]:
         return [
             ft.Row([ft.Text(f"Sort", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
              
@@ -333,17 +335,16 @@ def TreeViewRail(story: Story):
         ]
      
 
-    def highlight_rail(self, _=None):
+    def highlight_rail(_=None):
         ''' Changes our rails background to a transparent color on hover '''
         highlight_container.bgcolor = ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE_VARIANT)
         highlight_container.update()
 
-    def stop_highlight_rail(self, _=None):  
+    def stop_highlight_rail(_=None):  
         ''' Changes our rails background back to normal when not hovering '''
         highlight_container.bgcolor = ft.Colors.with_opacity(0.0, ft.Colors.ON_SURFACE)
         highlight_container.update()
       
-   
 
     # Reload our rail on startup
 
@@ -439,11 +440,40 @@ def TreeViewRail(story: Story):
         ),
     )
 
-    # Set our content
-    return ft.Container(
+
+    # Called when resizing the active rail by dragging the resizer
+    def resize_tree_view_rail(e: ft.DragUpdateEvent):
+        ''' Responsible for altering the width of the active rail '''
+        
+        # Grab the new rail width value
+        new_width = rail_width + int(e.local_delta.x)
+
+        # Clamp width
+        if new_width <= 120:
+            new_width = 120
+        elif new_width > ft.context.page.width / 2:
+            new_width = ft.context.page.width / 2
+
+        # Set the new value
+        set_rail_width(new_width)
+
+    rail_width, set_rail_width = ft.use_state(settings.tree_view_rail_width)
+
+    # The actual resizer for the active rail (gesture detector)
+    tree_view_rail_resizer = ft.GestureDetector(
+        content=ft.Column(width=RAIL_RESIZER_WIDTH),
+        mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
+        on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
+        on_pan_end=lambda: settings.set_tree_view_width(rail_width),  # Save the resize when app is done dragging
+        drag_interval=40,
+        width=RAIL_RESIZER_WIDTH,
+        visible=not ft.context.page.platform.is_mobile()
+    )
+
+    rail_container = ft.Container(
         alignment=ft.Alignment.TOP_CENTER,
         padding=ft.Padding.only(top=10, bottom=10),
-        width=settings.tree_view_rail_width,
+        width=rail_width,
         animate_size=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         animate=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         bgcolor=ft.Colors.SURFACE,
@@ -460,6 +490,16 @@ def TreeViewRail(story: Story):
                 highlight_container,
             ],
         )
+    )
+
+    # Set our content
+    return ft.Row(
+        spacing=0,
+        tight=True,
+        controls=[
+            rail_container,
+            tree_view_rail_resizer
+        ]
     )
     
     

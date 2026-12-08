@@ -22,7 +22,7 @@ from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, 
 from dataclasses import dataclass, field, fields
 from contexts.contexts import AppContext, SettingsContext
 
-RAIL_RESIZER_WIDTH = 6
+
 
 
 @ft.observable
@@ -751,19 +751,7 @@ def StoryView(story: Story) -> ft.View:
     from view_components.tree_view_rail import TreeViewRail
     from view_components.workspace import Workspace
 
-    # Called when resizing the active rail by dragging the resizer
-    def resize_tree_view_rail(e: ft.DragUpdateEvent):
-        ''' Responsible for altering the width of the active rail '''
-        
-        story.tree_view_rail.width += int(e.local_delta.x)    # Apply the change to our rail
-
-        # Clamp rail
-        if story.tree_view_rail.width <= 120:
-            story.tree_view_rail.width = 120
-        elif story.tree_view_rail.width > story.page.width / 2:
-            story.tree_view_rail.width = story.page.width / 2
-
-        story.tree_view_rail.update()     
+     
 
     # Handles keyboard events for the story
     async def handle_keyboard_event(e: ft.KeyboardEvent):
@@ -803,49 +791,17 @@ def StoryView(story: Story) -> ft.View:
     # Load our widgets
     #story.load_widgets() 
 
-    # Create our menubar, workspaces rail, active rail, and workspace objects
-    menubar = MenuBar(story)
-    #tree_view_rail = TreeViewRail(story) 
-    #workspace = Workspace(story)  
-
-    def show_drag_handle(e):
-        resize_icon.visible = True
-        resize_icon.update()
-
-    def hide_drag_handle(e):
-        resize_icon.visible = False
-        resize_icon.update()
-
-
-    # The actual resizer for the active rail (gesture detector)
-    tree_view_rail_resizer = ft.GestureDetector(
-        content=ft.Container(
-            width=RAIL_RESIZER_WIDTH, 
-            content=ft.Column([
-                resize_icon := ft.Icon(ft.Icons.MORE_VERT, ft.Colors.OUTLINE, RAIL_RESIZER_WIDTH, scale=ft.Scale(scale_x=1, scale_y=24 / RAIL_RESIZER_WIDTH), visible=False)
-            ], alignment=ft.MainAxisAlignment.CENTER, width=RAIL_RESIZER_WIDTH),
-            bgcolor=ft.Colors.SURFACE, clip_behavior=ft.ClipBehavior.NONE,
-        ),
-        mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
-        on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
-        on_pan_end=lambda: app.update_settings_data(**{'story': {'tree_view_rail_width': story.tree_view_rail.width}}),  # Save the resize when app is done dragging
-        drag_interval=40,
-        on_enter=show_drag_handle,
-        on_exit=hide_drag_handle,
-        visible=not ft.context.page.platform.is_mobile()
-    )
 
     return ft.View(
         padding=0,
         spacing=0,
         controls=[
-            menubar,
+            MenuBar(story),
             ft.Container(
                 bgcolor=ft.Colors.SURFACE,
                 expand=True,
                 content=ft.Row([
-                    #tree_view_rail,
-                    #tree_view_rail_resizer,
+                    TreeViewRail(story),
                     #workspace,
                 ], spacing=0, expand=True)
             ),
