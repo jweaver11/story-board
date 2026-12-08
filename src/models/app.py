@@ -14,8 +14,7 @@ from styles.tooltip import Tooltip
 import flet_shadcn_ui as shad
 from contexts.constants import APP_DATA_PATH
 from dataclasses import dataclass, field
-from utils.context_loader import load_settings
-from utils.stories_loader import load_stories
+from utils.context_loader import load_settings, load_stories
 from models.views.home import HomeView
 from models.views.loading import LoadingView
 from models.views.pulling_from_cloud import PullingFromCloudView
@@ -60,24 +59,12 @@ class App:
         ''' Saves our story on page '''
         story = self.get_active_story()
         if story:
-            for widget in story.widgets.values():
-                await widget.save_file()
+            await story.save_widgets()
             await story.save_file() # Save the story's file
 
     def update_settings_data(self, **kwargs):
         return
-        # Allow updating of nested dicts without overriding the entire dict
-        def _merge_data(target: dict, updates: dict):
-            for key, value in updates.items():
-                current_value = target.get(key)
-                if isinstance(current_value, dict) and isinstance(value, dict):
-                    _merge_data(current_value, value)
-                else:
-                    target[key] = value
 
-        _merge_data(self.settings, kwargs)  # Merge the new data into the existing data
-
-    
 
     def delete_story(self, story_id: str) -> str:
         ''' Deletes the story with this id locally (registry entry and its folder). Returns its title '''
@@ -423,7 +410,6 @@ def StoryRoute() -> ft.View:
     current_route = ft.context.page.route
     app = ft.use_context(AppContext)
     story_id = current_route.split("/")[-1]  
-    story, _ = ft.use_state(app.get_story(story_id))
     story = ft.use_memo(lambda: app.stories.get(story_id), dependencies=[story_id])
 
     # See where the story exists in the apps dictionary, and return its view
@@ -466,14 +452,12 @@ def AppView() -> list[ft.Control]:
     app, _ = ft.use_state(App())
     settings, _ = ft.use_state(Settings(**load_settings()))
     
-    page = ft.context.page  # Grab the page so we can configure it easier
-
     # Load our stories into the app dict, and configure the page
     def _initialize():
         load_stories(app)  # Load all stories based on the current settings
-        configure_page(app, settings, page)  # Will load last route based on settings
+        configure_page(app, settings, ft.context.page)  # Will load last route based on settings
         
-
+    # Load our stories and configure the page on initialization
     ft.use_effect(_initialize, dependencies=[])
 
     # Set the context available fore each component

@@ -5,7 +5,7 @@ And gives us the correct rail on startup based on selected workspace
 '''
 
 import flet as ft
-from contexts.contexts import AppContext, SettingsContext
+from contexts.contexts import AppContext, SettingsContext, StoryContext
 from models.views.story import Story
 from utils.load_directory import load_directory_controls
 from utils.new_canvas import new_canvas_alert_dlg
@@ -20,12 +20,13 @@ RAIL_RESIZER_WIDTH = 8
 
 # Class is created in main on program startup
 @ft.component
-def TreeViewRail(story: Story):
+def TreeViewRail():
 
     print("TreeViewRail")
 
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
+    story = ft.use_context(StoryContext)
     page = ft.context.page
     
     

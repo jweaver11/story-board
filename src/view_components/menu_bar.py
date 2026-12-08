@@ -3,7 +3,7 @@ Class for our menubar, which will hold our file options, drawing controls, and s
 '''
 
 import flet as ft
-from contexts.contexts import AppContext, SettingsContext
+from contexts.contexts import AppContext, SettingsContext, StoryContext
 from models.views.story import Story
 from styles.text_fields import TextField
 from flet_color_pickers import ColorPicker
@@ -23,13 +23,14 @@ from contexts.settings import show_settings
 
 
 @ft.component
-def MenuBar(story: Story=None):
+def MenuBar():
 
     print("MenuBar")
 
     page = ft.context.page
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
+    story = ft.use_context(StoryContext)
 
 
     # Called when file -> new is clicked

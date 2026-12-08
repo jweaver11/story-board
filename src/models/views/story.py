@@ -57,6 +57,9 @@ class Story:
         self.route = f"stories/{self.id}"
         if not self.template_created:
             ft.context.page.run_task(self.create_template_content)
+
+        self.load_folders()
+        self.load_widgets()
         
 
     def get_directory_path(self, title: str="") -> str:
@@ -725,8 +728,7 @@ def StoryView(story: Story) -> ft.View:
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
 
-    story.load_folders()
-    story.load_widgets()
+    
     
 
 
@@ -738,12 +740,12 @@ def StoryView(story: Story) -> ft.View:
         padding=0,
         spacing=0,
         controls=[
-            MenuBar(story),
+            MenuBar(),
             ft.Container(
                 bgcolor=ft.Colors.SURFACE,
                 expand=True,
                 content=ft.Row([
-                    TreeViewRail(story),
+                    TreeViewRail(),
                     #workspace,
                 ], spacing=0, expand=True)
             ),
