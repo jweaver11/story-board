@@ -51,7 +51,7 @@ class Story:
         self.load_widgets() 
         
 
-    def get_directory_path(self, title: str) -> str:
+    def get_directory_path(self, title: str="") -> str:
         return os.path.join(constants.STORIES_DIRECTORY_PATH, return_safe_name(f"{self.title if not title else title}"))
 
     def get_content_directory_path(self) -> str:
@@ -75,7 +75,7 @@ class Story:
 
         _merge_data(self.data, kwargs)  # Merge the new data into the existing data
 
-        #self.page.run_task(self.save_file)  # Save the updated data to the file
+        #ft.context.page.run_task(self.save_file)  # Save the updated data to the file
 
     # Called whenever there are changes in our data that need to be saved
     async def save_file(self):
@@ -83,13 +83,12 @@ class Story:
 
         try: 
 
-            # Create the directory if it doesn't exist. Catches errors from users deleting folders
+            # Make sure our directory exists, and get our file name
             dir_path = self.get_directory_path()
             os.makedirs(dir_path, exist_ok=True)
-
             file_path = os.path.join(dir_path, self.get_filename())
 
-             # Create our data excluding widgets, since they save themselves, and will break json structure
+            # Create our data excluding widgets, since they save themselves, and will break json structure
             story_data = {
                 story_field.name: getattr(self, story_field.name)
                 for story_field in fields(self)
@@ -98,11 +97,11 @@ class Story:
             
             # Save the data to the file (creates file if doesnt exist)
             with open(file_path, "w", encoding='utf-8') as f:   
-                json.dump(self.data, f, indent=4)
+                json.dump(story_data, f, indent=4)
         
         # Handle errors
         except Exception as e:
-            self.page.show_dialog(shad.Toast(f"Error saving story data: {e}", variant=shad.ToastVariant.DESTRUCTIVE))
+            print(f"Error saving story data: {e}")
 
     # Get widget object by its unique ID.
     def get_widget_by_id(self, id: str) -> ft.Control:
@@ -117,12 +116,13 @@ class Story:
 
     # Creates our template content based on the selected template
     async def create_template_content(self):
+        return
         match self.template:
             case "blank":   # None. Stories that are loaded (not just created) run this, so their content remains empty/unchanged
                 summary = await self.create_widget("Summary", "manuscript", update=False)
-                self.data.get('visible_widgets', []).append(summary.data.get('id', ''))
+                self.visible_widgets.append(summary.id)
             case "default":
-                content_directory = self.data.get('content_directory_path', '')
+                content_directory = self.get_content_directory_path()
                 folders = (
                     (None, "Plot"),
                     (None, "Items"), 
@@ -218,7 +218,7 @@ class Story:
 
                 widget_dir_norm = os.path.normcase(os.path.normpath(widget_dir))
                 if widget_dir_norm == full_norm or widget_dir_norm.startswith(full_norm + os.sep):
-                    self.page.run_task(self.workspace.remove_widget_from_workspace, self.widgets.pop(widget_id, None)  )  # Remove the widget from the workspace if it was visible
+                    ft.context.page.run_task(self.workspace.remove_widget_from_workspace, self.widgets.pop(widget_id, None)  )  # Remove the widget from the workspace if it was visible
 
             # Remove this folder and every sub-folder from story data
             for folder_path in list(self.data['folders'].keys()):
@@ -318,10 +318,10 @@ class Story:
 
         new_title = (new_title or "").strip()
         if not new_title:
-            self.page.show_dialog(shad.Toast("Story title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
+            ft.context.page.show_dialog(shad.Toast("Story title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
             return False
         if not check_story_unique(new_title, self.data.get('id')):
-            self.page.show_dialog(shad.Toast(f"A story named '{new_title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+            ft.context.page.show_dialog(shad.Toast(f"A story named '{new_title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
             return False
 
         old_dir = self.get_directory_path()
@@ -333,7 +333,7 @@ class Story:
                 # Moves the folder first, so a failure here leaves everything untouched
                 self.rename_folder(old_dir, new_dir)
             except OSError as ex:
-                self.page.show_dialog(shad.Toast(f"Could not rename story folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
+                ft.context.page.show_dialog(shad.Toast(f"Could not rename story folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
 
             rel_content = os.path.relpath(old_content, old_dir) if old_content else "content"
@@ -347,9 +347,9 @@ class Story:
             await widget.save_file()
         await self.save_file()
 
-        self.page.title = f"StoryBoard (alpha) - {new_title}"
-        self.page.pop_dialog()
-        self.page.update()
+        ft.context.page.title = f"StoryBoard (alpha) - {new_title}"
+        ft.context.page.pop_dialog()
+        ft.context.page.update()
         return True
 
     def rename_folder(self, old_path: str, new_path: str):
@@ -405,7 +405,7 @@ class Story:
     def did_mount(self):        
 
         self._periodic_worker_running = True
-        self.page.run_task(self._periodic_save_widget)  # Start the periodic task in the background
+        ft.context.page.run_task(self._periodic_save_widget)  # Start the periodic task in the background
 
     def will_unmount(self):
         # Stop the periodic worker when this view leaves the page.
@@ -419,15 +419,15 @@ class Story:
         self.widgets.clear()
         
         # Check if the characters folder exists. Creates it if it doesn't. Exists in case people delete this folder
-        if not os.path.exists(self.data['content_directory_path']):
+        if not os.path.exists(self.get_content_directory_path()):
             try:
-                os.makedirs(self.data['content_directory_path'])    
+                os.makedirs(self.get_content_directory_path())    
             except Exception:
                 pass
             return  # Since this didn't exist, there is no content
 
         # Loads all files inside the content directory and its sub folders
-        for dirpath, dirnames, filenames in os.walk(self.data['content_directory_path']):
+        for dirpath, dirnames, filenames in os.walk(self.get_content_directory_path()):
             for filename in filenames:
 
                 # All our objects are stored as JSON, so if not we skip
@@ -438,7 +438,7 @@ class Story:
 
                         # Read the JSON file and set our data
                         with open(file_path, "r", encoding='utf-8') as f:
-                            widget_data = json.load(f)
+                            widget_data: dict = json.load(f) or {}
                         
                         # Extract the title, directory, and unique widget id
                         title = widget_data.get('title', 'Untitled Widget')
@@ -519,7 +519,7 @@ class Story:
                             print(f"Error exporting {widget.data.get('title')}: {e}")
                 
 
-            self.page.pop_dialog()
+            ft.context.page.pop_dialog()
 
         def set_widget_default_type(e: ft.Event[shad.Select]):
             widget_type = e.control.data
@@ -582,12 +582,12 @@ class Story:
                 widgets_column
             ], tight=True, scroll=ft.ScrollMode.AUTO),
             actions=[
-                shad.Button("Cancel", on_click=lambda: self.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
                 shad.Button("Export", on_click=export_confirmed, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM)
             ]
         )
 
-        self.page.show_dialog(dlg)
+        ft.context.page.show_dialog(dlg)
 
     def widget_builder(self, tag: str) -> callable:
         from models.widgets.manuscript import Manuscript
@@ -646,7 +646,7 @@ class Story:
         ''' Creates our new widget based on the tag passed in and directory_path passed in'''
 
         if directory_path is None:
-            directory_path = self.data.get('content_directory_path',  '')
+            directory_path = self.get_content_directory_path()
 
         # Widgets in the same folder share a filename pattern, so titles must be unique per tag within a folder
         from utils.check_unique import check_widget_unique
@@ -654,8 +654,7 @@ class Story:
             ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
-        if update:
-            self.block_page()
+        
         # Special widgets that need specific handling before creation
         match tag:
 
@@ -681,10 +680,10 @@ class Story:
 
         # For google doc, make sure creates in cloud before proceeding. 
         if widget and widget.data.get('tag', '') == 'google_doc':
-            self.page.show_dialog(shad.Toast(f"Creating Google Doc {title} in the cloud..."))
+            ft.context.page.show_dialog(shad.Toast(f"Creating Google Doc {title} in the cloud..."))
             success, error = await widget.run_cloud_action('create')
             if not success:
-                self.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                ft.context.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 self.unblock_page()
                 return widget
 
@@ -756,8 +755,8 @@ class Story:
         self.context_menu.top = self.context_menu_position.y
 
         # Clamp the position to ensure the context menu stays within the viewport
-        self.context_menu.left = min(self.context_menu.left, self.page.width - MAX_CONTEXT_MENU_WIDTH)
-        self.context_menu.top = min(self.context_menu.top, self.page.height - MAX_CONTEXT_MENU_HEIGHT)
+        self.context_menu.left = min(self.context_menu.left, ft.context.page.width - MAX_CONTEXT_MENU_WIDTH)
+        self.context_menu.top = min(self.context_menu.top, ft.context.page.height - MAX_CONTEXT_MENU_HEIGHT)
         
         # Build the content based on the passed in items
         self.context_menu.content = ft.Column(
@@ -782,12 +781,11 @@ class Story:
         self.context_menu_closer.update()
 
 @ft.component
-def StoryView(story: Story) -> list[ft.Control]:
+def StoryView(story: Story) -> ft.View:
     ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
     from view_components.menu_bar import MenuBar
     from view_components.tree_view_rail import TreeViewRail
     from view_components.workspace import Workspace
-    from models.isolated_controls.row import IsolatedRow
 
     # Called when resizing the active rail by dragging the resizer
     def resize_tree_view_rail(e: ft.DragUpdateEvent):
@@ -834,15 +832,15 @@ def StoryView(story: Story) -> list[ft.Control]:
 
     # Set our specific event to detect keyboard events for the story
     page.on_keyboard_event = handle_keyboard_event 
-    page.title = f"StoryBoard (alpha) - {story.data.get('title', 'Untitled')}"   # Set our page title
+    page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
 
     # Load our widgets
     #story.load_widgets() 
 
     # Create our menubar, workspaces rail, active rail, and workspace objects
     menubar = MenuBar(story)
-    tree_view_rail = TreeViewRail(story) 
-    workspace = Workspace(story)  
+    #tree_view_rail = TreeViewRail(story) 
+    #workspace = Workspace(story)  
 
     def show_drag_handle(e):
         resize_icon.visible = True
@@ -880,9 +878,9 @@ def StoryView(story: Story) -> list[ft.Control]:
                 bgcolor=ft.Colors.SURFACE,
                 expand=True,
                 content=ft.Row([
-                    tree_view_rail,
-                    tree_view_rail_resizer,
-                    workspace,
+                    #tree_view_rail,
+                    #tree_view_rail_resizer,
+                    #workspace,
                 ], spacing=0, expand=True)
             ),
         ]
@@ -928,4 +926,4 @@ def StoryView(story: Story) -> list[ft.Control]:
         story.blocker
     ])
 
-    self.page.update()  # Apply page styling
+    ft.context.page.update()  # Apply page styling

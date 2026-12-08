@@ -38,13 +38,14 @@ def configure_page(app, settings: Settings, page: ft.Page):
 
             # Save the story thats open (its widgets) and our settings
             #await app.save_current_story()
-            #await app.save_settings()  
+            await settings.save_file()
             
             page.window.prevent_close = False
             await page.window.destroy()
 
     # Sets our app title
     page.title = "StoryBoard (alpha)"
+    page.route = settings.page_route
 
     # Sets our themes based on settings
     page.theme = ft.Theme(color_scheme_seed=settings.theme_color)  
@@ -74,9 +75,13 @@ def configure_page(app, settings: Settings, page: ft.Page):
         if top is not None:
             page.window.top = top
 
+    def route_change(e: ft.RouteChangeEvent):
+        settings.page_route = e.route
+
     # Handle page events
     page.on_resize = page_resized
     page.window.on_event = on_window_event
+    page.on_route_change = route_change
     
 
     #print("Settings loaded with data: ", settings.data)

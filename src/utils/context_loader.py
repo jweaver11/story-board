@@ -2,6 +2,7 @@
 import os
 import json
 from contexts.constants import SETTINGS_FILE_PATH
+from dataclasses import dataclass
 
 def check_file(file_path: str):
     ''' Checks if a file exists, and creates it with default data if it doesn't '''
@@ -11,7 +12,7 @@ def check_file(file_path: str):
             json.dump({}, f)
         return False
 
-def load_settings():
+def load_settings() -> dict:
     ''' Loads our settings from a JSON file into our rendered settings control. If none exist, creates default settings '''
     from contexts.settings import Settings
     
@@ -27,4 +28,4 @@ def load_settings():
         settings_data = None  
 
     # Sets our app settings to our loaded settings. If none were loaded (I.E. first launch), Settings with create its own defaults
-    return Settings(**(settings_data or {}))
+    return settings_data or {}

@@ -24,7 +24,10 @@ from models.views.saving_to_cloud import SavingToCloudView
 from utils.configure_page import configure_page
 from models.views.story import StoryView
 from models.views.welcome import WelcomeView
+from utils.safe_string_checker import return_safe_name
 from contexts.contexts import AppContext, SettingsContext, StoryContext
+from contexts.settings import Settings
+
 
 
 @ft.observable
@@ -34,37 +37,9 @@ class App:
     stories: dict[str, Story] = field(default_factory=dict)
     current_story: Story = field(default=None)  # Current story view we're using
     ignore_settings_change: bool = field(default=True)
-    #settings: dict = {}    # Move to settings context
-
-    # Constructor
-    def __init__(self):
     
-        # Cloud controls
-        self.cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=False)  # Progress bar to indicate cloud operations (e.g., push/pull)
 
-        # Cloud menu button for Google Drive actions on the menu bar
-        self.cloud_button: ft.PopupMenuButton = ft.PopupMenuButton( 
-            icon=ft.Icons.CLOUD_DONE_OUTLINED if self.is_cloud_authed() == True else ft.Icons.CLOUD_OUTLINED,
-            icon_color="primary",
-            tooltip=Tooltip("Google Drive options"),
-            style=ft.ButtonStyle(mouse_cursor=ft.MouseCursor.CLICK, shape=ft.RoundedRectangleBorder(radius=6)),
-            menu_padding=0,
-            popup_animation_style=ft.AnimationStyle(
-                ft.Duration(milliseconds=200),
-                ft.Duration(milliseconds=200),
-                ft.AnimationCurve.DECELERATE, 
-                ft.AnimationCurve.DECELERATE
-            )
-        )    
-
-        # The control that holds the cloud buttons functionality and the loading bar underneath
-        self.cloud_setter = ft.Column([
-            self.cloud_button,
-            self.cloud_loading,
-        ], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
-
-        # Set the initial state of the cloud button based on authentication status
-        #self.reload_cloud_button(False)
+    
 
     def is_cloud_authed(self) -> bool:
         ''' Returns True if the app is authenticated with the cloud (Google Drive) '''
@@ -124,30 +99,60 @@ class App:
         shutil.rmtree(os.path.normcase(os.path.normpath(story_dir_path)))
         return title
 
-    def reload_cloud_button(self, update: bool=True):
+    def check_story_unique(self, title: str, id: str) -> bool:
+        ''' True if no other story (loaded or already on disk) would use the same safe directory name '''
+        
+        def _key(text: str) -> str:
+            ''' Folder and file names are case-insensitive on Windows/macOS, so compare the safe name lowercased '''
+            return return_safe_name(text or "").lower()
 
+        new_key = _key(title)
+        if not new_key:
+            return False
+
+        for story in self.stories.values():
+            if story.id != id and _key(story.title) == new_key:
+                return False
+
+        return True
+
+        # A leftover folder from an unloaded story would be overwritten by the new one
+        own = self.stories.get(id)
+        own_dir = os.path.normcase(os.path.normpath(own.get_directory_path())) if own else None
+        target = os.path.normcase(os.path.normpath(os.path.join(STORIES_DIRECTORY_PATH, return_safe_name(title))))
+        return not os.path.exists(target) or target == own_dir
+
+    @ft.component
+    def CloudButton(self):
         async def handle_connect_cloud(e=None):
             ''' Opens the browser so the user can connect their Google account '''
-            
-            if ft.context.page.route == "/tutorial":    # Catch tutorial errors
+
+            # Disable during tutorial
+            if ft.context.page.route == "/tutorial":    
                 return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
-            
-            if self.is_cloud_authed() == True:  # Already authenticated, no need to connect again (should be impossible)
+
+            # Already authenticated, no need to connect again (should be impossible)
+            if is_authed:  
                 return
 
             # Attempt to connect to Google Drive
             try:
+                set_is_authing(True)    # Update loading state
                 ft.context.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
                 await asyncio.to_thread(google_drive.authenticate)   
                 
                 ft.context.page.show_dialog(shad.Toast("Google account connected."))
-                self.reload_cloud_button()  # Refresh the cloud button state
+                set_is_authed(True)
             except Exception as ex:
                 ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE)) # Show error if authentication fails
+
+            finally:
+                set_is_authing(False)
             
 
         def handle_push_story(e=None):
             ''' Handles the push story action to Google Drive '''
+            return
 
             story = self.get_active_story()
             if not story:
@@ -175,9 +180,10 @@ class App:
                 )
             )
 
-       
+        
 
         def handle_pull_story(e=None):
+            return
             story = self.get_active_story()
             if not story:
                 ft.context.page.show_dialog(shad.Toast("No story is open to pull."))
@@ -214,10 +220,27 @@ class App:
                     ]
                 )
             )
-            
-        if self.is_cloud_authed() == True:
-            self.cloud_button.icon = ft.Icon(ft.Icons.CLOUD_DONE_OUTLINED, ft.Colors.PRIMARY)
-            self.cloud_button.items = [
+
+        is_authed, set_is_authed = ft.use_state(self.is_cloud_authed())
+        is_authing, set_is_authing = ft.use_state(False)
+
+        # Cloud controls
+        cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=is_authing)  # Progress bar to indicate cloud operations (e.g., push/pull)
+
+        # Cloud menu button for Google Drive actions on the menu bar
+        cloud_button: ft.PopupMenuButton = ft.PopupMenuButton( 
+            icon=ft.Icons.CLOUD_DONE_OUTLINED if is_authed == True else ft.Icons.CLOUD_OUTLINED,
+            icon_color=ft.Colors.PRIMARY,
+            tooltip=Tooltip("Google Drive options"),
+            style=ft.ButtonStyle(mouse_cursor=ft.MouseCursor.CLICK, shape=ft.RoundedRectangleBorder(radius=6)),
+            menu_padding=0,
+            popup_animation_style=ft.AnimationStyle(
+                ft.Duration(milliseconds=200),
+                ft.Duration(milliseconds=200),
+                ft.AnimationCurve.DECELERATE, 
+                ft.AnimationCurve.DECELERATE
+            ),
+            items=[
                 ft.PopupMenuItem(
                     ft.Text(
                         spans=[
@@ -253,10 +276,7 @@ class App:
                     #disabled=not self.get_active_story(),
                     mouse_cursor=ft.MouseCursor.CLICK
                 )
-            ]
-        else:
-            self.cloud_button.icon = ft.Icon(ft.Icons.CLOUD_OUTLINED, ft.Colors.PRIMARY)
-            self.cloud_button.items = [
+            ] if is_authed else [
                 ft.PopupMenuItem(
                     ft.Text(
                         spans=[
@@ -273,38 +293,15 @@ class App:
                     mouse_cursor=ft.MouseCursor.CLICK
                 )
             ]
+        )    
 
-        if update:
-            self.cloud_setter.update()
+        # The control that holds the cloud buttons functionality and the loading bar underneath
+        return ft.Column([
+            cloud_button,
+            #cloud_loading,
+        ], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
-    # Called on app startup in main
-    def load_settings(self):
-        ''' Loads our settings from a JSON file into our rendered settings control. If none exist, creates default settings '''
-        from models.dataclasses.settings import create_default_settings
-
-        # Create settings.json file with default data if it doesnt exist
-        if not os.path.exists(SETTINGS_FILE_PATH):
-            os.makedirs(os.path.dirname(SETTINGS_FILE_PATH), exist_ok=True)  # Ensure directory exists
-            with open(SETTINGS_FILE_PATH, "w", encoding='utf-8') as f:
-                json.dump(create_default_settings(), f)
-        
-        try:
-            # Read the JSON file
-            with open(SETTINGS_FILE_PATH, "r", encoding='utf-8') as f:
-                settings_data = json.load(f)
-
-        # If no file exists, create one with default settings
-        except(FileNotFoundError):
-            print("Settings file not found, creating default settings.")
-            settings_data = None  # If there's an error, we will create default settings
-                
-        # Other errors
-        except Exception as e:
-            print(f"Error loading settings: {e}")
-            settings_data = None  # If there's an error, we will create default settings
-
-        # Sets our app settings to our loaded settings. If none were loaded (I.E. first launch), Settings with create its own defaults
-        self.settings = settings_data
+    
 
     
       # Called on app startup in main
@@ -368,25 +365,18 @@ class App:
     
     
     # Called when app creates a new story. Accepts our title, page reference, a template, and a type
-    def create_new_story(self, title: str, page: ft.Page, template: str = "default") -> Story:
+    def create_story(self, title: str, template: str = "default") -> Story:
         ''' Creates the new story object and has it run its 'startup' method. Changes route so our view displays the new story '''
-        from utils.check_unique import check_story_unique
-        if not title or not check_story_unique(title, None):
-            page.show_dialog(shad.Toast(
-                "Story title cannot be empty" if not title else f"A story named '{title}' already exists",
-                variant=shad.ToastVariant.DESTRUCTIVE,
-            ))
-            return None
+
+        #await app.save_current_story()
 
         story = Story(title, template=template)
-        page.run_task(story.save_file)  # Save it to data
+        ft.context.page.run_task(story.save_file)  # Save it to data
         
         # Create a new story object and add it to our stories dict
-        self.stories[story.data.get('id')] = story
+        self.stories[story.id] = story
+        ft.context.page.navigate(story.route)
 
-        # Opens this new story as the active one on screen
-        asyncio.create_task(page.push_route(story.route))
-        self.update_settings_data(**{'page': {'route': story.route}})
         return story
 
 # View for errors, should be impossible
@@ -413,7 +403,7 @@ def StoryRoute() -> ft.View:
         # Returns our story view with needed contexts
         return StoryContext(
             story,
-            lambda: StoryView()
+            lambda: StoryView(story)
         )
     
     # Return errors
@@ -444,13 +434,13 @@ def AppView() -> list[ft.Control]:
 
     # Give us an app and settings state objects that we will attach to our context.
     app, _ = ft.use_state(App())
-    settings, _ = ft.use_state(load_settings())
+    settings, _ = ft.use_state(Settings(load_settings()))
     
     page = ft.context.page  # Grab the page so we can configure it easier
 
     # Load our stories into the app dict, and configure the page
     def _initialize():
-        #load_stories(app)  # Load all stories based on the current settings
+        load_stories(app)  # Load all stories based on the current settings
         configure_page(app, settings, page)  # Will load last route based on settings
         
 

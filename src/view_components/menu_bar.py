@@ -24,10 +24,12 @@ from contexts.settings import show_settings
 
 
 @ft.component
-def MenuBar(story: Story):
+def MenuBar(story: Story=None):
 
     page = ft.context.page
     app = ft.use_context(AppContext)
+
+    #print(app)
 
 
     # Called when file -> new is clicked
@@ -42,11 +44,18 @@ def MenuBar(story: Story):
             ''' Creates a new story with the given title '''
 
             title = story_title_field.value.strip()
-
-            if app.create_new_story(title, ft.context.page, template=template.value) is None:
-                return  # Title was invalid or already used. Keep the dialog open
-            await app.save_current_story()
+            
+            if not title or not app.check_story_unique(title, None):
+                page.show_dialog(shad.Toast(
+                    "Story title cannot be empty" if not title else f"A story named '{title}' already exists",
+                    variant=shad.ToastVariant.DESTRUCTIVE,
+                ))
+                return None
             ft.context.page.pop_dialog()
+
+            if app.create_story(title, template=template.value) is None:
+                return  # Title was invalid or already used. Keep the dialog open
+            
 
         # Create a reference to the text field so we can access its value
         story_title_field = shad.Input(
@@ -122,7 +131,7 @@ def MenuBar(story: Story):
 
             # Use something better than radio in future, but for now this works
             for story in app.stories.values():
-                ctrls.append(shad.Radio(value=f"local:{story.data.get('id')}", label=story.data.get('title')))
+                ctrls.append(shad.Radio(value=f"local:{story.id}", label=story.title))
 
             ctrls.append(shad.Separator(ft.Margin.only(top=6, bottom=4), width=450))
             ctrls.append(ft.Text("Cloud Stories", color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500))
@@ -230,7 +239,7 @@ def MenuBar(story: Story):
 
         async def rename_story(e=None):
             story = story
-            old_name = os.path.basename(os.path.normpath(story.data.get('directory_path')))
+            old_name = os.path.basename(os.path.normpath(story.get_directory_path()))
 
             if not await story.rename(title_tf.value):
                 return
@@ -238,19 +247,19 @@ def MenuBar(story: Story):
             # Keep the cloud copy in step: rename its folder if authed. Otherwise the old cloud folder is left alone and the next push uploads this as a new story
             if app.is_cloud_authed() == True:
                 try:
-                    new_name = os.path.basename(os.path.normpath(story.data.get('directory_path')))
+                    new_name = os.path.basename(os.path.normpath(story.get_directory_path()))
                     await asyncio.to_thread(google_drive.rename_story_folder, old_name, new_name)
-                    await asyncio.to_thread(google_drive.push_story_if_in_cloud, story.data.get('directory_path'))
+                    await asyncio.to_thread(google_drive.push_story_if_in_cloud, story.get_directory_path())
                 except Exception as ex:
                     print("Renamed locally, but failed to update cloud copy: ", ex)
 
         title_tf = ft.TextField(
-            value=story.data.get('title', ''),
+            value=story.title,
             autofocus=True, capitalization=ft.TextCapitalization.WORDS,
             on_submit=rename_story,
         )
         title_tf = shad.Input(
-            value=story.data.get('title', ''),
+            value=story.title,
             autofocus=True,
             on_submit=rename_story,
         )
@@ -265,7 +274,7 @@ def MenuBar(story: Story):
         dlg = shad.Dialog(
             
             # Title of our dialog
-            title=f"Rename {story.data.get('title', '')}", 
+            title=f"Rename {story.title}", 
                 
             # Main content is text box for user to input story title
             content=ft.Column(tight=True, width=320, controls=rename_controls),
@@ -295,7 +304,7 @@ def MenuBar(story: Story):
             try:
                 ft.context.page.pop_dialog()
 
-                story_id = story.data.get('id')
+                story_id = story.id
                 delete_cloud = delete_from_cloud_switch.value and app.is_cloud_authed() == True
 
                 # Local delete first, so the UI doesn't wait on the network
@@ -334,12 +343,12 @@ def MenuBar(story: Story):
         )
 
         dlg = shad.Dialog(
-            title=f"Delete {story.data.get('title', 'Story')}?",
+            title=f"Delete {story.title}?",
             description="Are you sure you want to delete this story? This action cannot be undone!",
             content=delete_from_cloud_switch,
             actions=[
                 shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                shad.Button(f"Delete '{story.data.get('title', 'Story')}'", on_click=confirm_delete, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
+                shad.Button(f"Delete '{story.title}'", on_click=confirm_delete, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
             ],
         )
         ft.context.page.show_dialog(dlg)
@@ -351,20 +360,21 @@ def MenuBar(story: Story):
             await story.handle_export() 
         
 
-    def highlight(e: ft.Event[ft.GestureDetector]):
-        e.control.content.bgcolor = ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE)
-        e.control.update()
-
-    def unhighlight(e: ft.Event[ft.GestureDetector]):
-        e.control.content.bgcolor = None
-        e.control.update()
+    highlighting_menu_button, set_highlighting_menu_button = ft.use_state(False)
 
     # Create our menu bar with submenu items
     file_options = shad.ContextMenu(
         open_on_tap=True,
         content=ft.GestureDetector(
-            ft.Container(ft.Icon(ft.Icons.MENU_OUTLINED, ft.Colors.PRIMARY), border_radius=6, padding=8),
-            on_enter=highlight, on_exit=unhighlight, mouse_cursor=ft.MouseCursor.CLICK
+            ft.Container(
+                border_radius=6, 
+                padding=8,
+                bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_menu_button else None,
+                content=ft.Icon(ft.Icons.MENU_OUTLINED, ft.Colors.PRIMARY)
+            ),
+            on_enter=lambda: set_highlighting_menu_button(True), 
+            on_exit=lambda: set_highlighting_menu_button(False), 
+            mouse_cursor=ft.MouseCursor.CLICK
         ), 
         items=[      # The options shown inside of our button
             shad.MenuItem(
@@ -432,7 +442,7 @@ def MenuBar(story: Story):
                         ft.Icons.INFO_OUTLINED, color=ft.Colors.PRIMARY, scale=.5, 
                         tooltip=Tooltip("Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs")
                     ),
-                    app.cloud_setter,
+                    app.CloudButton(),
                     settings_button,   # Settings button
                 ], tight=True, spacing=0, )
             ]
@@ -451,7 +461,7 @@ def MenuBar(story: Story):
                 ft.Icons.INFO_OUTLINED, color=ft.Colors.PRIMARY, scale=.5, 
                 tooltip="Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs"
             ),
-            app.cloud_setter,
+            app.CloudButton(),
             settings_button,   # Settings button
         ]
     ) if page.platform.is_mobile() else None

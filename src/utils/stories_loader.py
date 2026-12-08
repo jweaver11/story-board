@@ -36,8 +36,8 @@ def load_stories(app):
                             break
 
                     # Our story title is the same as the folder
-                    story_title = story_data.get("title", file_path.replace(".json", ""))
-                    story_id = story_data.get("id", file_path.replace(".json", ""))
+                    story_title = story_data.get("title", "Untitled Story")
+                    story_id = story_data.get("id", "Invalid ID for Story")
                         
                     app.stories[story_id] = Story(**(story_data or {}))
                     break

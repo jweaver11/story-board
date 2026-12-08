@@ -2,6 +2,7 @@ import flet as ft
 from view_components.menu_bar import MenuBar
 from styles.colors import dark_gradient
 import flet_shadcn_ui as shad
+from contexts.contexts import AppContext
 
 
 
@@ -9,9 +10,8 @@ import flet_shadcn_ui as shad
 @ft.component
 def HomeView() -> ft.View: 
     ''' Creates a custom menu bar with new, open, and import new story buttons, and a create new story button in the middle'''
-    #from models.app import app
 
-    #menubar = MenuBar()
+    app = ft.use_context(AppContext)
 
 
     # Called when file -> new is clicked
@@ -26,10 +26,17 @@ def HomeView() -> ft.View:
             ''' Creates a new story with the given title '''
 
             title = story_title_field.value.strip()
-
-            #if app.create_new_story(title, ft.context.page, template=template.value) is None:
-                #return  # Title was invalid or already used. Keep the dialog open
+                        
+            if not title or not app.check_story_unique(title, None):
+                ft.context.page.show_dialog(shad.Toast(
+                    "Story title cannot be empty" if not title else f"A story named '{title}' already exists",
+                    variant=shad.ToastVariant.DESTRUCTIVE,
+                ))
+                return None
             ft.context.page.pop_dialog()
+            if app.create_story(title, template=template.value) is None:
+                return  # Title was invalid or already used. Keep the dialog open
+            
 
         # Create a reference to the text field so we can access its value
         story_title_field = shad.Input(
@@ -70,10 +77,12 @@ def HomeView() -> ft.View:
         ft.context.page.show_dialog(dlg)
 
 
+
     return ft.View(
         route="/",
         controls=[
-            #menubar,
+            MenuBar(),
+            
 
             # Row of workspaces rail to the left (None selected)
             ft.Container(

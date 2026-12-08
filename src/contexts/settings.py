@@ -19,7 +19,7 @@ from models.dataclasses.world_template import default_world_template_data
 from models.dataclasses.weapon_template import default_weapon_template_data
 from models.dataclasses.armor_template import default_armor_template_data
 from models.dataclasses.macguffin_template import default_macguffin_template_data
-from dataclasses import dataclass, field, asdict
+from dataclasses import dataclass, field, asdict, fields
 from contexts.constants import APP_DATA_PATH, SETTINGS_FILE_PATH
 import os
 import json
@@ -50,12 +50,14 @@ class Settings:
     rail_sort_method: str = "alphabetical"
 
     # Template settings for our various template widgets
-    character_template: dict = field(default_factory=default_character_template_data)
-    world_template: dict = field(default_factory=default_world_template_data)
-    item_template: dict = field(default_factory=default_item_template_data)
-    weapon_template: dict = field(default_factory=default_weapon_template_data)
-    armor_template: dict = field(default_factory=default_armor_template_data)
-    macguffin_template: dict = field(default_factory=default_macguffin_template_data)
+    templates: dict = field(default_factory=lambda: {
+        "character": default_character_template_data(),
+        "world": default_world_template_data(),
+        "item": default_item_template_data(),
+        "weapon": default_weapon_template_data(),
+        "armor": default_armor_template_data(),
+        "macguffin": default_macguffin_template_data()
+    })
 
     # New widget default colors and settings
     google_doc_color: str = "primary"
@@ -107,9 +109,15 @@ class Settings:
 
         try:
             os.makedirs(APP_DATA_PATH, exist_ok=True)
+
+            settings_data = {
+                field.name: getattr(self, field.name)
+                for field in fields(self)
+            }
+
             # Save the data to the file (creates file if doesnt exist)
             with open(SETTINGS_FILE_PATH, "w", encoding='utf-8') as f:   
-                json.dump(asdict(self), f, indent=4)   # asdict() strips observable bookkeeping, unlike self.__dict__
+                json.dump(settings_data, f, indent=4)   # asdict() strips observable bookkeeping, unlike self.__dict__
         
         except Exception as e:
             print(f"Error saving settings to {SETTINGS_FILE_PATH}: {e}")
