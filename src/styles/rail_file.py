@@ -15,6 +15,42 @@ from styles.text_styles import ContextMenuTextStyle
 @ft.component
 def RailFile(widget: Widget):
 
+    
+    # Called when this item is right clicked
+    def get_menu_options() -> list[ft.Control]:
+        ''' Pops open a column of the menu options for this tree view item'''
+
+    
+
+
+        return [
+            ft.Row([ft.Text(f"{widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            ColorPopover(widget),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, widget.color, size=20), 
+                content="Rename", 
+                on_click=rename_clicked, 
+            ),   
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), content="Delete", 
+                on_click=widget.delete_clicked, close_on_click=True, 
+            ),   
+        ]
+
+    async def rename_clicked(e=None):
+        set_renaming(True)
+        await edit_title_tf.focus()
+
+    async def rename(e=None):
+        set_renaming(True)
+        await widget.submit_rename(new_name=edit_title_tf.value)
+
+    # State variables
+    highlighting, set_highlighting = ft.use_state(False)    # If we're highlighting this rail file
+    renaming, set_renaming = ft.use_state(False)    # If we're renaming this rail file
+
     # Set our widget reference and tag
     tag = widget.tag
 
@@ -31,59 +67,23 @@ def RailFile(widget: Widget):
     # Get icon color from widget data if it exists
     icon_color = widget.color
 
-    
-    # Called when this item is right clicked
-    def get_menu_options() -> list[ft.Control]:
-        ''' Pops open a column of the menu options for this tree view item'''
-
-        async def handle_rename(e=None):
-            pass
-            #edit_title_tf.visible = True
-            #title_text.visible = False
-            #update()
-            #await edit_title_tf.focus()
-
-
-        return [
-            ft.Row([ft.Text(f"{widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-            ColorPopover(widget),
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, widget.color, size=20), 
-                content="Rename", 
-                on_click=handle_rename, 
-            ),   
-             
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), content="Delete", 
-                on_click=widget.delete_clicked, close_on_click=True, 
-            ),   
-        ]
-
         
     leading_control = ft.Icon(icon, color=icon_color, margin=ft.Margin.only(left=6))
 
-    def hide_edit_title_tf(e=None):
-        edit_title_tf.visible = False
-        title_text.visible = True
-        #update()
-
     edit_title_tf = ft.TextField(
         value=widget.title,
-        visible=False, expand=True,
-        on_blur=hide_edit_title_tf,
-        on_submit=widget.submit_rename,
+        expand=True,
+        autofocus=True, 
+        visible=renaming, 
+        on_blur=lambda: set_renaming(False),
+        on_submit=rename,
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         dense=True, capitalization=ft.TextCapitalization.SENTENCES,
     )
 
-    title_text = ft.Text(widget.title, style=text_style, expand=True, overflow=ft.TextOverflow.ELLIPSIS)
+    title_text = ft.Text(widget.title, style=text_style, expand=True, overflow=ft.TextOverflow.ELLIPSIS, visible=not renaming)
 
-    
-
-    highlighting, set_highlighting = ft.use_state(False)
     context_menu = shad.ContextMenu(   # CM for opening menu when right clicking title of expansion tile
         HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT)),
         items=get_menu_options(),
@@ -95,7 +95,7 @@ def RailFile(widget: Widget):
     return ft.GestureDetector(
         on_enter=lambda: set_highlighting(True),
         on_exit=lambda: set_highlighting(False),
-        #on_tap = widget.show_widget,
+        on_tap = widget.story.show_widget(widget.id),
         mouse_cursor = ft.MouseCursor.CLICK,
         content=ft.Draggable( 
             group="widgets",
@@ -115,12 +115,12 @@ def RailFile(widget: Widget):
                         context_menu
                     ], spacing=6),
                     border_radius=4,
-                    on_click=widget.show_widget,
+                    on_click=lambda: widget.story.show_widget(widget.id),
                     padding=ft.Padding.symmetric(vertical=2),
                     bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting else None
                 ),
                 items=get_menu_options(),
-                open_on_long_press=True if ft.context.page.platform.is_mobile() else False, 
+                #open_on_long_press=True if ft.context.page.platform.is_mobile() else False, 
             ),
             
         )
@@ -130,6 +130,7 @@ def RailFile(widget: Widget):
 def ColorPopover(widget):
 
     open, set_open = ft.use_state(False)
+
     return shad.Popover(
         shad.MenuItem(
             leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, widget.color, size=20),

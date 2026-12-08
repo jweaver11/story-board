@@ -135,6 +135,7 @@ def load_directory_controls(
 
                 # Create the file item
                 file = RailFile(widget)       
+
                 sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
                 file.data = sort_data
 

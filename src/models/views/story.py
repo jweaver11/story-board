@@ -19,31 +19,42 @@ import flet_shadcn_ui as shad
 from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
 from dataclasses import dataclass, field, fields
 from contexts.contexts import AppContext, SettingsContext
+from utils.delete_file import delete_file
 
-
+@ft.observable
+@dataclass
+class Folder:
+    name: str
+    expanded: True
+    #color: app.settings.get('story', {}).get('default_folder_color', "primary")
+    color: str = "primary"
+    created_at: float = field(default_factory=lambda: time.time())
+    notes: str = ""
 
 @ft.observable
 @dataclass
 class Story:   
-
+ 
     title: str
     tag: str = "story"
-    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))  
     route: str = None
-    
+
+    # The template used for this story, and if we have created its content yet
     template: str = "blank"
     template_created: bool = False
 
+    # This list of widgets in the workspace for our tabs system, and which widget is active
     visible_widgets: list = field(default_factory=lambda: [])
     workspace_selected_index: int = 0
 
+    # Our list of widgets and folders contained in the story
     widgets: dict = field(default_factory=lambda: {})
     folders: dict = field(default_factory=lambda: {})
 
     # Give us our paths based on the id after object creation
     def __post_init__(self):
         self.route = f"stories/{self.id}"
-        #print("Set story route to: ", self.route)
         if not self.template_created:
             ft.context.page.run_task(self.create_template_content)
         
@@ -57,22 +68,6 @@ class Story:
     # Returns our filename for comparison or file saving purposes (title+tag+id)
     def get_filename(self) -> str:
         return "metadata.json"
-    
-    # Updates data for this widget and marks it as dirty for the next file save
-    def update_data(self, **kwargs):
-        
-        # Allow updating of nested dicts without overriding the entire dict
-        def _merge_data(target: dict, updates: dict):
-            for key, value in updates.items():
-                current_value = target.get(key)
-                if isinstance(current_value, dict) and isinstance(value, dict):
-                    _merge_data(current_value, value)
-                else:
-                    target[key] = value
-
-        _merge_data(self.data, kwargs)  # Merge the new data into the existing data
-
-        #ft.context.page.run_task(self.save_file)  # Save the updated data to the file
 
     # Called whenever there are changes in our data that need to be saved
     async def save_file(self):
@@ -108,12 +103,11 @@ class Story:
     def set_active_widget_id(self, widget_id: str):
         self.active_widget_id = widget_id
 
-    def get_active_widget(self) -> ft.Control:
-        return self.get_widget_by_id(self.active_widget_id)
-
     # Creates our template content based on the selected template
     async def create_template_content(self):
         return
+        if self.template_created:
+            return
         match self.template:
             case "blank":   # None. Stories that are loaded (not just created) run this, so their content remains empty/unchanged
                 summary = await self.create_widget("Summary", "manuscript", update=False)
@@ -192,6 +186,46 @@ class Story:
             print(f"Error creating folder: {e}")
 
         self.unblock_page()
+
+    async def delete_widget(self, widget_id: str):
+        ''' Deletes a widget from our story '''
+
+        if widget_id not in self.widgets:
+            return
+
+        widget = self.widgets.get(widget_id)
+        if not widget:
+            return
+
+        if await self.delete_file(widget.get_filename()):
+            widget = self.widgets.pop(widget_id, None)
+        if widget_id in self.visible_widgets:
+            self.visible_widgets.remove(widget_id)
+
+  
+
+    
+        
+    # Called to show the widget in the workspace
+    async def show_widget(self, widget_id: str):
+        ''' Shows this widget in the workspace if it is hidden '''
+
+        # Saves any widget on screen that requires to be on page for saving
+            #await self.story.workspace.save_active_widget() 
+
+        # Already showing, return early
+        if widget_id in self.visible_widgets:
+            # TODO: Focus widget tab here
+            for i, w_id in enumerate(self.visible_widgets):
+                if w_id == widget_id:
+                    self.workspace_selected_index = i
+                    return
+            return
+
+        # Add the new widget id to the list and focus it
+        self.visible_widgets.append(widget_id)
+        self.workspace_selected_index = len(self.visible_widgets) - 1
+
         
     # Called when deleting a folder/folder from our story
     def delete_folder(self, full_path: str):
@@ -347,9 +381,9 @@ class Story:
 
 
     # Wrapper function to call save widgets to file every 5 minutes
-    async def _periodic_save_widget(self):
+    async def save_widgets(self):
         '''Runs our periodic task every 5 minutes until this view unmounts.'''
-        return
+        
         while self._periodic_worker_running:
             
             # Save dirty widgets every 5 minutes 
@@ -358,7 +392,13 @@ class Story:
                     break
                 await asyncio.sleep(1)
 
-            await app.save_current_story()
+            # Save the open widgets
+            for w_id in self.visible_widgets:
+                widget = self.widgets.get(w_id)
+                if widget:
+                    await widget.save_file()
+
+        
 
     def did_mount(self):        
 
@@ -368,6 +408,17 @@ class Story:
     def will_unmount(self):
         # Stop the periodic worker when this view leaves the page.
         self._periodic_worker_running = False
+
+    def load_folders(self):
+        return
+        self.card_data = [
+            Card(**card) if isinstance(card, dict) else card
+            for card in self.card_data
+        ]
+        self.folders = {
+            folder.path: folder
+            for folder in self.card_data
+        }
 
     # Called on story startup to load all our content objects
     def load_widgets(self):
@@ -408,9 +459,7 @@ class Story:
                         widget = self.widget_builder(tag)(
                             title=title, 
                             directory_path=directory_path, 
-                            #story=self, 
-                            #data=widget_data, 
-                            #is_new=False
+                            story=self, 
                         )
 
                         if widget is not None and id != "":
@@ -597,7 +646,7 @@ class Story:
                 return GoogleDoc
             case _:
                 print("Invalid widget tag: " + tag)
-                return None
+                return Template
         
     # Called to create a new widget based on tag (document, note, character, etc)
     async def create_widget(self, title: str, tag: str, directory_path: str=None, data: dict={}, update: bool=True) -> ft.Control:
@@ -627,16 +676,12 @@ class Story:
         widget = self.widget_builder(tag)(
             title=title, 
             directory_path=directory_path, 
-            #story=self, 
-            #data=data, 
-            #is_new=True
+            story=self, 
         )
 
         if not widget:
             print("Error creating widget")
             return
-
-        
 
         # For google doc, make sure creates in cloud before proceeding. 
         if widget and widget.tag == 'google_doc':
@@ -666,78 +711,6 @@ class Story:
         return widget
 
 
-    def rebuild_widget(self, widget) -> ft.Control:
-        ''' Delcares the widget as a new object to refresh its page reference. '''
-        
-        title = widget.data.get('title', 'Untitled Widget')
-        directory_path = widget.data.get('directory_path', self.content_directory_path)
-        tag = widget.data.get('tag', None)
-        data = widget.data
-        is_new = widget.is_new
-
-        new_widget = self.widget_builder(tag)(
-            title=title, 
-            directory_path=directory_path, 
-            story=self, 
-            data=data, 
-            is_new=is_new
-        )
-
-        if not new_widget:
-            print("Error rebuilding widget: " + title)
-            return
-
-        self.widgets[new_widget.data.get('id')] = new_widget
-
-        return new_widget
-
-    # Blocks the page from interacting while intense loading is being done
-    def block_page(self, e=None):
-        #return
-        self.blocker.visible = True
-        self.blocker.update()
-
-    # Unblocks page interactions
-    def unblock_page(self, e=None):
-        #return
-        self.blocker.visible = False
-        self.blocker.update()
-
-    # Opens the context menu at the specified position
-    def open_context_menu(self, menu_items: list=[]):
-
-        # Show the context menu and its closer, and adjust the position based on the context_menu_position
-        self.context_menu.visible = True
-        self.context_menu_closer.visible = True
-        self.context_menu.left = self.context_menu_position.x
-        self.context_menu.top = self.context_menu_position.y
-
-        # Clamp the position to ensure the context menu stays within the viewport
-        self.context_menu.left = min(self.context_menu.left, ft.context.page.width - MAX_CONTEXT_MENU_WIDTH)
-        self.context_menu.top = min(self.context_menu.top, ft.context.page.height - MAX_CONTEXT_MENU_HEIGHT)
-        
-        # Build the content based on the passed in items
-        self.context_menu.content = ft.Column(
-            controls=menu_items,
-            spacing=0,
-            #scroll=ft.ScrollMode.AUTO, 
-            tight=True,
-            
-        )
-
-        # Apply the changes
-        self.context_menu.update()
-        self.context_menu_closer.update()
-        
-       
-
-    # Close the menu
-    def close_context_menu(self, e=None):
-        self.context_menu.visible = False
-        self.context_menu_closer.visible = False
-        self.context_menu.update()
-        self.context_menu_closer.update()
-
 @ft.component
 def StoryView(story: Story) -> ft.View:
     ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
@@ -752,7 +725,9 @@ def StoryView(story: Story) -> ft.View:
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
 
+    story.load_folders()
     story.load_widgets()
+    
 
 
     # Set our specific event to detect keyboard events for the story

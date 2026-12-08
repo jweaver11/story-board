@@ -19,6 +19,7 @@ import time
 import flet_shadcn_ui as shad
 from utils.safe_string_checker import return_safe_name
 from dataclasses import dataclass, field, fields, asdict, is_dataclass
+from utils.delete_file import delete_file
 
 
 @ft.observable
@@ -27,6 +28,7 @@ class Widget:
 
     title: str
     directory_path: str
+    story: Story    # Phase out?
     tag: str
 
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -85,28 +87,8 @@ class Widget:
         self.description_tf: TextField      # Description of this widget textfield. Mostly used in sidebar, but can be used in body
         self.iv: ft.InteractiveViewer = None
 
-    # Updates data for this widget and marks it as dirty for the next file save
-    def update_data(self, **kwargs):
-        return
-        
-        # Allow updating of nested dicts without overriding the entire dict
-        def _merge_data(target: dict, updates: dict):
-            for key, value in updates.items():
-                current_value = target.get(key)
-                if isinstance(current_value, dict) and isinstance(value, dict):
-                    _merge_data(current_value, value)
-                else:
-                    target[key] = value
 
-        _merge_data(self.data, kwargs)  # Merge the new data into the existing data
-
-        # Mark widget as dirty for file write
-        if self.needs_file_write == False:
-            self.needs_file_write = True
-
-    # Returns our filename for comparison or file saving purposes (title+tag+id)
-    def get_filename(self) -> str:
-        return f"{str(self.tag).replace('_', ' ').title()} {return_safe_name(self.title)}.json"
+    
 
     # Writes our current data to the correct json file if we are dirty
     async def save_file(self):
@@ -135,35 +117,29 @@ class Widget:
                 print(f"Error saving widget {self.title} to file: {e}")
             finally:
                 self.dirty = False
-            
-    # Called when moving widget files
-    async def delete_file(self) -> bool:
-        ''' Deletes our widget's json file from the directory '''
 
-        try:
+    async def rename(self, new_name: str):
+        # Called when submitting our textfield.
+        ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''   
+        ft.context.page.pop_dialog()
 
-            # File path to save our json data to
-            old_file_path = os.path.join(self.data.get('directory_path'), f"{self.get_filename()}")
-
-            # Delete the file if it exists
-            if os.path.exists(old_file_path):
-                os.remove(old_file_path)
-                return True 
-            else:
-                print(f"File {old_file_path} does not exist, cannot delete.")
-                return False
-
-        # Handle errors
-        except Exception as e:
-            print(f"Error deleting file {old_file_path}: {e}")
-            return False
+        # Check no widgets of that type and directory path with the new name exist
+        for widget in self.story.widgets.values():
+            if widget.get_filename() == self.get_filename(test_title=new_name):
+                ft.context.page.show_dialog(shad.Toast(f"A widget with the name '{new_name}' already exists in the current folder.", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
+        
+        # If we delete the old file successfully, update the title and save to new file
+        if await delete_file(self.get_filename()):
+            self.title = new_name
+            await self.save_file()  # Force a file save to its new home straight away
         
     def is_name_free(self, title: str, directory: str) -> bool:
         ''' True if no other widget with our tag and this safe title lives in the directory (same filename). Shows a toast if not '''
         from utils.check_unique import check_widget_unique
-        if check_widget_unique(self.story, title, self.data.get('id'), self.data.get('tag'), directory):
+        if check_widget_unique(self.story, title, self.id, self.tag, directory):
             return True
-        tag = str(self.data.get('tag', 'widget')).replace('_', ' ')
+        tag = str(self.tag).replace('_', ' ')
         ft.context.page.show_dialog(shad.Toast(f"A {tag} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
         return False
 
@@ -220,21 +196,6 @@ class Widget:
             }
         })
 
-    # Handle panning the iv on load if we have one
-    async def transform_iv(self):
-        if not self.iv:
-            return
-        try:
-            await self.iv.zoom(self.data.get('interactive_viewer', {}).get('scale', 1.0))
-            await self.iv.pan(
-                self.data.get('interactive_viewer', {}).get('translation_x', 0),
-                self.data.get('interactive_viewer', {}).get('translation_y', 0)
-            )
-            self.iv.update()
-        except Exception as e:
-            return
-            print("Error transforming IV:", e)
-
     # Adjust our sidebars size if visible whenever we resize
     async def _set_sidebar_size(self):
         if self.data.get('show_sidebar', False) == True:
@@ -283,21 +244,7 @@ class Widget:
         self.sidebar.update()
     
 
-    # Called to show the widget in the workspace
-    async def show_widget(self, e=None):
-        ''' Shows this widget in the workspace if it is hidden '''
-
-        # Saves any widget on screen that requires to be on page for saving
-        await self.story.workspace.save_active_widget() 
-
-        # If we're already in the workspace, focus our tab
-        if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-            await self.story.workspace.focus_widget(self.data.get('id'))
-            self.story.set_active_widget_id(self.data.get('id'))
-            return
-
-        await self.story.workspace.add_widget_to_workspace(self)  # Adds ourselves to the workspace and focus our tab
-        self.story.set_active_widget_id(self.data.get('id'))
+    
        
     # Called to hide the widget from the workspace
     async def hide_widget(self, e=None):
@@ -313,53 +260,8 @@ class Widget:
                 #if self.data.get('tag', '') == "canvas_board":
                     #self.canvases_list.clear()  # Remove stale canvas references
             await self.story.workspace.remove_widget_from_workspace(self)
-        
-
-    # Called when right clicking our tab
-    def get_menu_options(self) -> list[ft.Control]:
-
-        async def close_tab(e=None):
-            await self.hide_widget()
-
-        # Color, rename, close_tab
-        return [
-            
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('color', 'primary'), size=20), 
-                content="Color",
-                items=self.get_color_options(),
-                close_on_click=True, 
-                trailing=ft.Icons.ARROW_RIGHT
-            ),   
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.CLOSE_ROUNDED, ft.Colors.ERROR, size=20), 
-                content="Close Tab",
-                on_click=close_tab,
-            ),   
-            
-        ]
     
-    # Called when submitting our textfield.
-    async def submit_rename(self, e: ft.Event[ft.TextField]=None, new_name: str=""):
-        ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''   
-        if new_name:
-            name = new_name.strip()
-        else:
-            name = e.control.value.strip()
-        #name = e.control.value.strip()
-        if not self.is_name_free(name, self.data.get('directory_path')):
-            return
-        # Update our live title, and associated data
-        if await self.delete_file():
-            self.update_data(**{'title': name})   # Update our data with the new title and key
-            await self.save_file()  # Force a file save
-                    
-            self.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the name change
-
-            if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-                await self.story.workspace.update_widget_tab_title(self.data.get('index'), self.data.get('title'))  # Update the title of the tab in the workspace if we're visible
-        
-        ft.context.page.pop_dialog()
+    
         
     
     def get_color_options(self) -> list[ft.Control]:
@@ -373,7 +275,7 @@ class Widget:
             color_controls.append(
                 shad.MenuItem(
                     content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                    on_click=lambda e: self.__setattr__('color', e.control.data), close_on_click=True, data=color,
+                    on_click=lambda e: self.__setattr__('color', e.control.data), data=color,
                 )
             )
 
