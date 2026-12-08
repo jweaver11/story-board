@@ -8,7 +8,6 @@ from copy import deepcopy
 import flet as ft
 import flet_shadcn_ui as shad
 
-from models.app import app
 from models.dataclasses.templates import get_template
 from models.views.story import Story
 from models.widget import Widget
@@ -38,15 +37,15 @@ class Template(Widget):
 
         if self.is_new:
             tag = data.get('tag', 'character')
-            section_data = deepcopy(get_template(app.settings, tag))
+            #section_data = deepcopy(get_template(app.settings, tag))
             self.data.update({
                 'tag': tag,
-                'color': app.settings.get('widget_defaults', {}).get(tag, {}).get('color', 'primary'),
+                #'color': app.settings.get('widget_defaults', {}).get(tag, {}).get('color', 'primary'),
 
                 'images': ["", "", "", "", ""],     # Images of this template (up to 5)
                 'selected_index': 0,                # Index of the currently selected tab in the template widget
 
-                'section_data': section_data,       # Data of our template broken into sections
+                #'section_data': section_data,       # Data of our template broken into sections
             })
 
 

@@ -11,7 +11,8 @@ def _key(text: str) -> str:
 
 def check_story_unique(title: str, id: str) -> bool:
     ''' True if no other story (loaded or already on disk) would use the same safe directory name '''
-    from models.app import app
+    #from models.app import app
+    return
 
     new_key = _key(title)
     if not new_key:

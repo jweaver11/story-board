@@ -7,7 +7,6 @@ from google.auth.exceptions import RefreshError, TransportError
 from googleapiclient.errors import HttpError
 from models.views.story import Story
 from models.widget import Widget
-from models.app import app
 from utils import google_drive
 import webbrowser
 import flet_shadcn_ui as shad
@@ -31,12 +30,13 @@ class GoogleDoc(Widget):
         if self.is_new == True:
             self.data.update({ 
                 'tag': "google_doc", 
-                'color': app.settings.get('widget_defaults', {}).get('google_doc', {}).get('color', 'primary'),
+                #'color': app.settings.get('widget_defaults', {}).get('google_doc', {}).get('color', 'primary'),
                 'visible': False,
             })
 
     # Overwrite rename so we can only do it when authed
     async def submit_rename(self, e: ft.Event[ft.TextField]):
+        return
 
         # Make sure we're authenticated
         if not app.is_cloud_authed():
@@ -61,6 +61,7 @@ class GoogleDoc(Widget):
 
     # Overwrite delete so we can only do it when authed
     async def delete_clicked(self, e=None):
+        return
         if not app.is_cloud_authed():
             ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {self.data.get('title', '')}", variant=shad.ToastVariant.DESTRUCTIVE))
             return
@@ -107,6 +108,7 @@ class GoogleDoc(Widget):
         if not self.is_name_free(self.data.get('title', ''), new_directory):
             return False
 
+        return
         if not app.is_cloud_authed():
             ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to move {self.data.get('title', '')}", variant=shad.ToastVariant.DESTRUCTIVE))
             return False

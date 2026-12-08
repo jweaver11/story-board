@@ -1,11 +1,13 @@
 import flet as ft
 import asyncio
 import flet_shadcn_ui as shad
+from contexts.contexts import AppContext
 
-
-def create_welcome_view(page: ft.Page) -> ft.View:
+@ft.component
+def WelcomeView(page: ft.Page) -> ft.View:
     ''' Creates a loading view to be shown while the app is initializing '''
-    from models.app import app
+
+    app = ft.use_context(AppContext)
 
     async def run_tutorial(e):
         ''' Save that we have launched the app before, and route to the tutorial '''

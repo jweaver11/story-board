@@ -1,7 +1,6 @@
 """Kanban board widget."""
 
 import uuid
-from models.app import app
 import flet as ft
 import flet_shadcn_ui as shad
 import asyncio
@@ -24,7 +23,7 @@ class Kanban(Widget):
         if self.is_new:
             self.data.update({
                 'tag': "kanban",
-                'color': app.settings.get('widget_defaults', {}).get('kanban', {}).get('color', 'primary'),
+                #'color': app.settings.get('widget_defaults', {}).get('kanban', {}).get('color', 'primary'),
                 'board_data': [
                     {
                         'column_title': '', 

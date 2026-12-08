@@ -15,7 +15,6 @@ from styles.snack_bar import SnackBar
 from models.dataclasses.canvas_state import State
 import flet.canvas as cv
 import math
-from models.app import app
 import json
 import base64
 from io import BytesIO
@@ -70,14 +69,14 @@ class Map(Widget):
             self.data.update({
                 # Widget data
                 'tag': "map", 
-                'color': app.settings.get('widget_defaults', {}).get('map', {}).get('color'),
+                #'color': app.settings.get('widget_defaults', {}).get('map', {}).get('color'),
                 'show_sidebar': True,
 
                 # Info about the map
                 #'locked': app.settings.get('widget_defaults', {}).get('map', {}).get('locked'),      # Whether we're in draw mode or not
                 'locked': False,    # TODO: These are flipped
-                'background_image': app.settings.get('widget_defaults', {}).get('map', {}).get('background_image'),    # The background image of the map
-                'background_color': app.settings.get('widget_defaults', {}).get('map', {}).get('background_color'),
+                #'background_image': app.settings.get('widget_defaults', {}).get('map', {}).get('background_image'),    # The background image of the map
+                #'background_color': app.settings.get('widget_defaults', {}).get('map', {}).get('background_color'),
 
                 'lore': list(),     # List of lores [{'label': "Lore Label", 'content': "Lore Content"}]
                 'history': list(),      # List of histories  [{'label': "History Label", 'content': "History Content"}]
@@ -107,7 +106,7 @@ class Map(Widget):
         self.map_width = self.data.get('width', MAP_WIDTH)
         self.map_height = self.data.get('height', MAP_HEIGHT)
         self.manipulating_shape = False     # Whether we're currently manipulating a shape or not, so we know whether to update our active path or not when dragging
-        self.current_path = cv.Path(elements=[], paint=ft.Paint(**app.settings.get('paint_settings', {})))
+        #self.current_path = cv.Path(elements=[], paint=ft.Paint(**app.settings.get('paint_settings', {})))
         self.active_tool: CanvasShape                    # The active shape being added if we're using a tool
 
         # The canvas we draw on and the stack that holds our location controls
@@ -393,6 +392,7 @@ class Map(Widget):
 
     # Updates any live text tools if we changed a setting that would affect it
     def update_tool_preview(self):
+        return
         canvas_settings = app.settings.get('canvas_settings', {}).copy()
         paint_settings = app.settings.get('paint_settings', {}).copy()
         text_settings = app.settings.get('text_settings', {}).copy()
@@ -434,6 +434,7 @@ class Map(Widget):
 
     # Handles all tap events on the canvas and decides how to handle them based on the current control mode
     async def handle_tap(self, e: ft.TapEvent):
+        return
 
         if self.data.get('locked', False):
             control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
@@ -456,6 +457,7 @@ class Map(Widget):
 
     # Handles all pan start events
     async def handle_pan_start(self, e: ft.DragStartEvent):
+        return
         if not self.data.get('locked', False):
             return
         control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
@@ -471,6 +473,7 @@ class Map(Widget):
 
     # Handles all pan update events
     async def handle_pan_update(self, e: ft.DragUpdateEvent):
+        return
         if not self.data.get('locked', False):
             return
 
@@ -488,6 +491,7 @@ class Map(Widget):
             
     # Handles all pan end events
     async def handle_pan_end(self, e: ft.DragEndEvent):
+        return
         if not self.data.get('locked', False):
             return
         control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
@@ -503,6 +507,7 @@ class Map(Widget):
 
     # Tap event for adding a circular point to the canvas using our paint settings
     async def add_point(self, e: ft.TapEvent):
+        return
         canvas: cv.Canvas = self.canvas
         await drawing.draw_point(canvas, e.local_position)
         self.current_path = cv.Points(
@@ -513,6 +518,7 @@ class Map(Widget):
 
 
     async def fill_tool(self, e: ft.TapEvent):
+        return
         if not self.data.get('locked'):
             return
         # Parse any app color format we may get into a Pillow RGBA tuple.
@@ -813,6 +819,7 @@ class Map(Widget):
 
     # Tap event for adding a tool to the canvas
     async def add_shape(self, e: ft.TapEvent):
+        return
 
         if not self.data.get('locked'):
             return
@@ -840,6 +847,7 @@ class Map(Widget):
 
     # Adds our canvas shape (text) control to our stack oto start controlling
     async def add_text(self, e: ft.DragStartEvent):
+        return
         
         # If we are currently manipulating one shape, paint it to the canvas
         if self.state.manipulating_shape:
@@ -863,6 +871,7 @@ class Map(Widget):
 
     # Sets our mouse cursor on hovering for feedback, depending on drawing or using tool
     def set_mouse_cursor(self, update: bool=True):
+        return
 
 
         # For setting the standard cursor
@@ -936,6 +945,7 @@ class Map(Widget):
 
     # Saves any changes to the current layer canvas to its png file, and returns the bytes if other functions need it
     async def save_canvas(self, canvas: cv.Canvas) -> bytes:
+        return
         if not canvas.visible:
             return None
 

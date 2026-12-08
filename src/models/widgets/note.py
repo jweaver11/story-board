@@ -3,7 +3,6 @@
 import flet as ft
 from models.views.story import Story
 from models.widget import Widget
-from models.app import app
 from styles.text_fields import TextField, UnderlinedTextField, NoLabelTextField
 import asyncio
 from styles.colors import colors
@@ -29,9 +28,9 @@ class Note(Widget):
         if self.is_new == True:
             self.data.update({ 
                 'tag': "note", 
-                'color': app.settings.get('widget_defaults', {}).get('note', {}).get('color'),
+                #'color': app.settings.get('widget_defaults', {}).get('note', {}).get('color'),
 
-                'card_size': app.settings.get('widget_defaults', {}).get('note', {}).get('card_size'),
+                #'card_size': app.settings.get('widget_defaults', {}).get('note', {}).get('card_size'),
 
                 # Note card data. Stored as list so we can duplicate labels
                 'card_data': [ 

@@ -24,10 +24,7 @@ from contexts.constants import APP_DATA_PATH, SETTINGS_FILE_PATH
 import os
 import json
 
-from models.views.story import Story, StoryView
-from models.views.home import HomeView
-from models.views.loading import LoadingView
-from models.views.saving_to_cloud import SavingToCloudView
+from models.views.story import Story
 
 @ft.observable
 @dataclass
@@ -41,6 +38,8 @@ class Settings:
     window_maximized: bool = True
     page_width: int = 0
     page_height: int = 0
+    page_left: int = 0
+    page_top: int = 0
     theme_mode: str = "dark"
     theme_color: str = "#A0CAFD"
 
@@ -115,11 +114,12 @@ class Settings:
         except Exception as e:
             print(f"Error saving settings to {SETTINGS_FILE_PATH}: {e}")
 
-
+    def set_tree_view_width(self, width: int):
+        self.tree_view_rail_width = width
 
 def show_settings(page: ft.Page, story: Story=None):
     ''' Returns our settings dialog '''
-    from models.app import app
+    return
 
     def update_data(**kwargs):
         nonlocal data
@@ -1165,7 +1165,6 @@ def show_settings(page: ft.Page, story: Story=None):
         ], spacing=20, scroll=ft.ScrollMode.AUTO, expand=True, alignment=ft.MainAxisAlignment.START,)
 
     def load_cloud_settings():
-        from models.app import app
         from utils import google_drive
 
         

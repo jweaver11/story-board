@@ -16,13 +16,14 @@ from contexts.constants import APP_DATA_PATH
 from dataclasses import dataclass, field
 from utils.context_loader import load_settings
 from utils.stories_loader import load_stories
-from views.home import HomeView
-from views.loading import LoadingView
-from views.pulling_from_cloud import PullingFromCloudView
-from views.pushing_to_cloud import PushingToCloudView
-from views.saving_to_cloud import SavingToCloudView
+from models.views.home import HomeView
+from models.views.loading import LoadingView
+from models.views.pulling_from_cloud import PullingFromCloudView
+from models.views.pushing_to_cloud import PushingToCloudView
+from models.views.saving_to_cloud import SavingToCloudView
 from utils.configure_page import configure_page
-from views.story import StoryView
+from models.views.story import StoryView
+from models.views.welcome import WelcomeView
 from contexts.contexts import AppContext, SettingsContext, StoryContext
 
 
@@ -37,14 +38,7 @@ class App:
 
     # Constructor
     def __init__(self):
-
-        # Dictionary to store all stories by their ID
-        self.stories = {}
-        self.ignore_settings_change = True  # Ignore settings changes when page is loading itself and saving incorrect changes
-
-        # Controls that the app uses for reference or other parts of the program use
-        
-
+    
         # Cloud controls
         self.cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=False)  # Progress bar to indicate cloud operations (e.g., push/pull)
 
@@ -70,11 +64,15 @@ class App:
         ], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
 
         # Set the initial state of the cloud button based on authentication status
-        self.reload_cloud_button(False)
+        #self.reload_cloud_button(False)
 
     def is_cloud_authed(self) -> bool:
         ''' Returns True if the app is authenticated with the cloud (Google Drive) '''
         return google_drive.is_authenticated()
+
+    def get_story(self, story_id: str) -> Story:
+        ''' Returns the story with the given ID if it exists '''
+        return self.stories.get(story_id)
 
     def get_active_story(self) -> Story:
         ''' Returns the currently active story if there is one'''
@@ -407,7 +405,7 @@ def StoryRoute() -> ft.View:
     current_route = ft.context.page.route
     app = ft.use_context(AppContext)
     story_id = current_route.split("/")[-1]  
-    story, _ = ft.use_state(app.stories.get(story_id))
+    story, _ = ft.use_state(app.get_story(story_id))
     story = ft.use_memo(lambda: app.stories.get(story_id), dependencies=[story_id])
 
     # See where the story exists in the apps dictionary, and return its view
@@ -428,6 +426,7 @@ def build_router():
     return ft.Router(
         [
             ft.Route(index=True, component=HomeView),
+            #ft.Route("welcome", component=WelcomeView),
             ft.Route("loading", component=LoadingView),
             #ft.Route("settings", component=SettingsView),
             ft.Route("pulling_from_cloud", component=PullingFromCloudView),
@@ -451,7 +450,7 @@ def AppView() -> list[ft.Control]:
 
     # Load our stories into the app dict, and configure the page
     def _initialize():
-        load_stories(app)  # Load all stories based on the current settings
+        #load_stories(app)  # Load all stories based on the current settings
         configure_page(app, settings, page)  # Will load last route based on settings
         
 

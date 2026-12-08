@@ -10,7 +10,8 @@ LAST_TUTORIAL_STEP = 23
 
 
 def run_tutorial(story) -> list[ft.Control]:
-    from models.app import app
+    #from models.app import app
+    return
 
     # Removes the tutorial story's content if it existed previously
     async def delete_content(update: bool=True):

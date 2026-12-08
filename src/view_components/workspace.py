@@ -6,7 +6,6 @@ Overtop that, we append our drag targets when we start dragging a widget (tab). 
 '''
 
 import flet as ft
-from models.app import app
 from models.views.story import Story
 from models.widget import Widget
 import json
@@ -23,6 +22,7 @@ from styles.icons import all_icons
 
 
 # Our workspace object that is stored in our story object
+@ft.component
 class Workspace(ft.Container):
     # Constructor
     def __init__(self, story: Story):

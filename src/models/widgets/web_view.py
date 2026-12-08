@@ -3,7 +3,6 @@
 import flet as ft
 from models.views.story import Story
 from models.widget import Widget
-from models.app import app
 from styles.text_fields import TextField
 import asyncio
 from models.dataclasses.item_template import default_item_template_data
@@ -30,7 +29,7 @@ class WebView(Widget):
             self.data.update({
                 # Widget data
                 'tag': "web_view",             # Tag to identify what type of object this is
-                'color': app.settings.get('widget_defaults', {}).get('web_view', {}).get('color'),
+                #'color': app.settings.get('widget_defaults', {}).get('web_view', {}).get('color'),
 
                 'url': 'https://www.google.com'
             },

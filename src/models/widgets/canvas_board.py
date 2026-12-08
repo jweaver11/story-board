@@ -5,7 +5,6 @@ Class for showing all our characters laidd out in a family tree view.
 import flet as ft
 from models.widget import Widget
 from models.views.story import Story
-from models.app import app
 import flet.canvas as cv
 from models.dataclasses.canvas_state import State
 import math
@@ -43,7 +42,7 @@ class CanvasBoard(Widget):
         if self.is_new == True:
             self.data.update({
                 'tag': "canvas_board",
-                'color': app.settings.get('widget_defaults', {}).get('canvas_board', {}).get('color'),
+                #'color': app.settings.get('widget_defaults', {}).get('canvas_board', {}).get('color'),
 
                 # Our panels data 
                 'panels': [
@@ -115,6 +114,7 @@ class CanvasBoard(Widget):
 
 
     async def add_point(self, e: ft.TapEvent):
+        return
         paint_settings = app.settings.get('paint_settings', {}).copy()
         
         # Grab our canvas

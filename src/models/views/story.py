@@ -14,114 +14,52 @@ from styles.snack_bar import SnackBar
 from utils.safe_string_checker import return_safe_name
 import asyncio
 import uuid
-from styles.colors import dark_gradient
 from concurrent.futures import ThreadPoolExecutor
 import time
 import flet_shadcn_ui as shad
 from styles.menu_item import MenuItemButton, MenuDivider
 from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
+from dataclasses import dataclass, field, fields
+from contexts.contexts import AppContext, SettingsContext
 
 RAIL_RESIZER_WIDTH = 6
 
 
- 
-class Story(ft.View):
+@ft.observable
+@dataclass
+class Story:   
 
-    # Constructor.
-    def __init__(
-        self, 
-        title: str,             # Title of our story
-        data: dict = None,        # Data to load our story with (if any)
-        template: str = ""   # Template used for creating the story
-    ):        
+    title: str
+    tag: str = "story"
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    route: str = ""
+    
+    template: str = "blank"
+    template_created: bool = False
+
+    visible_widgets: list = field(default_factory=lambda: [])
+    workspace_selected_index: int = 0
+
+    widgets: dict = field(default_factory=lambda: {})
+    folders: dict = field(default_factory=lambda: {})
+
+    # Give us our paths based on the id after object creation
+    def __post_init__(self):
+        self.route = f"stories/{self.id}"
+        if not self.template_created:
+            ft.context.page.run_task(self.create_template_content)
+        self.load_widgets() 
         
-        # Parent constructor
-        super().__init__(
-            padding=ft.Padding.all(0),      # No padding for the page
-            spacing=0,                                                      # No spacing between menubar and rest of page
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-        )  
 
-        self.data = data                # Sets our data (if any) passed in. New stories just have none
+    def get_directory_path(self, title: str) -> str:
+        return os.path.join(constants.STORIES_DIRECTORY_PATH, return_safe_name(f"{self.title if not title else title}"))
 
-        
-
-        # Verifies this object has the required data fields, and creates them if not
-        if data is None:
-            id = str(uuid.uuid4())
-            self.data = {
-                'title': title,
-                'tag': "story",
-                'id': id,
-
-                # Directory paths and file paths
-                'directory_path': self.get_directory_path(title),
-                'content_directory_path': os.path.join(self.get_directory_path(title), "content"),   # Path to store widget json files
-                'created_at': time.time(),
-
-                'visible_widgets': [],      # List of widgets in our workspace
-                'workspace_selected_index': 0,   # Index of the selected widget in the main pin, used for switching between tabs in the main pin
-
-                'last_modified': str(),
-
-                # Sort methods for our specialized rails
-                'character_rail_sort_method': "Index",
-                'character_rail_sort_direction': "Ascending",
-                'plotline_rail_sort_method': "Index",
-                'plotline_rail_sort_direction': "Ascending",
-                'world_building_rail_sort_method': "Index",
-                'world_building_rail_sort_direction': "Ascending",
-                
-                # Dict of our folders an their metadata
-                'folders': {
-                    'path': {                   # Path to the folder (used as the key, since all will be unique)
-                        'name': str(),            # Name of folder just in case
-                        'color': str(),           # Color of that folder
-                        'is_expanded': True,     # Whether this folder is expanded in the tree view
-                        'created_at': time.time()
-                    }
-                },        
-            }
-
-        # Set our route after we have generated an id if we are a new Story
-        self.route = return_safe_name(f"/{self.data.get('id', '')}")
-        self.template = template
-        self.active_widget_id: str = ""    # Widget ID of the currently visible widget in the main workspace
-        
-        
-            
-        # Our UI Elements
-        self.menubar: ft.Container     # Menu bar at top of page
-        self.tree_view_rail: ft.Container    # Rail showing whichever workspace is selected
-        self.workspace: ft.Container       # Main workspace area where our pins display our widgets
-
-        
-        # Custom context menu state and controls
-        self.context_menu_position: ft.Offset = ft.Offset(0, 0)
-        self.context_menu: ft.Container  # Context menu for right-click actions
-        self.context_menu_closer: ft.GestureDetector    # Handle events to close the context menu
-
-        # Block the app from any interactions during rebuilds
-        self.blocker = ft.Container(
-            ft.Row([ft.ProgressRing(width=100, height=100)], alignment=ft.MainAxisAlignment.CENTER), 
-            expand=True, visible=False, blur=5, left=0, right=0, top=0, bottom=0
-        )
-        
-        # Store all our widgets above in a master list for easier rendering in the UI
-        self.widgets: dict = {} 
-
-        ft.context.page.run_task(self.create_template_content)
-
-    def get_directory_path(self, title: str='untitled') -> str:
-        return os.path.join(constants.STORIES_DIRECTORY_PATH, return_safe_name(f"{title}"))
+    def get_content_directory_path(self) -> str:
+        return os.path.join(self.get_directory_path(self.title), "content")
 
     # Returns our filename for comparison or file saving purposes (title+tag+id)
     def get_filename(self) -> str:
         return "metadata.json"
-          
-    # Isolates stories from page.update calls. Needed for keeping performance when opening menus
-    def is_isolated(self): 
-        return True
     
     # Updates data for this widget and marks it as dirty for the next file save
     def update_data(self, **kwargs):
@@ -146,9 +84,17 @@ class Story(ft.View):
         try: 
 
             # Create the directory if it doesn't exist. Catches errors from users deleting folders
-            os.makedirs(self.data.get('directory_path'), exist_ok=True)
+            dir_path = self.get_directory_path()
+            os.makedirs(dir_path, exist_ok=True)
 
-            file_path = os.path.join(self.data.get('directory_path'), self.get_filename())
+            file_path = os.path.join(dir_path, self.get_filename())
+
+             # Create our data excluding widgets, since they save themselves, and will break json structure
+            story_data = {
+                story_field.name: getattr(self, story_field.name)
+                for story_field in fields(self)
+                if story_field.name != "widgets"
+            }
             
             # Save the data to the file (creates file if doesnt exist)
             with open(file_path, "w", encoding='utf-8') as f:   
@@ -208,7 +154,8 @@ class Story(ft.View):
     # Called when a new folder is created.
     async def create_folder(self, name: str, directory_path: str=None, update: bool=True):
         ''' Creates a new folderinside of our story structure for content organization '''
-        from models.app import app
+        #from models.app import app
+        return
 
         if directory_path is None:
             directory_path = self.data.get('content_directory_path', '')
@@ -377,11 +324,11 @@ class Story(ft.View):
             self.page.show_dialog(shad.Toast(f"A story named '{new_title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
             return False
 
-        old_dir = self.data.get('directory_path')
+        old_dir = self.get_directory_path()
         new_dir = self.get_directory_path(new_title)
 
         if os.path.normpath(old_dir) != os.path.normpath(new_dir):
-            old_content = self.data.get('content_directory_path')
+            old_content = self.content_directory_path
             try:
                 # Moves the folder first, so a failure here leaves everything untouched
                 self.rename_folder(old_dir, new_dir)
@@ -443,7 +390,8 @@ class Story(ft.View):
     # Wrapper function to call save widgets to file every 5 minutes
     async def _periodic_save_widget(self):
         '''Runs our periodic task every 5 minutes until this view unmounts.'''
-        from models.app import app
+        #from models.app import app
+        return
         while self._periodic_worker_running:
             
             # Save dirty widgets every 5 minutes 
@@ -517,7 +465,8 @@ class Story(ft.View):
 
     # Opens the dialog to export
     async def handle_export(self, e=ft.Event[ft.Button]):
-        from models.app import app
+        #from models.app import app
+        return
 
         async def export_confirmed(e=None):
             folder_path = await ft.FilePicker().get_directory_path()
@@ -764,7 +713,7 @@ class Story(ft.View):
         ''' Delcares the widget as a new object to refresh its page reference. '''
         
         title = widget.data.get('title', 'Untitled Widget')
-        directory_path = widget.data.get('directory_path', self.data.get('content_directory_path'))
+        directory_path = widget.data.get('directory_path', self.content_directory_path)
         tag = widget.data.get('tag', None)
         data = widget.data
         is_new = widget.is_new
@@ -832,147 +781,151 @@ class Story(ft.View):
         self.context_menu.update()
         self.context_menu_closer.update()
 
-    # Builds our view
-    def build(self) -> list[ft.Control]:
-        ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
-        from view_components.menu_bar import MenuBar
-        from view_components.tree_view_rail import TreeViewRail
-        from view_components.workspace import Workspace
-        from models.app import app
-        from models.isolated_controls.row import IsolatedRow
+@ft.component
+def StoryView(story: Story) -> list[ft.Control]:
+    ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
+    from view_components.menu_bar import MenuBar
+    from view_components.tree_view_rail import TreeViewRail
+    from view_components.workspace import Workspace
+    from models.isolated_controls.row import IsolatedRow
 
-        # Called when resizing the active rail by dragging the resizer
-        def resize_tree_view_rail(e: ft.DragUpdateEvent):
-            ''' Responsible for altering the width of the active rail '''
+    # Called when resizing the active rail by dragging the resizer
+    def resize_tree_view_rail(e: ft.DragUpdateEvent):
+        ''' Responsible for altering the width of the active rail '''
+        
+        story.tree_view_rail.width += int(e.local_delta.x)    # Apply the change to our rail
+
+        # Clamp rail
+        if story.tree_view_rail.width <= 120:
+            story.tree_view_rail.width = 120
+        elif story.tree_view_rail.width > story.page.width / 2:
+            story.tree_view_rail.width = story.page.width / 2
+
+        story.tree_view_rail.update()     
+
+    # Handles keyboard events for the story
+    async def handle_keyboard_event(e: ft.KeyboardEvent):
+        ''' Handles keyboard events for the story '''
+        # Calls undo on our active widget
+        async def undo():
+            widget = story.workspace.tab_view.controls[story.workspace.tabs.selected_index]
+            await widget.undo_task()
             
-            self.tree_view_rail.width += int(e.local_delta.x)    # Apply the change to our rail
-
-            # Clamp rail
-            if self.tree_view_rail.width <= 120:
-                self.tree_view_rail.width = 120
-            elif self.tree_view_rail.width > self.page.width / 2:
-                self.tree_view_rail.width = self.page.width / 2
-
-            self.tree_view_rail.update()     
-
-        # Handles keyboard events for the story
-        async def handle_keyboard_event(e: ft.KeyboardEvent):
-            ''' Handles keyboard events for the story '''
-            # Calls undo on our active widget
-            async def undo():
-                widget = self.workspace.tab_view.controls[self.workspace.tabs.selected_index]
-                await widget.undo_task()
-                
-            # Calls redo on our active widget
-            async def redo():
-                widget = self.workspace.tab_view.controls[self.workspace.tabs.selected_index]
-                await widget.redo_task()
-                
-            # Find out what keyboard shortcut was pressed and call the appropriate function
-            match e.key:
-                case 'Z':
-                    if e.ctrl == True:
-                        if e.shift == True:
-                            await redo()
-                        else:
-                            await undo()
-                case 'Y':
-                    if e.ctrl == True:
+        # Calls redo on our active widget
+        async def redo():
+            widget = story.workspace.tab_view.controls[story.workspace.tabs.selected_index]
+            await widget.redo_task()
+            
+        # Find out what keyboard shortcut was pressed and call the appropriate function
+        match e.key:
+            case 'Z':
+                if e.ctrl == True:
+                    if e.shift == True:
                         await redo()
-           
+                    else:
+                        await undo()
+            case 'Y':
+                if e.ctrl == True:
+                    await redo()
 
-        # Set our specific event to detect keyboard events for the story
-        self.page.on_keyboard_event = handle_keyboard_event 
-        self.page.title = f"StoryBoard (alpha) - {self.data.get('title', 'Untitled')}"   # Set our page title
-
-        # Load our widgets
-        self.load_widgets() 
-
-        # Create our menubar, workspaces rail, active rail, and workspace objects
-        self.menubar = MenuBar(self)
-        self.tree_view_rail = TreeViewRail(self) 
-        self.workspace = Workspace(self)  
-
-        def show_drag_handle(e):
-            resize_icon.visible = True
-            resize_icon.update()
-
-        def hide_drag_handle(e):
-            resize_icon.visible = False
-            resize_icon.update()
+    page = ft.context.page
+    app = ft.use_context(AppContext)
 
 
-        # The actual resizer for the active rail (gesture detector)
-        self.tree_view_rail_resizer = ft.GestureDetector(
-            content=ft.Container(
-                width=RAIL_RESIZER_WIDTH, 
-                content=ft.Column([
-                    resize_icon := ft.Icon(ft.Icons.MORE_VERT, ft.Colors.OUTLINE, RAIL_RESIZER_WIDTH, scale=ft.Scale(scale_x=1, scale_y=24 / RAIL_RESIZER_WIDTH), visible=False)
-                ], alignment=ft.MainAxisAlignment.CENTER, width=RAIL_RESIZER_WIDTH),
-                bgcolor=ft.Colors.SURFACE, clip_behavior=ft.ClipBehavior.NONE,
-            ),
-            mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
-            on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
-            on_pan_end=lambda: app.update_settings_data(**{'story': {'tree_view_rail_width': self.tree_view_rail.width}}),  # Save the resize when app is done dragging
-            drag_interval=40,
-            on_enter=show_drag_handle,
-            on_exit=hide_drag_handle,
-            visible=not ft.context.page.platform.is_mobile()
-        )
+    # Set our specific event to detect keyboard events for the story
+    page.on_keyboard_event = handle_keyboard_event 
+    page.title = f"StoryBoard (alpha) - {story.data.get('title', 'Untitled')}"   # Set our page title
 
-        # Views render like columns, so we add elements top-down
-        self.controls = [
-            self.menubar,
+    # Load our widgets
+    #story.load_widgets() 
+
+    # Create our menubar, workspaces rail, active rail, and workspace objects
+    menubar = MenuBar(story)
+    tree_view_rail = TreeViewRail(story) 
+    workspace = Workspace(story)  
+
+    def show_drag_handle(e):
+        resize_icon.visible = True
+        resize_icon.update()
+
+    def hide_drag_handle(e):
+        resize_icon.visible = False
+        resize_icon.update()
+
+
+    # The actual resizer for the active rail (gesture detector)
+    tree_view_rail_resizer = ft.GestureDetector(
+        content=ft.Container(
+            width=RAIL_RESIZER_WIDTH, 
+            content=ft.Column([
+                resize_icon := ft.Icon(ft.Icons.MORE_VERT, ft.Colors.OUTLINE, RAIL_RESIZER_WIDTH, scale=ft.Scale(scale_x=1, scale_y=24 / RAIL_RESIZER_WIDTH), visible=False)
+            ], alignment=ft.MainAxisAlignment.CENTER, width=RAIL_RESIZER_WIDTH),
+            bgcolor=ft.Colors.SURFACE, clip_behavior=ft.ClipBehavior.NONE,
+        ),
+        mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
+        on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
+        on_pan_end=lambda: app.update_settings_data(**{'story': {'tree_view_rail_width': story.tree_view_rail.width}}),  # Save the resize when app is done dragging
+        drag_interval=40,
+        on_enter=show_drag_handle,
+        on_exit=hide_drag_handle,
+        visible=not ft.context.page.platform.is_mobile()
+    )
+
+    return ft.View(
+        padding=0,
+        spacing=0,
+        controls=[
+            menubar,
             ft.Container(
                 bgcolor=ft.Colors.SURFACE,
                 expand=True,
-                content=IsolatedRow([
-                    self.tree_view_rail,
-                    self.tree_view_rail_resizer,
-                    self.workspace,
+                content=ft.Row([
+                    tree_view_rail,
+                    tree_view_rail_resizer,
+                    workspace,
                 ], spacing=0, expand=True)
             ),
         ]
+    )
 
-        def set_context_menu_coords(e: ft.HoverEvent):
-            self.context_menu_position = e.global_position
+    def set_context_menu_coords(e: ft.HoverEvent):
+        story.context_menu_position = e.global_position
 
-        # Build our context menu
-        self.context_menu = ft.Container(
-            #ft.Containerft.MenuItemButton("Context Menu", on_click=self.close_context_menu), 
-            visible=False,
-            padding=ft.Padding.all(CONTEXT_MENU_PADDING),
-            border_radius=4,
-            shadow=ft.BoxShadow(1, 1, ft.Colors.SURFACE),
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            bgcolor="#020817",
-            min_width=0,
-            min_height=0,
-            #max_width=MAX_CONTEXT_MENU_WIDTH,
-            max_height=MAX_CONTEXT_MENU_HEIGHT,
-        )
+    # Build our context menu
+    story.context_menu = ft.Container(
+        #ft.Containerft.MenuItemButton("Context Menu", on_click=story.close_context_menu), 
+        visible=False,
+        padding=ft.Padding.all(CONTEXT_MENU_PADDING),
+        border_radius=4,
+        shadow=ft.BoxShadow(1, 1, ft.Colors.SURFACE),
+        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+        bgcolor="#020817",
+        min_width=0,
+        min_height=0,
+        #max_width=MAX_CONTEXT_MENU_WIDTH,
+        max_height=MAX_CONTEXT_MENU_HEIGHT,
+    )
 
-        # Handler for closing the menu when its open
-        self.context_menu_closer = ft.GestureDetector(
-            left=0, top=0, right=0, bottom=0,
-            on_tap=self.close_context_menu,
-            on_secondary_tap=self.close_context_menu,
-            visible=False
-        )
+    # Handler for closing the menu when its open
+    story.context_menu_closer = ft.GestureDetector(
+        left=0, top=0, right=0, bottom=0,
+        on_tap=story.close_context_menu,
+        on_secondary_tap=story.close_context_menu,
+        visible=False
+    )
 
-        # Tracker for context menu position
-        self.context_menu_position_tracker = ft.GestureDetector(
-            expand=True,
-            hover_interval=20,
-            on_hover=set_context_menu_coords,
-        )
+    # Tracker for context menu position
+    story.context_menu_position_tracker = ft.GestureDetector(
+        expand=True,
+        hover_interval=20,
+        on_hover=set_context_menu_coords,
+    )
 
-        self.page.overlay.extend([
-            ft.TransparentPointer(self.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
-            self.context_menu_closer,
-            self.context_menu,
-            self.blocker
-        ])
+    story.page.overlay.extend([
+        ft.TransparentPointer(story.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
+        story.context_menu_closer,
+        story.context_menu,
+        story.blocker
+    ])
 
-        self.page.update()  # Apply page styling
-    
+    self.page.update()  # Apply page styling

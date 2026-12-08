@@ -1,7 +1,10 @@
 import flet as ft
+#from models.app import App
+from contexts.settings import Settings
 
-def configure_page(app, settings, page: ft.Page):
+def configure_page(app, settings: Settings, page: ft.Page):
     ''' Configure page styling and functionality '''
+    
 
     def page_resized(e: ft.WindowEvent):
         # Catch page resizing when app is initializing and ignore them
@@ -44,9 +47,9 @@ def configure_page(app, settings, page: ft.Page):
     page.title = "StoryBoard (alpha)"
 
     # Sets our themes based on settings
-    page.theme = ft.Theme(color_scheme_seed=settings.get('page', {}).get('theme_color', "blue"))  
-    page.dark_theme = ft.Theme(color_scheme_seed=settings.get('page', {}).get('theme_color', "blue")) 
-    page.theme_mode = settings.get('page', {}).get('theme_mode', "dark")  
+    page.theme = ft.Theme(color_scheme_seed=settings.theme_color)  
+    page.dark_theme = ft.Theme(color_scheme_seed=settings.theme_color) 
+    page.theme_mode = settings.theme_mode
 
     # Sets the title of our app, padding, and maximizes the window
     page.padding = ft.Padding.only(top=0, left=0, right=0, bottom=0)    
@@ -55,13 +58,13 @@ def configure_page(app, settings, page: ft.Page):
 
 
     # Set the window size as maximized or not
-    if settings.get('page', {}).get('is_maximized', False):
+    if settings.window_maximized:
         page.window.maximized = True
     else:
-        width = settings.get('page', {}).get('width', 1920)
-        height = settings.get('page', {}).get('height', 1080)
-        left = settings.get('page', {}).get('left', 0)
-        top = settings.get('page', {}).get('top', 0)
+        width = settings.page_width
+        height = settings.page_height
+        left = settings.page_left
+        top = settings.page_top
         if width is not None:
             page.window.width = width
         if height is not None:
@@ -85,6 +88,8 @@ def configure_page(app, settings, page: ft.Page):
         "Nunito": "/fonts/Nunito-VariableFont_wght.ttf",
         "Roboto": "/fonts/Roboto-VariableFont_wght.ttf",
     }       
+
+    return
 
     # Load our custom fonts
     for saved_font in settings.get('text_options', {}).get('fonts', []):

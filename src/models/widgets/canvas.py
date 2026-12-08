@@ -12,7 +12,6 @@ from styles.snack_bar import SnackBar
 from models.dataclasses.canvas_state import State
 import flet.canvas as cv
 import math
-from models.app import app
 import json
 import base64
 from io import BytesIO
@@ -63,7 +62,7 @@ class Canvas(Widget):
                 "tag": "canvas",
                 'layer_directory_path': os.path.join(self.story.data.get('canvas_directory_path'), self.data.get('id')),  # Path to the canvas folder for this story
 
-                'color': app.settings.get('widget_defaults', {}).get('canvas', {}).get('color'),
+                #'color': app.settings.get('widget_defaults', {}).get('canvas', {}).get('color'),
                 'show_sidebar': True,   # Whether to show the info column on the side of our charts or not.
 
                 # Info about the canvas
@@ -197,6 +196,7 @@ class Canvas(Widget):
    
     # Sets our mouse cursor on hovering for feedback, depending on drawing or using tool
     def set_mouse_cursor(self, update: bool=True):
+        return
 
         # For setting the standard cursor
         def set_standard_cursor():
@@ -258,6 +258,7 @@ class Canvas(Widget):
 
     # Handles all tap events on the canvas and decides how to handle them based on the current control mode
     async def handle_tap(self, e: ft.TapEvent):
+        return
         control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Add a point if in draw mode
         if control_mode == "draw":
@@ -277,6 +278,7 @@ class Canvas(Widget):
 
     # Handles all pan start events
     async def handle_pan_start(self, e: ft.DragStartEvent):
+        return
         control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we start our stroke
         if control_mode == "draw":
@@ -290,6 +292,7 @@ class Canvas(Widget):
 
     # Handles all pan update events
     async def handle_pan_update(self, e: ft.DragUpdateEvent):
+        return
         control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we update our stroke
         if control_mode == "draw": 
@@ -303,6 +306,7 @@ class Canvas(Widget):
 
     # Handles all pan end events
     async def handle_pan_end(self, e: ft.DragEndEvent):
+        return
         control_mode = app.settings.get('canvas_settings', {}).get('current_control_mode', "")
         # Draw mode, so we end our stroke
         if control_mode == "draw":  
@@ -316,6 +320,7 @@ class Canvas(Widget):
 
     # Tap event for adding a circular point to the canvas using our paint settings
     async def add_point(self, e: ft.TapEvent):
+        return
         paint_settings = app.settings.get('paint_settings', {}).copy()
 
         # Grab our canvas
@@ -325,6 +330,7 @@ class Canvas(Widget):
         await self.end_stroke(canvas)   # Force a stroke end since it wont have pan end events
 
     async def fill_tool(self, e: ft.TapEvent):
+        return
         # Parse any app color format we may get into a Pillow RGBA tuple.
         def _parse_rgba(color_value) -> tuple[int, int, int, int]:
             def _parse_hex_like(raw: str) -> tuple[int, int, int, int] | None:
@@ -629,6 +635,7 @@ class Canvas(Widget):
 
     # Tap event for adding a tool to the canvas
     async def add_shape(self, e: ft.TapEvent):
+        return
         
         # Check if we're in tool mode, and what tool we're using
         tool_name = app.settings.get('canvas_settings', {}).get('current_tool_name', "")
@@ -764,6 +771,7 @@ class Canvas(Widget):
 
     # Saves any changes to the current layer canvas to its png file, and returns the bytes if other functions need it
     async def save_canvas(self, canvas: cv.Canvas) -> bytes:
+        return
 
         # Protect bad calls
         if canvas.visible == False:  

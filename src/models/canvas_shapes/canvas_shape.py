@@ -5,7 +5,6 @@ Base class for all canvas shapes
 import flet as ft
 import flet.canvas as cv
 import math
-from models.app import app
 
 class CanvasShape(cv.Shape):
     def __init__(self, shape_type: str, left=0, top=0):
@@ -19,7 +18,7 @@ class CanvasShape(cv.Shape):
         )
 
         self.shape_type = shape_type
-        self.paint = ft.Paint(**app.settings.data.get('paint_settings', {}))
+        #self.paint = ft.Paint(**app.settings.data.get('paint_settings', {}))
         
         self.width = 100
         self.height = 100
@@ -370,12 +369,13 @@ class CanvasShape(cv.Shape):
                 self.update()
     
     def build(self):
+        return
 
         match self.shape_type:
             case "rectangle":
                 self.cv_shape = cv.Rect(
                     10, 10, 180, 180, paint=self.paint, 
-                    border_radius=ft.BorderRadius.all(app.settings.data.get('canvas_settings', {}).get('rectangle_border_radius', 0))
+                    #border_radius=ft.BorderRadius.all(app.settings.data.get('canvas_settings', {}).get('rectangle_border_radius', 0))
                 )
             case "triangle":
                 self.cv_shape = cv.Path(

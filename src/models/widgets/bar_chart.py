@@ -5,7 +5,6 @@
 import flet as ft
 from models.views.story import Story
 from models.widget import Widget
-from models.app import app
 from utils.safe_string_checker import return_safe_name
 from styles.text_fields import TextField
 import flet_charts as fch
@@ -45,21 +44,21 @@ class BarChart(Widget):
             self.data.update({
                 # Widget data
                 'tag': "bar_chart",             # Tag to identify what type of object this is
-                'color': app.settings.get('widget_defaults', {}).get('chart', {}).get('color', "primary"),
+                #'color': app.settings.get('widget_defaults', {}).get('chart', {}).get('color', "primary"),
 
                 'show_sidebar': True,   # Whether to show the info column on the side of our charts or not.
 
                 'chart_data': {
                     'left_axis_title': "Left Axis",
                     'bottom_axis_title': "Bottom Axis",
-                    'show_labels': app.settings.get('widget_defaults', {}).get('show_labels', True),           # Whether to show labels on our axes or not
-                    'rod_shape': app.settings.get('widget_defaults', {}).get('rod_shape', "rounded"),          # The shape of our bars/rods. Either "rounded" or "square"
-                    'rod_width': app.settings.get('widget_defaults', {}).get('rod_width', 30),         # The width of our bars/rods. Only applies to vertical bar charts, not horizontal ones
-                    'stack_rods': app.settings.get('widget_defaults', {}).get('stack_rods', False),      # If False, rods display on top of each other, not side by side
-                    'show_horizontal_grid_lines': app.settings.get('widget_defaults', {}).get('show_horizontal_grid_lines', True),
-                    'show_vertical_grid_lines': app.settings.get('widget_defaults', {}).get('show_vertical_grid_lines', False),
+                    #'show_labels': app.settings.get('widget_defaults', {}).get('show_labels', True),           # Whether to show labels on our axes or not
+                    #'rod_shape': app.settings.get('widget_defaults', {}).get('rod_shape', "rounded"),          # The shape of our bars/rods. Either "rounded" or "square"
+                    #'rod_width': app.settings.get('widget_defaults', {}).get('rod_width', 30),         # The width of our bars/rods. Only applies to vertical bar charts, not horizontal ones
+                    #'stack_rods': app.settings.get('widget_defaults', {}).get('stack_rods', False),      # If False, rods display on top of each other, not side by side
+                    #'show_horizontal_grid_lines': app.settings.get('widget_defaults', {}).get('show_horizontal_grid_lines', True),
+                    #'show_vertical_grid_lines': app.settings.get('widget_defaults', {}).get('show_vertical_grid_lines', False),
                     'max_y': 20,        # The max y value of our chart, which is the value that will fill the whole chart. Should be higher than any value in our bars
-                    'rod_spacing': app.settings.get('widget_defaults', {}).get('rod_spacing', 10),   # The spacing between rods in the chart
+                    #'rod_spacing': app.settings.get('widget_defaults', {}).get('rod_spacing', 10),   # The spacing between rods in the chart
                     'groups': [
                         #{
                             #'name': "Group 1", 

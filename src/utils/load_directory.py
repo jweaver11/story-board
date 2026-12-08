@@ -15,7 +15,8 @@ import math
 
 def sort_entries(entrys: list, entry_type: str="file") -> list:
     '''Sort folders or files by the selected rail sort method, preserving their controls.'''
-    from models.app import app
+    #from models.app import app
+    return
     sort_method = app.settings.get('story', {}).get('rail_sort_method', 'default')
 
     if sort_method not in (

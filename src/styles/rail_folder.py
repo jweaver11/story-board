@@ -6,7 +6,6 @@ from styles.menu_item import MenuItemButton
 from styles.colors import colors
 from styles.snack_bar import SnackBar
 from utils.new_canvas import new_canvas_alert_dlg
-from models.app import app
 from models.isolated_controls.expansion_tile import IsolatedExpansionTile
 import asyncio
 import flet_shadcn_ui as shad
@@ -303,6 +302,7 @@ class RailFolder(ft.Container):
             self.page.show_dialog(new_canvas_alert_dlg(self.page, self.story, self.full_path))
             return
         elif tag == "google_doc":
+            return
             if not app.is_cloud_authed():
                 self.page.show_dialog(shad.Toast("Connect to Google Drive to create a new Google Doc", variant=shad.ToastVariant.DESTRUCTIVE))
                 return

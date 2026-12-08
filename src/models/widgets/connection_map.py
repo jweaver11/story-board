@@ -5,7 +5,6 @@ Class for showing all our widgets laid out in a family tree view.
 import flet as ft
 from models.widget import Widget
 from models.views.story import Story
-from models.app import app
 import flet.canvas as cv
 from styles.text_fields import NoLabelTextField
 from styles.icons import connection_icons, add_all_icons, all_icons
@@ -46,11 +45,11 @@ class ConnectionMap(Widget):
             self.data.update({
                 # Widget data
                 'tag': "connection_map",
-                'color': app.settings.get('widget_defaults', {}).get('connection_map', {}).get('color'),
+                #'color': app.settings.get('widget_defaults', {}).get('connection_map', {}).get('color'),
 
                 'show_sidebar': False,  # Start hidden so our toast notification is more visible
                 
-                'view_mode': app.settings.get('widget_defaults', {}).get('connection_map', {}).get('view_mode', "curved"),
+                #'view_mode': app.settings.get('widget_defaults', {}).get('connection_map', {}).get('view_mode', "curved"),
                 'widgets': {
                     #'id': (position) # Widget id, tied to a position
                 },
