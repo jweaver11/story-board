@@ -32,7 +32,7 @@ class Story:
     title: str
     tag: str = "story"
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
-    route: str = ""
+    route: str = None
     
     template: str = "blank"
     template_created: bool = False
@@ -46,6 +46,7 @@ class Story:
     # Give us our paths based on the id after object creation
     def __post_init__(self):
         self.route = f"stories/{self.id}"
+        #print("Set story route to: ", self.route)
         if not self.template_created:
             ft.context.page.run_task(self.create_template_content)
         self.load_widgets() 
@@ -312,47 +313,7 @@ class Story:
         await self.save_file()
         return True
 
-    async def rename(self, new_title: str) -> bool:
-        ''' Renames the story, moves its folder to the new safe name, and repoints every path that lived inside it. Returns False (changing nothing) on failure '''
-        from utils.check_unique import check_story_unique
-
-        new_title = (new_title or "").strip()
-        if not new_title:
-            ft.context.page.show_dialog(shad.Toast("Story title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
-            return False
-        if not check_story_unique(new_title, self.data.get('id')):
-            ft.context.page.show_dialog(shad.Toast(f"A story named '{new_title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
-            return False
-
-        old_dir = self.get_directory_path()
-        new_dir = self.get_directory_path(new_title)
-
-        if os.path.normpath(old_dir) != os.path.normpath(new_dir):
-            old_content = self.content_directory_path
-            try:
-                # Moves the folder first, so a failure here leaves everything untouched
-                self.rename_folder(old_dir, new_dir)
-            except OSError as ex:
-                ft.context.page.show_dialog(shad.Toast(f"Could not rename story folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return False
-
-            rel_content = os.path.relpath(old_content, old_dir) if old_content else "content"
-            self.update_data(**{
-                'directory_path': new_dir,
-                'content_directory_path': os.path.join(new_dir, rel_content),
-            })
-
-        self.update_data(**{'title': new_title})
-        for widget in self.widgets.values():
-            await widget.save_file()
-        await self.save_file()
-
-        ft.context.page.title = f"StoryBoard (alpha) - {new_title}"
-        ft.context.page.pop_dialog()
-        ft.context.page.update()
-        return True
-
-    def rename_folder(self, old_path: str, new_path: str):
+    async def rename_folder(self, old_path: str, new_path: str):
         ''' Renames the folder in our story structure '''
 
         # Does the actual renaming
@@ -363,28 +324,31 @@ class Story:
 
         # Go through each widget and update its directory path if it was in the renamed folder
         for widget in self.widgets.values():
-            widget_dir_norm = os.path.normcase(os.path.normpath(widget.data.get('directory_path')))
+            widget_dir_norm = os.path.normcase(os.path.normpath(widget.directory_path))
             if widget_dir_norm == old_norm or widget_dir_norm.startswith(old_norm + os.sep):
                 # Compute the new directory using relpath so casing differences don't break the slice
-                relative = os.path.relpath(widget.data.get('directory_path'), old_path)
-                widget.update_data(**{'directory_path': new_path if relative == '.' else os.path.join(new_path, relative)})
+                relative = os.path.relpath(widget.directory_path, old_path)
+                widget.directory_path = new_path if relative == '.' else os.path.join(new_path, relative)
 
         # Update sub-folder keys BEFORE renaming the top-level key so we never match the already-renamed entry
-        for folder in self.data['folders'].copy():
+        for folder in self.folders.copy():
             folder_norm = os.path.normcase(os.path.normpath(folder))
             # Only touch genuine sub-folders, not the top-level folder itself
             if folder_norm != old_norm and folder_norm.startswith(old_norm + os.sep):
                 relative = os.path.relpath(folder, old_path)
                 new_folder_path = os.path.join(new_path, relative)
-                folder_data = self.data['folders'].pop(folder)
-                self.data['folders'][new_folder_path] = folder_data
+                folder_data = self.folders.pop(folder)
+                self.folders[new_folder_path] = folder_data
 
         # Now rename the top-level folder entry
-        if old_path in self.data['folders']:
-            self.data['folders'][old_path]['name'] = os.path.basename(new_path)
-            self.data['folders'][new_path] = self.data['folders'].pop(old_path)
+        if old_path in self.folders:
+            self.folders[old_path]['name'] = os.path.basename(new_path)
+            self.folders[new_path] = self.folders.pop(old_path)
 
-        self.update_data(**{'folders': self.data['folders']})  # Save the updated folders data
+        for widget in self.widgets.values():
+            await widget.save_file()
+        await self.save_file()
+        
 
 
     # Wrapper function to call save widgets to file every 5 minutes
@@ -828,11 +792,13 @@ def StoryView(story: Story) -> ft.View:
 
     page = ft.context.page
     app = ft.use_context(AppContext)
+    settings = ft.use_context(SettingsContext)
 
 
     # Set our specific event to detect keyboard events for the story
     page.on_keyboard_event = handle_keyboard_event 
     page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
+    settings.page_route = story.route
 
     # Load our widgets
     #story.load_widgets() 

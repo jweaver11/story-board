@@ -14,7 +14,6 @@ def check_file(file_path: str):
 
 def load_settings() -> dict:
     ''' Loads our settings from a JSON file into our rendered settings control. If none exist, creates default settings '''
-    from contexts.settings import Settings
     
     check_file(SETTINGS_FILE_PATH) # Check the file exists
     

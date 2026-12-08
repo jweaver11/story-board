@@ -2,7 +2,7 @@ import flet as ft
 from view_components.menu_bar import MenuBar
 from styles.colors import dark_gradient
 import flet_shadcn_ui as shad
-from contexts.contexts import AppContext
+from contexts.contexts import AppContext, SettingsContext
 
 
 
@@ -12,6 +12,8 @@ def HomeView() -> ft.View:
     ''' Creates a custom menu bar with new, open, and import new story buttons, and a create new story button in the middle'''
 
     app = ft.use_context(AppContext)
+    settings = ft.use_context(SettingsContext)
+    settings.page_route = "/"
 
 
     # Called when file -> new is clicked

@@ -37,7 +37,7 @@ def configure_page(app, settings: Settings, page: ft.Page):
         if e.type == ft.WindowEventType.CLOSE:
 
             # Save the story thats open (its widgets) and our settings
-            #await app.save_current_story()
+            await app.save_current_story()
             await settings.save_file()
             
             page.window.prevent_close = False
@@ -74,14 +74,10 @@ def configure_page(app, settings: Settings, page: ft.Page):
             page.window.left = left
         if top is not None:
             page.window.top = top
-
-    def route_change(e: ft.RouteChangeEvent):
-        settings.page_route = e.route
-
+        
     # Handle page events
     page.on_resize = page_resized
     page.window.on_event = on_window_event
-    page.on_route_change = route_change
     
 
     #print("Settings loaded with data: ", settings.data)

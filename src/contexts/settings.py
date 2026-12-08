@@ -103,6 +103,10 @@ class Settings:
     web_view_color: str = "primary"
     kanban_color: str = "primary"
 
+    def __post_init__(self):
+        pass
+        #print("page route set to: ", self.page_route)
+
     # Called whenever there are changes in our data
     async def save_file(self):
         ''' Saves our current data to the json file '''
@@ -125,9 +129,9 @@ class Settings:
     def set_tree_view_width(self, width: int):
         self.tree_view_rail_width = width
 
-def show_settings(page: ft.Page, story: Story=None):
+
+def show_settings(settings, app, page: ft.Page, story: Story=None):
     ''' Returns our settings dialog '''
-    return
 
     def update_data(**kwargs):
         nonlocal data
@@ -228,12 +232,12 @@ def show_settings(page: ft.Page, story: Story=None):
         # Button that changes the theme from dark or light when clicked
         light_theme_button = ft.Container(
             content=ft.Icon(ft.Icons.LIGHT_MODE, color=ft.Colors.YELLOW_700), height=100, width=100, border_radius=10, data="light",
-            border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if data.get('page', {}).get('theme_mode', "dark") == "dark" else ft.Border.all(2, ft.Colors.PRIMARY), 
+            border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if data.theme_mode == "dark" else ft.Border.all(2, ft.Colors.PRIMARY), 
             bgcolor=ft.Colors.WHITE, on_click=_toggle_theme, tooltip="Set light mode", ink=True
         )
         dark_theme_button = ft.Container(
             content=ft.Icon(ft.Icons.DARK_MODE, color=ft.Colors.WHITE), height=100, width=100, border_radius=10, data="dark",
-            border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if data.get('page', {}).get('theme_mode', "dark") == "light" else ft.Border.all(2, ft.Colors.PRIMARY), 
+            border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if data.theme_mode == "light" else ft.Border.all(2, ft.Colors.PRIMARY), 
             bgcolor=ft.Colors.BLACK, on_click=_toggle_theme, tooltip="Set dark mode", ink=True
         )
         # Dropdown so app can change their color scheme
@@ -245,7 +249,7 @@ def show_settings(page: ft.Page, story: Story=None):
                 ) for name, color in theme_colors.items()
             ],
             on_change=_set_theme_color,
-            value=data.get('page', {}).get('theme_color', "default"),
+            value=data.theme_color,
         )
 
         folder_color_dropdown = shad.Select(
@@ -256,7 +260,7 @@ def show_settings(page: ft.Page, story: Story=None):
                 ) for color in colors
             ],
             on_change=_set_default_folder_color,
-            value=data.get('story', {}).get('default_folder_color', "primary"),
+            value=data.default_folder_color,
         )
         
         
@@ -278,8 +282,8 @@ def show_settings(page: ft.Page, story: Story=None):
                 description="Show or hide the drawing controls on the left side of the page. Turn off if you never plan on drawing",
                 content=shad.Switch(
                     #label="Show Drawing Controls", #margin=ft.Margin.only(top=10),
-                    value=data.get('story', {}).get('show_canvas_rail', False), 
-                    on_change=lambda e: update_data(**{'story': {'show_canvas_rail': e.control.value}}),
+                    value=data.show_canvas_rail, 
+                    #on_change=lambda e: update_data(**{'story': {'show_canvas_rail': e.control.value}}),
                     sublabel="Show or hide the drawing controls on the left side of the page. Turn off if you never plan on drawing",
                 ),
                 visible=False
@@ -1356,7 +1360,7 @@ def show_settings(page: ft.Page, story: Story=None):
 
 
     # Grab the data so we can manipulate it easier
-    data = app.settings
+    data = settings
 
     # Title and description other sections manipulate values of 
     settings_title = ft.Text("Appearance Settings", theme_style=ft.TextThemeStyle.HEADLINE_LARGE, expand=True, weight=ft.FontWeight.W_600)

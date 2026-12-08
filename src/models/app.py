@@ -51,6 +51,7 @@ class App:
 
     def get_active_story(self) -> Story:
         ''' Returns the currently active story if there is one'''
+        return
         page = ft.context.page
         if page.views and isinstance(page.views[0], Story):
             story = page.views[0]
@@ -59,6 +60,7 @@ class App:
 
     async def save_current_story(self, e=None):
         ''' Saves our story on page '''
+        return
         story = self.get_active_story()
         if story:
             for widget in story.widgets.values():
@@ -77,27 +79,55 @@ class App:
 
         _merge_data(self.settings, kwargs)  # Merge the new data into the existing data
 
-    # Called whenever there are changes in our data
-    async def save_settings(self):
-        ''' Saves our current data to the json file '''
-
-        try:
-            os.makedirs(APP_DATA_PATH, exist_ok=True)
-            # Save the data to the file (creates file if doesnt exist)
-            with open(SETTINGS_FILE_PATH, "w", encoding='utf-8') as f:   
-                json.dump(self.settings, f, indent=4)
-        
-        except Exception as e:
-            print(f"Error saving settings to {SETTINGS_FILE_PATH}: {e}")
+    
 
     def delete_story(self, story_id: str) -> str:
         ''' Deletes the story with this id locally (registry entry and its folder). Returns its title '''
+        # Grab the story object and its directory path before deleting it
         story = self.stories.pop(story_id)
-        title = story.data.get('title', 'Story')
-        story_dir_path = story.data.get('directory_path')
+        title = story.title
+        story_dir_path = story.get_directory_path()
 
         shutil.rmtree(os.path.normcase(os.path.normpath(story_dir_path)))
         return title
+
+    async def rename_story(self, story_id: str, new_title: str) -> bool:
+        ''' Renames the story with the given ID to the new title. Returns True on success, False otherwise '''
+        story = self.stories.get(story_id)
+        if not story:
+            return False
+        new_title = (new_title or "").strip()
+        old_title = story.title
+
+        # Catch error where new title is empty
+        if not new_title:
+            ft.context.page.show_dialog(shad.Toast("Story title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+
+        # Catch existing story with that title
+        if not self.check_story_unique(new_title, story_id):
+            ft.context.page.show_dialog(shad.Toast(f"A story named '{new_title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+
+        # Set old and dir
+        old_dir = story.get_directory_path()
+        new_dir = story.get_directory_path(new_title)
+
+        # Rename the directory folder containing this story
+        if os.path.normpath(old_dir) != os.path.normpath(new_dir):
+            try:
+                # Also renames any subfolders, which will update our widgets
+                story.title = new_title
+                await story.rename_folder(old_dir, new_dir)
+                
+            except OSError as ex:
+                ft.context.page.show_dialog(shad.Toast(f"Could not rename story folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
+                story.title = old_title  # Revert the title on failure
+                return False
+
+        # Update our page title to the new story title
+        ft.context.page.title = f"StoryBoard (alpha) - {new_title}"
+        return True
 
     def check_story_unique(self, title: str, id: str) -> bool:
         ''' True if no other story (loaded or already on disk) would use the same safe directory name '''
@@ -368,7 +398,7 @@ class App:
     def create_story(self, title: str, template: str = "default") -> Story:
         ''' Creates the new story object and has it run its 'startup' method. Changes route so our view displays the new story '''
 
-        #await app.save_current_story()
+        ft.context.page.run_task(self.save_current_story)
 
         story = Story(title, template=template)
         ft.context.page.run_task(story.save_file)  # Save it to data
@@ -413,6 +443,8 @@ def StoryRoute() -> ft.View:
 @ft.component
 def build_router():
 
+    #print("Route is ", ft.context.page.route)
+
     return ft.Router(
         [
             ft.Route(index=True, component=HomeView),
@@ -434,7 +466,7 @@ def AppView() -> list[ft.Control]:
 
     # Give us an app and settings state objects that we will attach to our context.
     app, _ = ft.use_state(App())
-    settings, _ = ft.use_state(Settings(load_settings()))
+    settings, _ = ft.use_state(Settings(**load_settings()))
     
     page = ft.context.page  # Grab the page so we can configure it easier
 

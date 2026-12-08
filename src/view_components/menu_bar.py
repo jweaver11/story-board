@@ -3,7 +3,7 @@ Class for our menubar, which will hold our file options, drawing controls, and s
 '''
 
 import flet as ft
-from contexts.contexts import AppContext
+from contexts.contexts import AppContext, SettingsContext
 from models.views.story import Story
 from styles.text_fields import TextField
 from flet_color_pickers import ColorPicker
@@ -28,8 +28,7 @@ def MenuBar(story: Story=None):
 
     page = ft.context.page
     app = ft.use_context(AppContext)
-
-    #print(app)
+    settings = ft.use_context(SettingsContext)
 
 
     # Called when file -> new is clicked
@@ -39,7 +38,6 @@ def MenuBar(story: Story=None):
         if page.route == "/tutorial":
             return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
         
-
         async def submit_new_story(e=None):
             ''' Creates a new story with the given title '''
 
@@ -102,7 +100,7 @@ def MenuBar(story: Story=None):
         if page.route == "/tutorial":
             return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
-        selected_story = None
+        
 
         # Called when a new story text button is clicked
         def change_selected_story(e):
@@ -116,18 +114,13 @@ def MenuBar(story: Story=None):
             
 
         cloud_stories = []
-        
-        #cloud_column = ft.Column(tight=True, controls=[], visible=app.is_cloud_authed())
+        selected_story = None
 
         # Returns a list of all story titles available to open
         def get_stories_list() -> ft.Control:
             ''' Returns a list of all story titles available to open '''
             
-
-            # Set style for our options
-            
             ctrls = []
-            
 
             # Use something better than radio in future, but for now this works
             for story in app.stories.values():
@@ -139,13 +132,11 @@ def MenuBar(story: Story=None):
             ctrls.append(ft.Text("Connect to Google Drive to access your cloud stories.", visible=not app.is_cloud_authed()))
             ctrls.append(ft.ProgressRing(width=24, height=24, stroke_width=3, visible=app.is_cloud_authed()))
             
-
             return ctrls
 
         async def load_cloud_stories():
             ''' Fills in the cloud section once the metadata has been read, so the dialog itself opens immediately '''
             nonlocal cloud_stories
-            style = ft.TextStyle(size=14, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.BOLD)
             ctrls = []
             try:
                 # Only reads each cloud story's metadata file, not the whole cloud
@@ -238,10 +229,13 @@ def MenuBar(story: Story=None):
             return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
         async def rename_story(e=None):
-            story = story
+            ft.context.page.pop_dialog()
             old_name = os.path.basename(os.path.normpath(story.get_directory_path()))
+            ft.context.page.pop_dialog()
 
-            if not await story.rename(title_tf.value):
+
+            # Renames story locally
+            if not await app.rename_story(story.id, title_tf.value):
                 return
 
             # Keep the cloud copy in step: rename its folder if authed. Otherwise the old cloud folder is left alone and the next push uploads this as a new story
@@ -251,7 +245,7 @@ def MenuBar(story: Story=None):
                     await asyncio.to_thread(google_drive.rename_story_folder, old_name, new_name)
                     await asyncio.to_thread(google_drive.push_story_if_in_cloud, story.get_directory_path())
                 except Exception as ex:
-                    print("Renamed locally, but failed to update cloud copy: ", ex)
+                    ft.context.page.show_dialog(shad.Dialog(f"Renamed locally, but failed to update cloud copy: {ex}", variant=shad.DialogVariant.ALERT))
 
         title_tf = ft.TextField(
             value=story.title,
@@ -294,7 +288,7 @@ def MenuBar(story: Story=None):
         if page.route == "/tutorial":
             return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
-        page.show_dialog(show_settings(page, story))
+        page.show_dialog(show_settings(settings, app, page, story))
     
     async def handle_delete_story(e=None):
         if page.route == "/tutorial":
@@ -316,8 +310,8 @@ def MenuBar(story: Story=None):
                 await asyncio.sleep(0.05)
 
                 if not delete_cloud:
-                    ft.context.page.show_dialog(shad.Toast(f"{title} deleted successfully.", variant=shad.ToastVariant.DESTRUCTIVE))
                     await ft.context.page.push_route("/")
+                    ft.context.page.show_dialog(shad.Toast(f"{title} deleted successfully.", variant=shad.ToastVariant.DESTRUCTIVE))
                     return
 
                 
@@ -399,6 +393,7 @@ def MenuBar(story: Story=None):
                 disabled=story is None,
                 tooltip="Export widgets from your story into other formats.",
                 on_click=handle_export,
+                visible=False
             ),
             shad.MenuItem(
                 "Settings",
