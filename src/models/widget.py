@@ -81,11 +81,11 @@ class Widget:
                             return {f_.name: getattr(o, f_.name) for f_ in fields(o)}
                         return str(o)
                     json.dump(widget_data, f, indent=4, default=_to_json)
+                    self.dirty = False
                 
             except Exception as e:
                 print(f"Error saving widget {self.title} to file: {e}")
-            finally:
-                self.dirty = False
+                
 
     
 
@@ -115,59 +115,7 @@ class Widget:
         tag = str(self.tag).replace('_', ' ')
         ft.context.page.show_dialog(shad.Toast(f"A {tag} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
         return False
-
-    # Called when moving widget files
-    async def move_file(self, new_directory: str) -> bool:
-        ''' Deletes our old file and updates our directory, then saves the new file there '''
-
-        # If didn't move, don't run logic
-        if new_directory == self.data.get('directory_path', ''):
-            return False
-
-        # The destination may already hold a widget with our tag and name
-        if not self.is_name_free(self.data.get('title', ''), new_directory):
-            return False
-
-        ft.context.page.show_dialog(shad.Toast(f"Moving {self.data.get('title', '')}..."))
-
-        # Delete our old file
-        if await self.delete_file():
- 
-            # If it was successful, update our directory path and key, then save our new file
-            
-            self.update_data(**{'directory_path': new_directory})
-            await self.save_file()
-
-            # Reload the rail to apply changes
-            self.story.tree_view_rail.reload_rail()
-            ft.context.page.pop_dialog()
-            return True
-        else:
-            ft.context.page.show_dialog(shad.Toast(f"Failed to move {self.data.get('title', '')}"))
-            return False
-        
-    # Called when mouse hovers over the tab part of the widget
-    def set_mouse_coords(self, e: ft.PointerEvent):
-        ''' Updates our mouse x/y state for opening menu at mouse position '''
-        self.story.mouse_x = e.global_position.x
-        self.story.mouse_y = e.global_position.y
-
-    # Called when our widget resizes so we can track size 
-    async def _set_size(self, e: ft.LayoutSizeChangeEvent[ft.Container]):
-        self.w = e.width
-        self.h = e.height
-        await self._set_sidebar_size()  # Adjusts our sidebar size
-
-    # Called when the interactive viewer finishes a scale interaction
-    async def handle_iv_transform(self, e: ft.ScaleEndEvent[ft.InteractiveViewer]):
-        transform = await e.control.get_transform()
-        self.update_data(**{
-            'interactive_viewer': {
-                'scale': transform.scale,
-                'translation_x': transform.translation_x,
-                'translation_y': transform.translation_y
-            }
-        })
+    
     
        
     # Called to hide the widget from the workspace
@@ -214,20 +162,6 @@ class Widget:
 
         ft.context.page.show_dialog(dlg)
         
-
-    # Called when mouse hovers over the map
-    async def _get_coords(self, e: ft.PointerEvent):
-        ''' Sets our coordinate positions for menus and passing in new items '''
-        self.story.mouse_x = e.global_position.x
-        self.story.mouse_y = e.global_position.y
-        self.l = e.local_position.x
-        self.t = e.local_position.y
-
-    # Calls undo or redo task on the widget, if it has those functions
-    async def undo_task(self):
-        return
-    async def redo_task(self):
-        return
 
     async def handle_export(self) -> bytes:
         ''' Returns a screenshot of the widget as bytes. Only widgets that have a canvas or image can return a screenshot '''
@@ -295,26 +229,24 @@ def Sidebar(widget: Widget, ctrls: list=[]):
     async def save_new_note(e: ft.Event[ft.TextField]):
         widget.add_note(label=e.control.value)
         await asyncio.sleep(0.05)
-        await sidebar_notes_column_ref.current.scroll_to(offset=-1, duration=200)
-
-    # Saves the value of the note
-    def save_note_content(e: ft.Event[ft.TextField]):
-        note_idx = e.control.data
-        widget.save_note(note_idx, e.control.value)
+        await sidebar_column_ref.current.scroll_to(offset=-1, duration=200)
         
     # Returns a textfield of the note control
     @ft.component
     def create_new_note_ctrl(note_idx: int, note_data: dict) -> TextField:
         return TextField(
-            note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, on_blur=save_note_content, 
+            note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, 
+            on_blur=lambda e: widget.save_note(note_idx, e.control.value), 
             capitalization=ft.TextCapitalization.SENTENCES, multiline=True, dense=True,
-            suffix_icon=ft.IconButton(ft.Icons.DELETE_OUTLINED, ft.Colors.ERROR, on_click=delete_note, mouse_cursor=ft.MouseCursor.CLICK)
+            suffix_icon=ft.IconButton(
+                ft.Icons.DELETE_OUTLINED, 
+                ft.Colors.ERROR, 
+                on_click=lambda: widget.delete_note(note_idx), 
+                mouse_cursor=ft.MouseCursor.CLICK,
+                style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8)),
+            )
         )
 
-    # Deletes the note from data and then the column and updates the indices
-    def delete_note(e: ft.Event):
-        note_idx = e.control.parent.data
-        widget.delete_note(note_idx)
 
     # Hide tf and show button
     def handle_new_note_blur(e=None):
@@ -327,7 +259,7 @@ def Sidebar(widget: Widget, ctrls: list=[]):
 
     # Refs
     new_note_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
-    sidebar_notes_column_ref = ft.use_ref(ft.Ref(ft.Column()))
+    sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
     
     # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
     sidebar_header = ft.Row(
@@ -367,17 +299,17 @@ def Sidebar(widget: Widget, ctrls: list=[]):
             border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
             label="New Note Label", label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY)
         )
-    ], spacing=0, margin=ft.Margin.only(top=10))
+    ], spacing=0)
 
     
 
     sidebar_notes_column = ft.Column(
         [create_new_note_ctrl(idx, value) for idx, value in enumerate(widget.notes)], 
-        ref=sidebar_notes_column_ref
+        
     )
 
     # Where we build the different content in each sidebar
-    sidebar_body = ft.Column([*ctrls, sidebar_notes_label, sidebar_notes_column], scroll=ft.ScrollMode.AUTO, expand=True, spacing=0,)
+    sidebar_body = ft.Column([*ctrls, sidebar_notes_label, sidebar_notes_column], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
 
     
     

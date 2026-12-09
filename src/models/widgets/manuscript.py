@@ -27,14 +27,6 @@ class Manuscript(Widget):
     tag: str = "manuscript"
     manuscript_data: list = None
 
-            
-    # Checks if our manuscript is dirty, and saves it if it is
-    async def save_file(self):
-        #if self.dirty == True:
-            #self.dirty = False
-            #self.update_data(**{'manuscript_data': await self.quill_editor.save()})
-        await super().save_file()
-
     async def export(self, file_type: str="docx"):
         manuscript_data = self.data.get('manuscript_data') or []
         paragraphs = self._parse_manuscript_ops(manuscript_data)
@@ -171,39 +163,41 @@ class Manuscript(Widget):
         buffer = BytesIO()
         pages[0].save(buffer, format="PDF", save_all=True, append_images=pages[1:])
         return buffer.getvalue()
-        
+
         
 @ft.component
 def ManuscriptView(manuscript: Manuscript) -> WidgetView:
 
-    # Gets our word count and opens a menu to show it
-    async def get_word_count() -> str:
-        word_count = 0
-        doc_data = await quill_ref.current.save()
-        for block in doc_data:
-            if "insert" in block:
-                if isinstance(block["insert"], str):    # Protect against page breaks
-                    word_count += len(block["insert"].split())
-        set_word_count(f"Word Count: {word_count}")
-
-    def initial_word_count() -> str:
-        for block in manuscript.manuscript_data:
+    # Get the word count of the manuscript
+    def get_word_count() -> str:
+        wc = 0
+        for block in manuscript.manuscript_data or []:
             if "insert" in block:
                 if isinstance(block["insert"], str):
-                    word_count += len(block["insert"].split())
-        return f"Word Count: {word_count}"
+                    wc += len(block["insert"].split())
+        set_word_count(f"Word Count: {wc}")
 
+    # Save the manuscript before it leaves the page
+    async def save_manuscript_data():
+        manuscript.manuscript_data = await quill_ref.current.save()
+
+    def hide_word_count(_=None):
+        set_show_word_count(False)
+        get_word_count()
 
     quill_ref = ft.use_ref(ft.Ref(FletQuillEditor()))
-    word_count, set_word_count = ft.use_state(initial_word_count() if manuscript.manuscript_data else "Word Count: 0")
     show_word_count, set_show_word_count = ft.use_state(False)
+    word_count, set_word_count = ft.use_state(f"Word Count: 0")
+
+    ft.use_effect(lambda: get_word_count())
+    
 
     # Word count button
     word_count_button = shad.Popover(
         ft.Icon(ft.CupertinoIcons.TEXTFORMAT_SIZE, ft.Colors.ON_SURFACE),
         ft.Text(word_count),
         open=show_word_count,
-        on_dismiss=lambda: set_word_count(get_word_count())
+        on_dismiss=hide_word_count
     )
         
     
@@ -224,14 +218,13 @@ def ManuscriptView(manuscript: Manuscript) -> WidgetView:
 
     
     editor_container = ft.Container(
-        quill_editor,
+        ft.KeyboardListener(quill_editor, on_key_down=save_manuscript_data),
         expand=True,
         border_radius=4, 
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, 
         padding=MANUSCRIPT_PADDING
     )
 
-    ft.on_unmounted(lambda: print("Unmounted"))
     
 
     return WidgetView(
@@ -253,5 +246,5 @@ def ManuscriptView(manuscript: Manuscript) -> WidgetView:
                 Sidebar(manuscript), 
             ], spacing=0, expand=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
         ], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-        padding=0
+        padding=0,
     )
