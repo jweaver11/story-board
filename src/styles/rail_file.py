@@ -14,7 +14,7 @@ from contexts.contexts import StoryContext
 
 # Class for items within a tree view on the rail
 @ft.component
-def RailFile(widget: Widget):
+def RailFile(widget: Widget, show_widget: callable):
 
     print("RailFile")
 
@@ -96,7 +96,7 @@ def RailFile(widget: Widget):
     return ft.GestureDetector(
         on_enter=lambda: set_highlighting(True),
         on_exit=lambda: set_highlighting(False),
-        on_tap=story.show_widget,
+        on_tap=show_widget,
         data=widget.id,
         mouse_cursor = ft.MouseCursor.CLICK,
         content=ft.Draggable( 
@@ -117,7 +117,7 @@ def RailFile(widget: Widget):
                         context_menu
                     ], spacing=6),
                     border_radius=4,
-                    on_click=story.show_widget,
+                    on_click=show_widget,
                     data=widget.id,
                     padding=ft.Padding.symmetric(vertical=2),
                     bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting else None

@@ -304,7 +304,7 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
             await story.update_folder_data(folder_path, 'color', color)
             
             # Change our icon to match, apply the update
-            story.tree_view_rail.reload_rail()
+            #story.tree_view_rail.reload_rail()
 
         # List for our colors when formatted
         color_controls = [] 
@@ -449,6 +449,7 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
     sub_folder_controls = load_directory_controls(
         story=story,
         directory=folder_path,
+        show_widget=story.show_widget,
         sort_method=sort_method,
     )
 

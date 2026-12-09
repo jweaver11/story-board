@@ -347,9 +347,11 @@ def StoryRoute() -> ft.View:
 
     # Grab current route and extract the story ID from it
     current_route = ft.context.page.route
-    app = ft.use_context(AppContext)
     story_id = current_route.split("/")[-1]  
-    story = ft.use_memo(lambda: app.stories.get(story_id), dependencies=[story_id])
+
+    # Grab our app and create the story
+    app: App = ft.use_context(AppContext)
+    story, _ = ft.use_state(app.stories.get(story_id))
 
     # See where the story exists in the apps dictionary, and return its view
     if story_id in app.stories:
