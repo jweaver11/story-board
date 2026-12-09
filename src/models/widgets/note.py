@@ -2,7 +2,7 @@
 
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget
+from models.widget import Widget, ColorPopover
 from styles.text_fields import TextField, UnderlinedTextField, NoLabelTextField
 import asyncio
 from styles.colors import colors
@@ -57,24 +57,11 @@ class Note(Widget):
     def get_card_options(self, idx: int, card: Card) -> list[ft.Control]:
         ''' Pops open a column of the menu options for this tree view item'''
 
+        def set_color(new_color: str):
+            card.color = new_color
+
         return [
-            shad.Popover(
-                shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    trailing=ft.Icons.ARROW_RIGHT,
-                    #on_click=toggle_color_popover,
-                    close_on_click=False,
-                ),
-                ft.Column([
-                    shad.MenuItem(
-                        content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                        on_click=lambda: card.__setattr__('color', color),
-                        data=color,
-                        expand=True
-                    ) for color in colors
-                ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-            ), 
+            ColorPopover(self, set_color),
             #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             size_popover := shad.Popover(
                 shad.MenuItem(
@@ -120,10 +107,10 @@ class Note(Widget):
 
 @ft.component
 def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
-    label = card.label
-    value = card.body
-    color = card.color
-    strikethrough = card.strikethrough
+    print("CardView")
+
+    # Memoize the menu items for the card to avoid unnecessary recalculations
+    menu_items = ft.use_memo(lambda: note.get_card_options(idx, card), [idx, card])
 
     size = card_size
     match size:
@@ -138,19 +125,19 @@ def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
 
     # Top textfield for the label
     label_tf = ft.TextField(
-        value=label, expand=True,
+        value=card.label, expand=True,
         dense=True, multiline=True, width=pixel_size,
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT)),
         capitalization=ft.TextCapitalization.SENTENCES,
-        text_style=ft.TextStyle(size=14, weight=ft.FontWeight.BOLD, decoration=ft.TextDecoration.LINE_THROUGH if strikethrough else ft.TextDecoration.NONE, decoration_thickness=2),
-        on_blur=lambda: card.__setattr__('label', label_tf.value)
+        text_style=ft.TextStyle(size=14, weight=ft.FontWeight.BOLD, decoration=ft.TextDecoration.LINE_THROUGH if card.strikethrough else ft.TextDecoration.NONE, decoration_thickness=2),
+        on_blur=lambda e: card.__setattr__('label', e.control.value)
     )
     options_btn = shad.ContextMenu(
         HighlightButton(
             ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT),
             use_padding=True
         ),
-        note.get_card_options(idx, card),
+        menu_items,
         open_on_tap=True
     )
 
@@ -158,22 +145,22 @@ def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
     body_tf = ft.TextField(
         dense=True,
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT)),
-        text_style=ft.TextStyle(size=14, decoration=ft.TextDecoration.LINE_THROUGH if strikethrough else ft.TextDecoration.NONE, decoration_thickness=2),
+        text_style=ft.TextStyle(size=14, decoration=ft.TextDecoration.LINE_THROUGH if card.strikethrough else ft.TextDecoration.NONE, decoration_thickness=2),
         multiline=True,
         capitalization=ft.TextCapitalization.SENTENCES,
-        value=value, expand=True, 
-        on_blur=lambda: card.__setattr__('body', body_tf.value), 
+        value=card.body, expand=True, 
+        on_blur=lambda e: card.__setattr__('body', e.control.value), 
     )  
 
 
-    card = ft.Card(
+    card_ctrl = ft.Card(
         ft.Container(
             ft.Column([
                 ft.Row([label_tf, options_btn], spacing=0),
                 ft.Divider(ft.Colors.with_opacity(0.5, ft.Colors.OUTLINE), 2, leading_indent=10, trailing_indent=10),
                 body_tf
             ], spacing=0, expand=True),
-            bgcolor=ft.Colors.with_opacity(0.05, color),
+            bgcolor=ft.Colors.with_opacity(0.05, card.color),
             #border=ft.Border.all(1, ft.Colors.with_opacity(0.2, color)),
             border_radius=4,
             data=idx
@@ -183,69 +170,45 @@ def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
         shape=ft.RoundedRectangleBorder(radius=8),
         data=idx
     )
-    return card
+    return card_ctrl
 
 
 @ft.component
 def NoteView(note: Note):
     ''' Reloads/Rebuilds our widget based on current data '''
 
+    print("NoteView")
+
     #super().build()
 
-
-    
     
     # Adds our new card to data and our column
     async def handle_create_card(e=None):
         note.create_card()
 
-        #await asyncio.sleep(0.02)
-        #await card_row.parent.scroll_to(offset=-1, duration=200)
+        await asyncio.sleep(0.05)
+        await column_ref.current.scroll_to(offset=-1, duration=200)
         
 
-
-    
-
-        
-
-    def build_card_row() -> list[ft.Control]:
-        return [
-            CardView(note.card_size, idx, card, note) for idx, card in enumerate(note.cards)
-        ] + [
+    # Column to hold our cards textfields
+    card_row = ft.Row(
+        controls=[
+            *[CardView(note.card_size, idx, card, note) for idx, card in enumerate(note.cards)],
             shad.Button(
                 ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), 
                 bgcolor=ft.Colors.SURFACE, hover_bgcolor=ft.Colors.SURFACE_CONTAINER, 
                 on_click=handle_create_card, size=shad.ButtonSize.SM
             )
-        ]
-
-    # Column to hold our cards textfields
-    card_row = ft.Row(
-        controls=build_card_row(), 
+        ], 
         wrap=True, alignment=ft.MainAxisAlignment.START, expand=True,
     )
 
-    
+    # Create a reference so we can scroll down to the newly added card
+    column_ref = ft.use_ref(ft.Ref(ft.Column()))
+
     return ft.Container(
         padding=10,
-        content=ft.Column([card_row], expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO)
+        content=ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO)
     )
 
 
-@ft.component
-def ColorPopover(widget):
-
-    open, set_open = ft.use_state(False)
-
-    return shad.Popover(
-        shad.MenuItem(
-            leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, widget.color, size=20),
-            content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            trailing=ft.Icons.ARROW_RIGHT,
-            on_click=lambda: set_open(not open),
-            close_on_click=False,
-        ),
-        ft.Column(widget.get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-        open=open,
-        on_dismiss=lambda: set_open(False)
-    )

@@ -203,9 +203,7 @@ class Story:
         if await self.delete_file(widget.get_filename()):
             widget = self.widgets.pop(widget_id, None)
         if widget_id in self.visible_widgets:
-            self.visible_widgets.remove(widget_id)
-
-  
+            self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
 
     
         
@@ -226,8 +224,9 @@ class Story:
             return
 
         # Add the new widget id to the list and focus it
-        self.visible_widgets.append(widget_id)
-        self.workspace_selected_index = len(self.visible_widgets) - 1
+        # Reassign (not mutate) so the observable Story notifies and re-renders
+        self.workspace_selected_index = len(self.visible_widgets)
+        self.visible_widgets = [*self.visible_widgets, widget_id]
 
         
     # Called when deleting a folder/folder from our story
@@ -475,9 +474,10 @@ class Story:
         ''' Hides this widget from the workspace but keeps it in the story and rail '''
 
         if widget_id in self.visible_widgets:
-            self.visible_widgets.remove(widget_id)
-            if self.workspace_selected_index >= len(self.visible_widgets):
-                self.workspace_selected_index = len(self.visible_widgets) - 1
+            # Reassign (not mutate) so the observable Story notifies and re-renders
+            remaining = [w for w in self.visible_widgets if w != widget_id]
+            self.workspace_selected_index = max(0, min(self.workspace_selected_index, len(remaining) - 1))
+            self.visible_widgets = remaining
 
     # Opens the dialog to export
     async def handle_export(self, e=ft.Event[ft.Button]):
@@ -704,7 +704,8 @@ class Story:
         await widget.save_file()
         self.widgets[widget.id] = widget       
         if update:
-            self.visible_widgets.append(widget.id)
+            self.visible_widgets = [*self.visible_widgets, widget.id]
+            self.workspace_selected_index = len(self.visible_widgets) - 1
 
         return widget
 

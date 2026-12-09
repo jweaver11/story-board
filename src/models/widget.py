@@ -265,25 +265,6 @@ class Widget:
             await self.story.workspace.remove_widget_from_workspace(self)
     
     
-        
-    
-    def get_color_options(self) -> list[ft.Control]:
-        ''' Returns a list of all available colors for icon changing '''
-
-        # List for our colors when formatted
-        color_controls = [] 
-
-        # Create our controls for our color options
-        for color in colors:
-            color_controls.append(
-                shad.MenuItem(
-                    content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                    on_click=lambda e: self.__setattr__('color', e.control.data), data=color,
-                )
-            )
-
-        return color_controls
-    
     # Called when the delete button is clicked in the menu options
     def delete_clicked(self, e=None):
         ''' Deletes this file from the story '''
@@ -518,4 +499,38 @@ class Widget:
 
 
 
-        
+@ft.component
+def ColorPopover(widget: Widget, set_color: callable=None):
+
+    def get_color_options() -> list[ft.Control]:
+        ''' Returns a list of all available colors for icon changing '''
+
+        # List for our colors when formatted
+        color_controls = [] 
+
+        # Create our controls for our color options
+        for color in colors:
+            color_controls.append(
+                shad.MenuItem(
+                    content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
+                    on_click=lambda e: widget.__setattr__('color', e.control.data) if not set_color else set_color(e.control.data), 
+                    data=color,
+                )
+            )
+
+        return color_controls
+
+    open, set_open = ft.use_state(False)
+
+    return shad.Popover(
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, widget.color, size=20),
+            content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            trailing=ft.Icons.ARROW_RIGHT,
+            on_click=lambda: set_open(not open),
+            close_on_click=False,
+        ),
+        ft.Column(get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
+        open=open,
+        on_dismiss=lambda: set_open(False)
+    )

@@ -1,5 +1,5 @@
 import flet as ft
-from models.widget import Widget
+from models.widget import Widget, ColorPopover
 from styles.rail_folder import RailFolder
 from styles.colors import colors
 from styles.text_fields import TextField
@@ -127,22 +127,4 @@ def RailFile(widget: Widget):
             ),
             
         )
-    )
-
-@ft.component
-def ColorPopover(widget):
-
-    open, set_open = ft.use_state(False)
-
-    return shad.Popover(
-        shad.MenuItem(
-            leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, widget.color, size=20),
-            content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            trailing=ft.Icons.ARROW_RIGHT,
-            on_click=lambda: set_open(not open),
-            close_on_click=False,
-        ),
-        ft.Column(widget.get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-        open=open,
-        on_dismiss=lambda: set_open(False)
     )
