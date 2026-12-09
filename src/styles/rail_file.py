@@ -94,7 +94,8 @@ def RailFile(widget: Widget):
     return ft.GestureDetector(
         on_enter=lambda: set_highlighting(True),
         on_exit=lambda: set_highlighting(False),
-        on_tap = lambda: story.show_widget(widget.id),
+        on_tap=story.show_widget,
+        data=widget.id,
         mouse_cursor = ft.MouseCursor.CLICK,
         content=ft.Draggable( 
             group="widgets",
@@ -114,7 +115,8 @@ def RailFile(widget: Widget):
                         context_menu
                     ], spacing=6),
                     border_radius=4,
-                    on_click=lambda: story.show_widget(widget.id),
+                    on_click=story.show_widget,
+                    data=widget.id,
                     padding=ft.Padding.symmetric(vertical=2),
                     bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting else None
                 ),

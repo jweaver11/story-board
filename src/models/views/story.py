@@ -205,18 +205,17 @@ class Story:
         if widget_id in self.visible_widgets:
             self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
 
-    
-        
     # Called to show the widget in the workspace
-    def show_widget(self, widget_id: str):
+    async def show_widget(self, e: ft.Event[ft.Control]):
         ''' Shows this widget in the workspace if it is hidden '''
 
-        # Saves any widget on screen that requires to be on page for saving
-            #await self.story.workspace.save_active_widget() 
+        widget_id = e.control.data
+        if not widget_id:
+            print("Error: No widget ID found in event control data")
+            return
 
-        # Already showing, return early
+        # Already showing, focus the tab and return early
         if widget_id in self.visible_widgets:
-            # TODO: Focus widget tab here
             for i, w_id in enumerate(self.visible_widgets):
                 if w_id == widget_id:
                     self.workspace_selected_index = i
@@ -225,10 +224,28 @@ class Story:
 
         # Add the new widget id to the list and focus it
         # Reassign (not mutate) so the observable Story notifies and re-renders
-        
         self.visible_widgets = [*self.visible_widgets, widget_id]
-        ft.context.page.run_task(asyncio.sleep, 0.5)
+        # Wait for the update
+        yield
+        #await asyncio.sleep(0.1)
         self.workspace_selected_index = len(self.visible_widgets) - 1
+
+    # Called to hide the widget from the workspace
+    async def hide_widget(self, e: ft.Event[ft.Control]):
+        ''' Hides this widget from the workspace but keeps it in the story and rail '''
+
+        widget_id = e.control.data
+        if not widget_id:
+            print("Error: No widget ID found in event control data")
+            return  
+
+        if widget_id in self.visible_widgets:
+            # Reassign (not mutate) so the observable Story notifies and re-renders
+            remaining = [w for w in self.visible_widgets if w != widget_id]
+            self.workspace_selected_index = max(0, min(self.workspace_selected_index, len(remaining) - 1))
+            yield 
+            await asyncio.sleep(0.1)    # Wait for tab change animation (100ms)
+            self.visible_widgets = remaining
 
         
     # Called when deleting a folder/folder from our story
@@ -429,7 +446,6 @@ class Story:
         ''' Loads our content from our content folder inside of our story folder '''
 
         # If we are being re-loaded after settings or another story, clear our content so we can load it fresh
-        #self.widgets.clear()
         widgets = {}
         
         # Check if the characters folder exists. Creates it if it doesn't. Exists in case people delete this folder
@@ -471,15 +487,7 @@ class Story:
 
         self.widgets = widgets  # Apply them all at once so we don't reload like crazy
 
-    # Called to hide the widget from the workspace
-    def hide_widget(self, widget_id: str):
-        ''' Hides this widget from the workspace but keeps it in the story and rail '''
-
-        if widget_id in self.visible_widgets:
-            # Reassign (not mutate) so the observable Story notifies and re-renders
-            remaining = [w for w in self.visible_widgets if w != widget_id]
-            self.workspace_selected_index = max(0, min(self.workspace_selected_index, len(remaining) - 1))
-            self.visible_widgets = remaining
+    
 
     # Opens the dialog to export
     async def handle_export(self, e=ft.Event[ft.Button]):
@@ -717,10 +725,6 @@ class Story:
                 await widget.show_widget()
             else:   # All other widgets are added to the workspace
                 await self.workspace.add_widget_to_workspace(widget)  
-
-            # Reload the rail to reflect the newly added widget
-            self.tree_view_rail.reload_rail()
-            self.unblock_page()
 
         return widget
 

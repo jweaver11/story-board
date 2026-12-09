@@ -65,11 +65,12 @@ def Tab(widget: Widget, hide_widget: callable) -> ft.Tab:
     # Button to remove the widget from the workspace
     hide_widget_button = ft.IconButton(    # Hide widget button on right side of tab
         scale=0.8,
-        on_click=lambda: hide_widget(widget.id),    # Calls remove_widget_from_workspace. Just keep it this way for consistency with other widget actions
+        on_click=hide_widget,    # Calls remove_widget_from_workspace. Just keep it this way for consistency with other widget actions
         icon=ft.Icons.CLOSE_ROUNDED,
         icon_color=ft.Colors.OUTLINE,
         tooltip="Hide",
         mouse_cursor=ft.MouseCursor.CLICK,
+        data=widget.id
     )
         
     # Set the tab itself
@@ -78,8 +79,14 @@ def Tab(widget: Widget, hide_widget: callable) -> ft.Tab:
 
 @ft.component
 def WorkspaceTabBar(active_widget: Widget | None, workspace_widgets: list[Widget], hide_widget: callable):
+
+    tab_controls = ft.use_memo(
+        lambda: [Tab(widget, hide_widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_ctrl()],
+        workspace_widgets
+    )
+
     return ft.TabBar(
-        tabs=[Tab(widget, hide_widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_ctrl()],
+        tabs=tab_controls,
         scrollable=True,
         indicator_color=active_widget.color if active_widget else ft.Colors.PRIMARY,
         divider_height=2,
@@ -95,41 +102,24 @@ def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: cal
     async def tab_change(e: ft.Event):
         ''' Set our new '''
         story.workspace_selected_index = int(e.data)
-        set_idx(int(e.data))
-        return
-
-        # Save new selected index
-        new_selected_index = int(e.data)
-        story.update_data(**{'workspace_selected_index': new_selected_index})
-
-        # Set the new selected index and indicator color, then update
-        tabs.selected_index = new_selected_index
-        new_active_widget = tab_view.controls[new_selected_index]
-        if not new_active_widget:
-            print("Error: New active widget not found in tab change")
-            return
-        story.set_active_widget_id(new_active_widget.id)
-        tab_bar.indicator_color = new_active_widget.color
-
-        #selected_index = tabs.selected_index
-        if 0 <= new_selected_index < len(tab_view.controls):
-            if hasattr(new_active_widget, 'transform_iv') and new_active_widget.iv is not None:
-                return
-                await new_active_widget.transform_iv()
 
     story: Story = ft.use_context(StoryContext)
-    idx, set_idx = ft.use_state(selected_idx)
 
     # Grab only the visible widgets and sort them by their index
     workspace_widgets = ft.use_memo(lambda: [story.get_widget_by_id(w_id) for w_id in visible_widgets], visible_widgets)
         
     # Build at tab bar with tabs for each widget
-    active_widget = workspace_widgets[idx] if workspace_widgets and len(workspace_widgets) > idx else None
+    active_widget = workspace_widgets[selected_idx] if workspace_widgets and len(workspace_widgets) > selected_idx else None
     tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, hide_widget)
+
+    tab_view_controls = ft.use_memo(
+        lambda: [get_widget_view(widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()], 
+        workspace_widgets
+    )
 
     # Build our tab view that holds each widget
     tab_view = ft.TabBarView(
-        controls=[get_widget_view(widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()],     # Adds each widget
+        controls=tab_view_controls,     # Adds each widget
         expand=True
     )
 
@@ -137,7 +127,7 @@ def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: cal
     tabs = ft.Tabs(
         expand=True, 
         length=len(workspace_widgets) if workspace_widgets else 1,
-        selected_index=idx,  
+        selected_index=selected_idx,  
         on_change=tab_change,
         animation_duration=100,
         content=ft.Column(

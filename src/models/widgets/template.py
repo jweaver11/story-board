@@ -49,15 +49,21 @@ class Template(Widget):
             ft.context.page.show_dialog(shad.Toast("Section name cannot be empty.", variant=shad.ToastVariant.DESTRUCTIVE))
             return
         if section_name not in self.sections:
-            self.sections[section_name] = {}
+            data = self.sections.copy()
+            data[section_name] = {}
+            self.sections = data
             self.selected_index = len(self.sections)    # Offset for overview tab
         else:
             ft.context.page.show_dialog(shad.Toast("Section name already exists.", variant=shad.ToastVariant.DESTRUCTIVE))
 
     def delete_section(self, section_name: str):
         if section_name in self.sections:
-            del self.sections[section_name]
-            self.selected_index = max(0, len(self.sections))    # Offset overview tab
+            data = list(self.sections.items()).copy()
+            index = [i for i, (k, v) in enumerate(data) if k == section_name][0]
+            data.pop(index)
+            self.sections = dict(data)
+            if self.selected_index > len(self.sections):
+                self.selected_index = max(0, len(self.sections))    # Offset overview tab
 
     def rename_section(self, section_name: str, new_section_name: str):
         new_section_title = return_safe_name(new_section_name)
@@ -462,10 +468,6 @@ def TemplateView(template: Template):
         await tab_header_ref.current.scroll_to(offset=-1, duration=ft.Duration(milliseconds=200))
         await new_section_tf_ref.current.focus()
 
-    # Hide the tf for naming a new section and show the new section button again
-    async def hide_new_section_tf(e=None):
-        new_section_tf.value = ""
-    
 
     # Grab the settings context to load template data after creation. This just returns early/no logic if already loaded
     settings = ft.use_context(SettingsContext)
@@ -475,6 +477,16 @@ def TemplateView(template: Template):
 
     tab_header_ref = ft.use_ref(ft.Ref(ft.Row()))
     new_section_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
+
+    tab_button_controls = ft.use_memo(
+        lambda: [
+            ft.Text("Overview")
+        ] + [
+            SectionTab(template, index + 1, section_name) for index, section_name in enumerate(template.sections)
+        ],
+        dependencies=[template.sections.keys()]
+    )    
+
     
     
 
@@ -553,11 +565,7 @@ def TemplateView(template: Template):
         thumb_color=ft.Colors.SURFACE,
         selected_index=template.selected_index,
         on_change=lambda e: change_tab(template, e),
-        controls=[
-            ft.Text("Overview")
-        ] + [
-            SectionTab(template, index + 1, section_name) for index, section_name in enumerate(template.sections)
-        ],            
+        controls=tab_button_controls     
     )
 
     
@@ -571,12 +579,18 @@ def TemplateView(template: Template):
         ], margin=ft.Margin.only(bottom=10, top=10)),   # Padding for scrollbar bottom, and textfield label on top
     ], scroll=ft.ScrollMode.AUTO, ref=tab_header_ref)
 
+
+    tab_views_controls = ft.use_memo(
+        lambda: [overview_view] + [
+            Section(template, section_name, section_data) for section_name, section_data in template.sections.items()
+        ],
+        dependencies=[template.sections.keys()]
+    )
+
     # Our tab views
     tab_views = ft.TabBarView(
         expand=True, 
-        controls=[overview_view] + [
-            Section(template, section_name, sections) for section_name, sections in template.sections.items()
-        ]
+        controls=tab_views_controls
     )
 
     # The tabs control to manage our tab buttons and views
