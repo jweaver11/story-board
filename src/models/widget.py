@@ -496,14 +496,26 @@ class Widget:
         #ft.use_effect()     # Run side functions when component mounts
 
         
-
+@ft.component
+def WidgetView(content: ft.Control, **kwargs):
+    return ft.Container(
+        content=content,
+        padding=kwargs.get('padding', 10),
+    )
 
 
 @ft.component
-def ColorPopover(widget: Widget, set_color: callable=None):
+def ColorPopover(widget: Widget, icon_color: str='', set_color: callable=None):
 
     def get_color_options() -> list[ft.Control]:
         ''' Returns a list of all available colors for icon changing '''
+
+        def handle_set_color(e: ft.Event[shad.MenuItem]):
+            set_open(False) # Close the popover when a color is selected
+            if not set_color:
+                widget.__setattr__('color', e.control.data) # Default to change the widgets color
+            else:
+                set_color(e.control.data)   # Run the provided set_color callback if available
 
         # List for our colors when formatted
         color_controls = [] 
@@ -513,7 +525,7 @@ def ColorPopover(widget: Widget, set_color: callable=None):
             color_controls.append(
                 shad.MenuItem(
                     content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                    on_click=lambda e: widget.__setattr__('color', e.control.data) if not set_color else set_color(e.control.data), 
+                    on_click=handle_set_color, 
                     data=color,
                 )
             )
@@ -524,7 +536,7 @@ def ColorPopover(widget: Widget, set_color: callable=None):
 
     return shad.Popover(
         shad.MenuItem(
-            leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, widget.color, size=20),
+            leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, icon_color if icon_color else widget.color, size=20),
             content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
             trailing=ft.Icons.ARROW_RIGHT,
             on_click=lambda: set_open(not open),

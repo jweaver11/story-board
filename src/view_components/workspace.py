@@ -71,6 +71,18 @@ def create_widget_tab_ctrl(widget: Widget, hide_widget: callable) -> ft.Tab:
     tab = ft.Tab(ft.Row([tab_icon, tab_title, hide_widget_button]), data=widget.id) 
     return tab
 
+@ft.component
+def WorkspaceTabBar(active_widget: Widget | None, visible_widgets: list[Widget], hide_widget: callable, save_widget: callable):
+    return ft.TabBar(
+        tabs=[create_widget_tab_ctrl(widget, hide_widget) for widget in visible_widgets] if visible_widgets else [create_placeholder_tab_ctrl()],
+        scrollable=True,
+        indicator_color=active_widget.color if active_widget else ft.Colors.PRIMARY,
+        divider_height=2,
+        enable_feedback=False,
+        on_click=save_widget,
+        label_padding=ft.Padding.only(left=6),
+    )
+
 # Our workspace object that is stored in our story object
 @ft.component
 def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: callable):
@@ -105,6 +117,7 @@ def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: cal
     # Sets our new selected index when we change tabs and updates the tab bar indicator color to match the new selected tab
     async def tab_change(e: ft.Event):
         ''' Set our new '''
+        story.workspace_selected_index = int(e.data)
         return
 
         # Save new selected index
@@ -140,28 +153,10 @@ def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: cal
 
     # Grab only the visible widgets and sort them by their index
     visible_widgets: list = [story.get_widget_by_id(w_id) for w_id in visible_widgets]
-
-    # Handle the selected index for errors, and grab the right indicator color for the tab ba
-    #if selected_idx <= 0:
-        #if len(visible_widgets) <= 0:
-            #indicator_color = ft.Colors.PRIMARY
-        #else:
-            #indicator_color = visible_widgets[selected_idx].data.get('color', ft.Colors.PRIMARY)
-    #else:
-        #indicator_color = visible_widgets[selected_idx].data.get('color', ft.Colors.PRIMARY)
         
-
     # Build at tab bar with tabs for each widget
-    tab_bar = ft.TabBar(
-        tabs=[create_widget_tab_ctrl(widget, hide_widget) for widget in visible_widgets] if visible_widgets else [create_placeholder_tab_ctrl()],    
-        scrollable=True, 
-        #indicator_color=indicator_color, 
-        divider_height=2,
-        enable_feedback=False, 
-        on_click=save_widget,
-        label_padding=ft.Padding.only(left=6), #padding=ft.Padding.all(20)
-        #divider_color=ft.Colors.TRANSPARENT
-    )
+    active_widget = visible_widgets[selected_idx] if visible_widgets else None
+    tab_bar = WorkspaceTabBar(active_widget, visible_widgets, hide_widget, save_widget)
 
     # Build our tab view that holds each widget
     tab_view = ft.TabBarView(
@@ -185,13 +180,6 @@ def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: cal
         ),
     )    
 
-    # If we're empty, skip all logic
-    if len(visible_widgets) <= 0:
-        tab_bar.tabs.append(create_placeholder_tab_ctrl())
-        tab_view.controls.append(create_placeholder_tab_view())
-        tabs.length = len(tab_bar.tabs)
-        tabs.selected_index = 0
-        return
 
     return ft.Container(
         expand=True, 

@@ -2,7 +2,7 @@
 
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget, ColorPopover
+from models.widget import Widget, ColorPopover, WidgetView
 from styles.text_fields import TextField, UnderlinedTextField, NoLabelTextField
 import asyncio
 from styles.colors import colors
@@ -11,6 +11,7 @@ from styles.highlight_button import HighlightButton
 import math
 from dataclasses import dataclass, field, fields
 
+CARD_SIZES = ("Small", "Medium", "Large")
 
 # Notes contain cards (note cards) with a label, body, color, and strikethrough option
 @ft.observable
@@ -61,39 +62,23 @@ class Note(Widget):
             card.color = new_color
 
         return [
-            ColorPopover(self, set_color),
+            ColorPopover(self, icon_color=card.color, set_color=set_color),
             #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            size_popover := shad.Popover(
-                shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.OPEN_IN_FULL_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    content=ft.Row([ft.Text("Card Size"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    trailing=ft.Icons.ARROW_RIGHT,
-                    #on_click=toggle_size_popover,
-                    close_on_click=False,
-                ),
-                ft.Column([
-                    shad.MenuItem(
-                        content=str(size),
-                        on_click=lambda: self.__setattr__('card_size', size), 
-                        data=size,
-                        expand=True
-                    ) for size in ("Small", "Medium", "Large")
-                ], tight=True, spacing=0, width=100),
-            ), 
+            SizePopover(self, card.color),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20, rotate=math.pi),
+                leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20, rotate=math.pi),
                 content="Move Left",
                 on_click=lambda: self.move_card(idx, -1),
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20),
+                leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20),
                 content="Move Right",
                 on_click=lambda: self.move_card(idx, 1),
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.FORMAT_STRIKETHROUGH_OUTLINED, size=20, color=ft.Colors.PRIMARY),
-                content="Mark Done",
+                leading=ft.Icon(ft.Icons.FORMAT_STRIKETHROUGH_OUTLINED, size=20, color=card.color),
+                content="Mark Done" if card.strikethrough == False else "Mark Undone",
                 on_click=lambda: card.__setattr__('strikethrough', not card.strikethrough),
             ),
             
@@ -107,13 +92,11 @@ class Note(Widget):
 
 @ft.component
 def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
-    print("CardView")
 
     # Memoize the menu items for the card to avoid unnecessary recalculations
-    menu_items = ft.use_memo(lambda: note.get_card_options(idx, card), [idx, card])
+    menu_items = ft.use_memo(lambda: note.get_card_options(idx, card), [idx, card, card.color, card.strikethrough])
 
-    size = card_size
-    match size:
+    match card_size:
         case "small":
             pixel_size = 300
         case "medium":
@@ -121,7 +104,7 @@ def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
         case "large":
             pixel_size = 500
         case _:
-            pixel_size = 300
+            pixel_size = 400
 
     # Top textfield for the label
     label_tf = ft.TextField(
@@ -177,19 +160,12 @@ def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
 def NoteView(note: Note):
     ''' Reloads/Rebuilds our widget based on current data '''
 
-    print("NoteView")
-
-    #super().build()
-
-    
-    # Adds our new card to data and our column
+    # Create the new card and scroll to it
     async def handle_create_card(e=None):
         note.create_card()
-
         await asyncio.sleep(0.05)
         await column_ref.current.scroll_to(offset=-1, duration=200)
         
-
     # Column to hold our cards textfields
     card_row = ft.Row(
         controls=[
@@ -206,9 +182,35 @@ def NoteView(note: Note):
     # Create a reference so we can scroll down to the newly added card
     column_ref = ft.use_ref(ft.Ref(ft.Column()))
 
-    return ft.Container(
-        padding=10,
-        content=ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO)
+    return WidgetView(
+        ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO)
     )
 
+@ft.component
+def SizePopover(note: Note, card_color: str):
 
+    def set_size(size: str):
+        set_open(False)
+        note.__setattr__('card_size', size)
+
+    open, set_open = ft.use_state(False)
+
+    return shad.Popover(
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.OPEN_IN_FULL_OUTLINED, card_color, size=20),
+            content=ft.Row([ft.Text("Card Size"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            trailing=ft.Icons.ARROW_RIGHT,
+            on_click=lambda e=None: set_open(not open),
+            close_on_click=False,
+        ),
+        ft.Column([
+            shad.MenuItem(
+                content=str(size),
+                on_click=lambda e: set_size(e.control.data.lower()), 
+                data=size,
+                expand=True
+            ) for size in CARD_SIZES
+        ], tight=True, spacing=0, width=100),
+        open=open,
+        on_dismiss=lambda: set_open(False)
+    )
