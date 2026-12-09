@@ -340,13 +340,13 @@ def Sidebar(widget: Widget, ctrls: list=[]):
     )
 
 @ft.component
-def Description(widget: Widget):
+def Description(widget: Widget, **kwargs):
     # Description textfield we use in the sidebar
     return ft.TextField(
         value=widget.description, 
-        label="Description",
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-        margin=ft.Margin.only(top=4),
+        label=kwargs.get('label', "Description"),
+        bgcolor=kwargs.get('bgcolor', ft.Colors.SURFACE_CONTAINER_HIGHEST),
+        margin=kwargs.get('margin', ft.Margin.only(top=4)),
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         multiline=True, dense=True, expand=True, 
         on_blur=lambda e: widget.__setattr__('description', e.control.value),

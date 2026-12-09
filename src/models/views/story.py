@@ -225,8 +225,10 @@ class Story:
 
         # Add the new widget id to the list and focus it
         # Reassign (not mutate) so the observable Story notifies and re-renders
-        self.workspace_selected_index = len(self.visible_widgets)
+        
         self.visible_widgets = [*self.visible_widgets, widget_id]
+        ft.context.page.run_task(asyncio.sleep, 0.5)
+        self.workspace_selected_index = len(self.visible_widgets) - 1
 
         
     # Called when deleting a folder/folder from our story
@@ -684,6 +686,7 @@ class Story:
         widget = self.widget_builder(tag)(
             title=title, 
             directory_path=directory_path, 
+            tag=tag,
             #story=self, 
         )
 

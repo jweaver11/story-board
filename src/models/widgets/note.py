@@ -21,7 +21,7 @@ class Card:
 
 @ft.observable
 @dataclass
-class Note(Widget):
+class Note(Widget): 
 
     tag: str = "note"
     card_size: str = "medium"
@@ -52,46 +52,46 @@ class Note(Widget):
         cards[idx], cards[target] = cards[target], cards[idx]
         self.cards = cards
 
-    def get_card_options(self, idx: int, card: Card) -> list[ft.Control]:
-        ''' Pops open a column of the menu options for this tree view item'''
+def get_card_options(note: Note, idx: int, card: Card) -> list[ft.Control]:
+    ''' Pops open a column of the menu options for this tree view item'''
 
-        def set_color(new_color: str):
-            card.color = new_color
+    def set_color(new_color: str):
+        card.color = new_color
 
-        return [
-            ColorPopover(self, icon_color=card.color, set_color=set_color),
-            #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            SizePopover(self, card.color),
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20, rotate=math.pi),
-                content="Move Left",
-                on_click=lambda: self.move_card(idx, -1),
-            ),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20),
-                content="Move Right",
-                on_click=lambda: self.move_card(idx, 1),
-            ),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.FORMAT_STRIKETHROUGH_OUTLINED, size=20, color=card.color),
-                content="Mark Done" if card.strikethrough == False else "Mark Undone",
-                on_click=lambda: card.__setattr__('strikethrough', not card.strikethrough),
-            ),
-            
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_OUTLINED, size=20, color=ft.Colors.ERROR),
-                content="Delete Card",
-                on_click=lambda: self.delete_card(idx),
-            ),
-        ]
+    return [
+        ColorPopover(note, icon_color=card.color, set_color=set_color),
+        #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+        SizePopover(note, card.color),
+        shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20, rotate=math.pi),
+            content="Move Left",
+            on_click=lambda: note.move_card(idx, -1),
+        ),
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20),
+            content="Move Right",
+            on_click=lambda: note.move_card(idx, 1),
+        ),
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.FORMAT_STRIKETHROUGH_OUTLINED, size=20, color=card.color),
+            content="Mark Done" if card.strikethrough == False else "Mark Undone",
+            on_click=lambda: card.__setattr__('strikethrough', not card.strikethrough),
+        ),
+        
+        shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.DELETE_OUTLINE_OUTLINED, size=20, color=ft.Colors.ERROR),
+            content="Delete Card",
+            on_click=lambda: note.delete_card(idx),
+        ),
+    ]
 
 @ft.component
 def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
 
     # Memoize the menu items for the card to avoid unnecessary recalculations
-    menu_items = ft.use_memo(lambda: note.get_card_options(idx, card), [idx, card, card.color, card.strikethrough])
+    menu_items = ft.use_memo(lambda: get_card_options(note, idx, card), [idx, card, card.color, card.strikethrough])
 
     match card_size:
         case "small":
@@ -198,7 +198,7 @@ def SizePopover(note: Note, card_color: str):
             leading=ft.Icon(ft.Icons.OPEN_IN_FULL_OUTLINED, card_color, size=20),
             content=ft.Row([ft.Text("Card Size"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
             trailing=ft.Icons.ARROW_RIGHT,
-            on_click=lambda e=None: set_open(not open),
+            on_click=lambda: set_open(not open),
             close_on_click=False,
         ),
         ft.Column([

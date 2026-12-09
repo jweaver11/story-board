@@ -21,6 +21,7 @@ from styles.icons import all_icons
 from contexts.contexts import StoryContext
 from models.widgets.note import NoteView
 from models.widgets.manuscript import ManuscriptView
+from models.widgets.template import TemplateView
 
 # Return the appropriate view for a given widget based on its tag
 def get_widget_view(widget: Widget):
@@ -30,9 +31,9 @@ def get_widget_view(widget: Widget):
             return ManuscriptView(widget)
         case "note":
             return NoteView(widget)
-        
         case _:
-            return ft.Text(f"Unknown widget type: {tag}")
+            return TemplateView(widget)
+      
 
 # Placeholder tab control for when there are no widgets in the workspace
 def create_placeholder_tab_ctrl() -> ft.Tab:
@@ -47,7 +48,7 @@ def create_placeholder_tab_view() -> ft.Container:
 
 # Creates a new tab control for the given widget
 @ft.component
-def create_widget_tab_ctrl(widget: Widget, hide_widget: callable) -> ft.Tab:
+def Tab(widget: Widget, hide_widget: callable) -> ft.Tab:
 
     # Set our icon based on what type of widget we have
     icon = all_icons.get(widget.tag)
@@ -76,14 +77,13 @@ def create_widget_tab_ctrl(widget: Widget, hide_widget: callable) -> ft.Tab:
     return tab
 
 @ft.component
-def WorkspaceTabBar(active_widget: Widget | None, visible_widgets: list[Widget], hide_widget: callable, save_widget: callable):
+def WorkspaceTabBar(active_widget: Widget | None, workspace_widgets: list[Widget], hide_widget: callable):
     return ft.TabBar(
-        tabs=[create_widget_tab_ctrl(widget, hide_widget) for widget in visible_widgets] if visible_widgets else [create_placeholder_tab_ctrl()],
+        tabs=[Tab(widget, hide_widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_ctrl()],
         scrollable=True,
         indicator_color=active_widget.color if active_widget else ft.Colors.PRIMARY,
         divider_height=2,
         enable_feedback=False,
-        on_click=save_widget,
         label_padding=ft.Padding.only(left=6),
     )
 
@@ -91,37 +91,11 @@ def WorkspaceTabBar(active_widget: Widget | None, visible_widgets: list[Widget],
 @ft.component
 def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: callable):
     
-    
-
-        
-    # Sets a passed in widget as the active widget in the workspace, focusing its tab and handling data changes
-    async def focus_widget(widget_id: str):
-        return
-        
-        new_idx = next((i for i, tab in enumerate(tab_bar.tabs) if tab.data == widget_id), -1)
-        if new_idx == -1:
-            return
-        
-        await tabs.move_to(new_idx, animation_duration=100)  # Select the new widget tab
-        story.update_data(**{'workspace_selected_index': new_idx})
-
-
-    # Handles a click event on a tab in the workspace
-    async def save_widget(e: ft.Event):
-        """Save the active widget before Flet switches to another tab."""
-        return
-        widget = story.get_active_widget()
-        if not widget:
-            print("Error finding active widget in save_widget")
-            return
-        await widget.save_file()
-        
-            
-    
     # Sets our new selected index when we change tabs and updates the tab bar indicator color to match the new selected tab
     async def tab_change(e: ft.Event):
         ''' Set our new '''
         story.workspace_selected_index = int(e.data)
+        set_idx(int(e.data))
         return
 
         # Save new selected index
@@ -143,36 +117,27 @@ def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: cal
                 return
                 await new_active_widget.transform_iv()
 
-    # Saves the active widget on certain calls
-    async def save_active_widget():
-        return
-        widget = get_active_widget()
-       
-        if widget and hasattr(widget, 'save_file'):
-            await widget.save_file()
-
-
-
     story: Story = ft.use_context(StoryContext)
+    idx, set_idx = ft.use_state(selected_idx)
 
     # Grab only the visible widgets and sort them by their index
-    visible_widgets: list = [story.get_widget_by_id(w_id) for w_id in visible_widgets]
+    workspace_widgets = ft.use_memo(lambda: [story.get_widget_by_id(w_id) for w_id in visible_widgets], visible_widgets)
         
     # Build at tab bar with tabs for each widget
-    active_widget = visible_widgets[selected_idx] if visible_widgets else None
-    tab_bar = WorkspaceTabBar(active_widget, visible_widgets, hide_widget, save_widget)
+    active_widget = workspace_widgets[idx] if workspace_widgets and len(workspace_widgets) > idx else None
+    tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, hide_widget)
 
     # Build our tab view that holds each widget
     tab_view = ft.TabBarView(
-        controls=[get_widget_view(widget) for widget in visible_widgets] if visible_widgets else [create_placeholder_tab_view()],     # Adds each widget
+        controls=[get_widget_view(widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()],     # Adds each widget
         expand=True
     )
 
     # Build our tabs control
     tabs = ft.Tabs(
         expand=True, 
-        length=len(visible_widgets) if visible_widgets else 1,
-        selected_index=selected_idx,  
+        length=len(workspace_widgets) if workspace_widgets else 1,
+        selected_index=idx,  
         on_change=tab_change,
         animation_duration=100,
         content=ft.Column(

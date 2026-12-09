@@ -16,15 +16,9 @@ from contexts.contexts import StoryContext
 @ft.component
 def RailFile(widget: Widget):
 
-    story = ft.use_context(StoryContext)
-
-    
     # Called when this item is right clicked
     def get_menu_options() -> list[ft.Control]:
         ''' Pops open a column of the menu options for this tree view item'''
-
-    
-
 
         return [
             ft.Row([ft.Text(f"{widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
@@ -53,6 +47,8 @@ def RailFile(widget: Widget):
     # State variables
     highlighting, set_highlighting = ft.use_state(False)    # If we're highlighting this rail file
     renaming, set_renaming = ft.use_state(False)    # If we're renaming this rail file
+
+    story = ft.use_context(StoryContext)
 
     # Set our widget reference and tag
     tag = widget.tag
