@@ -29,7 +29,7 @@ def check_widget_unique(story, title: str, id: str | None, tag: str, directory: 
             return False
     return True
 
-def check_story_unique(app, title: str, id: str) -> bool:
+def check_story_unique(app, title: str, id: str) -> (bool | str):
     ''' True if no other story (loaded or already on disk) would use the same safe directory name '''
     
     def _key(text: str) -> str:
@@ -38,13 +38,13 @@ def check_story_unique(app, title: str, id: str) -> bool:
 
     new_key = _key(title)
     if not new_key:
-        return False
+        return (False, "Story title cannot be blank")
 
     for story in app.stories.values():
         if story.id != id and _key(story.title) == new_key:
-            return False
+            return (False, "A story with this title already exists")
 
-    return True
+    return (True, "")
 
     # A leftover folder from an unloaded story would be overwritten by the new one
     own = app.stories.get(id)

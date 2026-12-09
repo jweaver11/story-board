@@ -1,20 +1,14 @@
 import flet as ft
 from models.widget import Widget, ColorPopover
-from styles.rail_folder import RailFolder
-from styles.colors import colors
-from styles.text_fields import TextField
-import os
-import asyncio
-import math
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 from styles.icons import all_icons
 from styles.text_styles import ContextMenuTextStyle
-from contexts.contexts import StoryContext
+from contexts.contexts import AppContext
 
 # Class for items within a tree view on the rail
 @ft.component
-def RailFile(widget: Widget, show_widget: callable):
+def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, delete_widget: callable):
 
     print("RailFile")
 
@@ -49,8 +43,6 @@ def RailFile(widget: Widget, show_widget: callable):
     # State variables
     highlighting, set_highlighting = ft.use_state(False)    # If we're highlighting this rail file
     renaming, set_renaming = ft.use_state(False)    # If we're renaming this rail file
-
-    story = ft.use_context(StoryContext)
 
     # Set our widget reference and tag
     tag = widget.tag
