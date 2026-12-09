@@ -4,14 +4,12 @@ import os
 import json
 from styles.colors import colors
 from utils.new_canvas import new_canvas_alert_dlg
-from models.isolated_controls.expansion_tile import IsolatedExpansionTile
 import asyncio
 import flet_shadcn_ui as shad
 from styles.text_fields import TextField
 from styles.highlight_button import HighlightButton
 from styles.tooltip import Tooltip
 from styles.buttons import PopupMenuButton, PopupMenuItem
-from models.isolated_controls.container import IsolatedContainer
 from styles.icons import widget_icons
 from styles.text_styles import ContextMenuTextStyle
 
@@ -522,9 +520,6 @@ class RailFolder(ft.Container):
         self.notes_popover.open = not self.notes_popover.open
         self.notes_popover.update()
         await self.notes_text.focus()
-
-    def is_isolated(self):
-        return True
 
     # Called when we need to reload this directory tile
     def build(self):

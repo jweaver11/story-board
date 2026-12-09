@@ -167,3 +167,47 @@ def load_directory_controls(
     except Exception as e:
         print(f"Error loading directory data from {directory}: {e}")
         return None
+
+
+def get_directory_ctrls(story: Story, entries: list, in_base_directory: bool) -> list[ft.Control]:
+    return []
+    new_folder = RailFolder(
+        full_path=full_path,
+        title=capital_dir_path,
+        story=story,
+        color=color, 
+        is_expanded=is_expanded,
+        created_at=created_at,
+        notes=notes,
+    )
+    sort_data = {'color': color, 'created_at': created_at, 'title': capital_dir_path}
+    if in_base_directory == False:
+        new_folder = ft.Row(
+            data=sort_data,   # Set data for sorting
+            spacing=0, vertical_alignment=ft.CrossAxisAlignment.START,
+            controls=[
+                ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
+                new_folder
+            ]
+        )
+
+    # Create the file item
+    file = RailFile(widget)       
+
+    sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
+    file.data = sort_data
+
+    if in_base_directory == False:
+        file.expand = True
+        file = ft.Row(
+            spacing=0,
+            data=sort_data,
+            controls=[
+                ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
+                file
+            ], 
+        )
+
+    file_ctrls.append(file)
+
+    return []

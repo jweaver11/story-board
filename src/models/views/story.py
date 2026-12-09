@@ -210,7 +210,7 @@ class Story:
     
         
     # Called to show the widget in the workspace
-    async def show_widget(self, widget_id: str):
+    def show_widget(self, widget_id: str):
         ''' Shows this widget in the workspace if it is hidden '''
 
         # Saves any widget on screen that requires to be on page for saving
@@ -381,10 +381,12 @@ class Story:
             await widget.save_file()
         await self.save_file()
         
-
+    def start_periodic_worker(self):
+        self._periodic_worker_running = True
+        ft.context.page.run_task(self._periodic_save_widget)  # Start the periodic task in the background)
 
     # Wrapper function to call save widgets to file every 5 minutes
-    async def save_widgets(self):
+    async def _periodic_save_widget(self):
         '''Runs our periodic task every 5 minutes until this view unmounts.'''
         
         while self._periodic_worker_running:
@@ -396,17 +398,15 @@ class Story:
                 await asyncio.sleep(1)
 
             # Save the open widgets
-            for w_id in self.visible_widgets:
-                widget = self.widgets.get(w_id)
-                if widget:
-                    await widget.save_file()
+            await self.save_widgets()
 
-        
-
-    def did_mount(self):        
-
-        self._periodic_worker_running = True
-        ft.context.page.run_task(self._periodic_save_widget)  # Start the periodic task in the background
+    # Saves the widgets
+    async def save_widgets(self):
+        for w_id in self.visible_widgets:
+            widget = self.widgets.get(w_id)
+            if widget:
+                await widget.save_file()
+    
 
     def will_unmount(self):
         # Stop the periodic worker when this view leaves the page.
@@ -459,11 +459,7 @@ class Story:
                         directory_path = widget_data.get("directory_path", "")
                         id = widget_data.get("id", "")
 
-                        widget = self.widget_builder(tag)(
-                            title=title, 
-                            directory_path=directory_path, 
-                            story=self, 
-                        )
+                        widget = self.widget_builder(tag)(**widget_data)
 
                         if widget is not None and id != "":
                             widgets[id] = widget
@@ -473,6 +469,15 @@ class Story:
                         print(f"Error loading content from {filename}: {e}") 
 
         self.widgets = widgets  # Apply them all at once so we don't reload like crazy
+
+    # Called to hide the widget from the workspace
+    def hide_widget(self, widget_id: str):
+        ''' Hides this widget from the workspace but keeps it in the story and rail '''
+
+        if widget_id in self.visible_widgets:
+            self.visible_widgets.remove(widget_id)
+            if self.workspace_selected_index >= len(self.visible_widgets):
+                self.workspace_selected_index = len(self.visible_widgets) - 1
 
     # Opens the dialog to export
     async def handle_export(self, e=ft.Event[ft.Button]):
@@ -679,7 +684,7 @@ class Story:
         widget = self.widget_builder(tag)(
             title=title, 
             directory_path=directory_path, 
-            story=self, 
+            #story=self, 
         )
 
         if not widget:
@@ -698,6 +703,8 @@ class Story:
         # Save our widget to our widgets list
         await widget.save_file()
         self.widgets[widget.id] = widget       
+        if update:
+            self.visible_widgets.append(widget.id)
 
         return widget
 
@@ -735,6 +742,9 @@ def StoryView(story: Story) -> ft.View:
     # Set our specific event to detect keyboard events for the story
     page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
 
+    ft.on_mounted(lambda: story.start_periodic_worker())
+    ft.on_unmounted(lambda: story.save_widgets())
+
 
     return ft.View(
         padding=0,
@@ -746,50 +756,9 @@ def StoryView(story: Story) -> ft.View:
                 expand=True,
                 content=ft.Row([
                     TreeViewRail(),
-                    #workspace,
+                    Workspace(story.visible_widgets, story.workspace_selected_index, story.hide_widget),
                 ], spacing=0, expand=True)
             ),
         ]
     )
 
-    def set_context_menu_coords(e: ft.HoverEvent):
-        story.context_menu_position = e.global_position
-
-    # Build our context menu
-    story.context_menu = ft.Container(
-        #ft.Containerft.MenuItemButton("Context Menu", on_click=story.close_context_menu), 
-        visible=False,
-        padding=ft.Padding.all(CONTEXT_MENU_PADDING),
-        border_radius=4,
-        shadow=ft.BoxShadow(1, 1, ft.Colors.SURFACE),
-        border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-        bgcolor="#020817",
-        min_width=0,
-        min_height=0,
-        #max_width=MAX_CONTEXT_MENU_WIDTH,
-        max_height=MAX_CONTEXT_MENU_HEIGHT,
-    )
-
-    # Handler for closing the menu when its open
-    story.context_menu_closer = ft.GestureDetector(
-        left=0, top=0, right=0, bottom=0,
-        on_tap=story.close_context_menu,
-        on_secondary_tap=story.close_context_menu,
-        visible=False
-    )
-
-    # Tracker for context menu position
-    story.context_menu_position_tracker = ft.GestureDetector(
-        expand=True,
-        hover_interval=20,
-        on_hover=set_context_menu_coords,
-    )
-
-    story.page.overlay.extend([
-        ft.TransparentPointer(story.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
-        story.context_menu_closer,
-        story.context_menu,
-        story.blocker
-    ])
-
-    ft.context.page.update()  # Apply page styling

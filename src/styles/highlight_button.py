@@ -3,10 +3,8 @@ import flet as ft
 @ft.component
 def HighlightButton(content=None, on_tap=None, is_round=False, use_padding=False, padding=None, **kwargs):
         
-    padding, set_padding = ft.use_state(padding)
     if not padding:
-        set_padding(8 if use_padding else None)
-
+        padding = 8 if use_padding else None
     highlighting, set_highlighting = ft.use_state(False)
 
     return ft.GestureDetector(

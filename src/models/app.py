@@ -139,6 +139,7 @@ class App:
 
     @ft.component
     def CloudButton(self):
+        print("CloudButton")
         async def handle_connect_cloud(e=None):
             ''' Opens the browser so the user can connect their Google account '''
 
@@ -315,68 +316,6 @@ class App:
             cloud_button,
             #cloud_loading,
         ], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
-
-    
-
-    
-      # Called on app startup in main
-    async def load_previous_story(self, page: ft.Page):
-        ''' Loads our saved stories from the json files in story folders within the stories directory. If none exist, do nothing '''
-                
-        # Create the stories directory if it doesnt exist already
-        os.makedirs(STORIES_DIRECTORY_PATH, exist_ok=True)
-            
-        # Iterate through all items in the stories directory
-        for story_folder in os.listdir(STORIES_DIRECTORY_PATH):
-
-            story_directory = os.path.join(STORIES_DIRECTORY_PATH, story_folder)
-                
-            # Look for JSON files within this story folder (ignore subdirectories)
-            try:
-                
-                # Check every item (folder and file) in this story folder
-                for item in sorted(os.listdir(story_directory), key=lambda n: n != "metadata.json"):
-
-                    # Check for the story json data file. If it is, we'll load our story around this file data
-                    if item.endswith(".json"):
-
-                        # Set the file path to this json file so we can open it
-                        file_path = os.path.join(story_directory, item)
-
-                        # Read the JSON file
-                        with open(file_path, "r", encoding='utf-8') as f:
-                            # Set our data to be passed into our objects
-                            story_data = json.load(f)
-
-                        # Our story title is the same as the folder
-                        story_title = story_data.get("title", file_path.replace(".json", ""))
-                        story_id = story_data.get("id", file_path.replace(".json", ""))
-                            
-                        self.stories[story_id] = Story(story_title, story_data)
-
-                        break
-                    # Else, continue through the next story folder
-                    else:
-                        continue
-                        
-            except Exception as e:
-                print(f"Error loading story {story_title}: {e}. May not be a directory")
-            
-
-        # Initialize and load all our stories data and UI elements
-        for story in self.stories.values():
-            # Sets our active story to the page route. The route change function will load the stories data and UI
-            if story.route == self.settings.get('page', {}).get('route', None):
-                #self.settings.story = story  # Gives our settings widget the story reference it needs
-                await page.push_route(story.route)
-                self.ignore_settings_change = False
-                return
-                
-            
-        # Give us home view if no stories were active
-        await page.push_route("/")
-
-        self.ignore_settings_change = False
     
     
     # Called when app creates a new story. Accepts our title, page reference, a template, and a type

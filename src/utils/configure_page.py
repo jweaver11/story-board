@@ -36,7 +36,7 @@ def configure_page(app, settings: Settings, page: ft.Page):
         if e.type == ft.WindowEventType.CLOSE:
 
             # Save the story thats open (its widgets) and our settings
-            #await app.save_current_story()
+            await app.save_current_story()
             settings.page_route = page.route
             await settings.save_file()
             

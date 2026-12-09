@@ -26,7 +26,7 @@ def TreeViewRail():
 
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
-    story = ft.use_context(StoryContext)
+    story: Story = ft.use_context(StoryContext)
     page = ft.context.page
     
     
@@ -388,16 +388,21 @@ def TreeViewRail():
         margin=ft.Margin.only(left=10, right=10, top=6),
     )
 
-    directory_view = ft.ListView(
-        scroll=ft.ScrollMode.HIDDEN,
-        spacing=0, 
-        expand=True,
-        controls=[new_item_tf] + load_directory_controls(
+    rail_item_ctrls = ft.use_memo(
+        lambda: load_directory_controls(
             sort_method=settings.rail_sort_method,
             story=story,
             directory=story.get_content_directory_path(),
             in_base_directory=True,
-        )
+        ),
+        dependencies=[settings.rail_sort_method, story.widgets]
+    )
+
+    directory_view = ft.ListView(
+        scroll=ft.ScrollMode.HIDDEN,
+        spacing=0, 
+        expand=True,
+        controls=[new_item_tf] + rail_item_ctrls
     )
 
 

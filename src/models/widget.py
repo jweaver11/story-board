@@ -20,7 +20,8 @@ import flet_shadcn_ui as shad
 from utils.safe_string_checker import return_safe_name
 from dataclasses import dataclass, field, fields, asdict, is_dataclass
 from utils.delete_file import delete_file
-
+from contexts.contexts import StoryContext
+from utils.check_unique import get_filename
 
 @ft.observable
 @dataclass
@@ -28,7 +29,6 @@ class Widget:
 
     title: str
     directory_path: str
-    story: Story    # Phase out?
     tag: str
 
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -49,7 +49,8 @@ class Widget:
 
     # Marks us dirty whenever a change happens
     def __setattr__(self, name, value):
-        super().__setattr__(name, value)
+        # super() here resolves to object (ft.observable copies this method into a mixed class), so call Observable explicitly to notify subscribers
+        ft.Observable.__setattr__(self, name, value)
         if name != "dirty":
             self.dirty = True
 
@@ -95,7 +96,7 @@ class Widget:
         if self.dirty:
             print("Saving widget to file: ", self.title)
 
-            file_path = os.path.join(self.directory_path, self.get_filename())
+            file_path = os.path.join(self.directory_path, get_filename(self.title, self.tag))
 
             try:
                 os.makedirs(self.directory_path, exist_ok=True)     # Make sure directory exists still
@@ -122,9 +123,10 @@ class Widget:
         # Called when submitting our textfield.
         ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''   
         ft.context.page.pop_dialog()
+        story = ft.use_context(StoryContext)
 
         # Check no widgets of that type and directory path with the new name exist
-        for widget in self.story.widgets.values():
+        for widget in story.widgets.values():
             if widget.get_filename() == self.get_filename(test_title=new_name):
                 ft.context.page.show_dialog(shad.Toast(f"A widget with the name '{new_name}' already exists in the current folder.", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
@@ -137,7 +139,8 @@ class Widget:
     def is_name_free(self, title: str, directory: str) -> bool:
         ''' True if no other widget with our tag and this safe title lives in the directory (same filename). Shows a toast if not '''
         from utils.check_unique import check_widget_unique
-        if check_widget_unique(self.story, title, self.id, self.tag, directory):
+        story = ft.use_context(StoryContext)
+        if check_widget_unique(story, title, self.id, self.tag, directory):
             return True
         tag = str(self.tag).replace('_', ' ')
         ft.context.page.show_dialog(shad.Toast(f"A {tag} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
