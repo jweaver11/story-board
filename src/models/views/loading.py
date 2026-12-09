@@ -8,7 +8,7 @@ def LoadingView() -> ft.View:
             ft.Text("Loading...", size=24),
             ft.ProgressRing()
         ],
-        route="/loading",
+        route=ft.use_view_path(),
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         vertical_alignment=ft.MainAxisAlignment.CENTER,
     )

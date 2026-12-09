@@ -9,7 +9,7 @@ def PullingFromCloudView() -> ft.View:
             ft.Text("Pulling changes from your google drive...", size=24),
             ft.ProgressRing()
         ],
-        route="/pulling_from_cloud",
+        route=ft.use_view_path(),
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         vertical_alignment=ft.MainAxisAlignment.CENTER,
     )

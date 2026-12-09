@@ -79,7 +79,7 @@ def HomeView() -> ft.View:
 
 
     return ft.View(
-        route="/",
+        route=ft.use_view_path(),
         controls=[
             MenuBar(),
             

@@ -490,7 +490,8 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
         visual_density=ft.VisualDensity.COMPACT,
         expanded=expanded,
         tile_padding=ft.Padding(6, 2, 6, 2),
-        icon_color=folder.color, adaptive=True,
+        icon_color=folder.color, 
+        adaptive=True,
         controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented slightly
         expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
         shape=ft.RoundedRectangleBorder(radius=4),

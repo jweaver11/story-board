@@ -712,6 +712,7 @@ def StoryView(story: Story) -> ft.View:
 
 
     return ft.View(
+        route=ft.use_view_path(),
         padding=0,
         spacing=0,
         controls=[

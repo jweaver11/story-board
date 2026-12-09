@@ -9,7 +9,7 @@ def PushingToCloudView() -> ft.View:
             ft.Text("Pushing changes to your google drive...", size=24),
             ft.ProgressRing()
         ],
-        route="/pushing_to_cloud",
+        route=ft.use_view_path(),
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         vertical_alignment=ft.MainAxisAlignment.CENTER,
     )

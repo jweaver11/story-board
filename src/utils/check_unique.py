@@ -28,3 +28,26 @@ def check_widget_unique(story, title: str, id: str | None, tag: str, directory: 
         if _dir_key(widget.directory_path) == target and get_filename(widget.title, widget.tag).lower() == filename:
             return False
     return True
+
+def check_story_unique(app, title: str, id: str) -> bool:
+    ''' True if no other story (loaded or already on disk) would use the same safe directory name '''
+    
+    def _key(text: str) -> str:
+        ''' Folder and file names are case-insensitive on Windows/macOS, so compare the safe name lowercased '''
+        return sanitize(text or "").lower()
+
+    new_key = _key(title)
+    if not new_key:
+        return False
+
+    for story in app.stories.values():
+        if story.id != id and _key(story.title) == new_key:
+            return False
+
+    return True
+
+    # A leftover folder from an unloaded story would be overwritten by the new one
+    own = app.stories.get(id)
+    own_dir = os.path.normcase(os.path.normpath(own.get_directory_path())) if own else None
+    target = os.path.normcase(os.path.normpath(os.path.join(STORIES_DIRECTORY_PATH, sanitize(title))))
+    return not os.path.exists(target) or target == own_dir

@@ -15,6 +15,7 @@ import asyncio
 from styles.tooltip import Tooltip
 from styles.icons import widget_icons
 from styles.text_styles import ContextMenuTextStyle
+from styles.highlight_button import HighlightButton
 
 RAIL_RESIZER_WIDTH = 8
 
@@ -320,8 +321,6 @@ def TreeViewRail():
       
 
     highlighting_rail, set_highlighting_rail = ft.use_state(False)
-    highlighting_new_item_button, set_highlighting_new_item_button = ft.use_state(False)
-    highlighting_sort_button, set_highlighting_sort_button = ft.use_state(False)
 
 
     header = ft.Row(
@@ -329,30 +328,12 @@ def TreeViewRail():
         alignment=ft.MainAxisAlignment.CENTER, spacing=20,
         controls=[
             shad.ContextMenu(
-                ft.GestureDetector(
-                    ft.Container(
-                        ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), 
-                        border_radius=6, padding=6,
-                        bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_new_item_button else None
-                    ),
-                    on_enter=lambda: set_highlighting_new_item_button(True), 
-                    on_exit=lambda: set_highlighting_new_item_button(False), 
-                    mouse_cursor=ft.MouseCursor.CLICK
-                ),
+                HighlightButton(content=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), use_padding=True, padding=6),
                 open_on_tap=True,
                 items=new_item_options(),
             ),
             shad.ContextMenu(
-                ft.GestureDetector(
-                    ft.Container(
-                        ft.Icon(ft.Icons.SORT_OUTLINED, ft.Colors.PRIMARY), 
-                        border_radius=6, padding=6,
-                        bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_sort_button else None
-                    ),
-                    on_enter=lambda: set_highlighting_sort_button(True), 
-                    on_exit=lambda: set_highlighting_sort_button(False), 
-                    mouse_cursor=ft.MouseCursor.CLICK
-                ),
+                HighlightButton(content=ft.Icon(ft.Icons.SORT_OUTLINED, ft.Colors.PRIMARY), use_padding=True, padding=6),
                 open_on_tap=True,
                 items=sort_options(),
             ),

@@ -7,6 +7,7 @@ from contexts.contexts import AppContext, SettingsContext, StoryContext
 from models.views.story import Story
 from styles.text_fields import TextField
 from flet_color_pickers import ColorPicker
+from view_components.cloud_button import CloudButton
 import math
 import flet.canvas as cv
 import os
@@ -19,6 +20,8 @@ from utils import google_drive
 import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
 from contexts.settings import show_settings
+from styles.highlight_button import HighlightButton
+from utils.check_unique import check_story_unique
 
 
 @ft.component
@@ -44,7 +47,7 @@ def MenuBar():
 
             title = story_title_field.value.strip()
             
-            if not title or not app.check_story_unique(title, None):
+            if not title or not check_story_unique(app, title, None):
                 page.show_dialog(shad.Toast(
                     "Story title cannot be empty" if not title else f"A story named '{title}' already exists",
                     variant=shad.ToastVariant.DESTRUCTIVE,
@@ -361,17 +364,9 @@ def MenuBar():
     # Create our menu bar with submenu items
     file_options = shad.ContextMenu(
         open_on_tap=True,
-        content=ft.GestureDetector(
-            ft.Container(
-                border_radius=6, 
-                padding=8,
-                bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_menu_button else None,
-                content=ft.Icon(ft.Icons.MENU_OUTLINED, ft.Colors.PRIMARY)
-            ),
-            on_enter=lambda: set_highlighting_menu_button(True), 
-            on_exit=lambda: set_highlighting_menu_button(False), 
-            mouse_cursor=ft.MouseCursor.CLICK
-        ), 
+        #margin=ft.Margin.only(left=10),
+        content=HighlightButton(content=ft.Icon(ft.Icons.MENU_OUTLINED, ft.Colors.PRIMARY), use_padding=True),
+            
         items=[      # The options shown inside of our button
             shad.MenuItem(
                 "New Story",
@@ -415,11 +410,7 @@ def MenuBar():
 
     
 
-    settings_button = ft.IconButton(
-        ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY,
-        on_click=handle_settings_clicked,
-        style=ft.ButtonStyle(bgcolor=ft.Colors.SURFACE, shape=ft.RoundedRectangleBorder(radius=8), mouse_cursor=ft.MouseCursor.CLICK),
-    )
+    settings_button = HighlightButton(content=ft.Icon(ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY), use_padding=True, on_tap=handle_settings_clicked)
 
 
     return ft.Container(
@@ -439,7 +430,7 @@ def MenuBar():
                         ft.Icons.INFO_OUTLINED, color=ft.Colors.PRIMARY, scale=.5, 
                         tooltip=Tooltip("Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs")
                     ),
-                    app.CloudButton(),
+                    CloudButton(app),
                     settings_button,   # Settings button
                 ], tight=True, spacing=0, )
             ]
@@ -458,7 +449,7 @@ def MenuBar():
                 ft.Icons.INFO_OUTLINED, color=ft.Colors.PRIMARY, scale=.5, 
                 tooltip="Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs"
             ),
-            app.CloudButton(),
+            CloudButton(app),
             settings_button,   # Settings button
         ]
     ) if page.platform.is_mobile() else None
