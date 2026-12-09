@@ -16,20 +16,17 @@ def configure_page(app, settings: Settings, page: ft.Page):
 
         # If we maximized the page, just save that, not the size
         if e.page.window.maximized:
-            app.update_settings_data(**{'page': {'is_maximized': True}})
+            settings.window_maximized = True
             return
         
         # If page not maximized or minimized, save the size
         else:
-            app.update_settings_data(**{
-                'page': {
-                    'is_maximized': False,
-                    'width': e.page.width,
-                    'height': e.page.height,
-                    'left': e.page.window.left,
-                    'top': e.page.window.top,
-                }
-            })
+            settings.window_maximized = False
+            settings.page_width = e.page.width
+            settings.page_height = e.page.height
+            settings.page_left = e.page.window.left
+            settings.page_top = e.page.window.top
+            
 
     # Intercept the close event BEFORE the window tears down so canvas.capture() still works.
     async def on_window_event(e: ft.WindowEvent):

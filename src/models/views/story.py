@@ -10,14 +10,14 @@ import os
 import shutil
 import json
 import contexts.constants as constants
-from utils.safe_string_checker import return_safe_name
+from utils.safe_string_checker import sanitize
 import asyncio
 import uuid
 from concurrent.futures import ThreadPoolExecutor
 import time
 import flet_shadcn_ui as shad
 from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field, fields, asdict
 from contexts.contexts import AppContext, SettingsContext
 from utils.delete_file import delete_file
 
@@ -25,8 +25,7 @@ from utils.delete_file import delete_file
 @dataclass
 class Folder:
     name: str
-    expanded: True
-    #color: app.settings.get('story', {}).get('default_folder_color', "primary")
+    expanded: bool = True
     color: str = "primary"
     created_at: float = field(default_factory=lambda: time.time())
     notes: str = ""
@@ -54,16 +53,25 @@ class Story:
 
     # Give us our paths based on the id after object creation
     def __post_init__(self):
-        self.route = f"stories/{self.id}"
-        if not self.template_created:
-            ft.context.page.run_task(self.create_template_content)
 
-        self.load_folders()
+        # Set our route and create template content
+        self.route = f"stories/{self.id}"
+        if self.template_created == False:
+            ft.context.page.run_task(self.create_template_content)
+            self.template_created = True
+
+        # Load our folders into dataclass objects
+        self.folders = {
+            folder_path: Folder(**folder_data)
+            for folder_path, folder_data in self.folders.items()
+        }
+
+        # Load our widgets
         self.load_widgets()
         
 
     def get_directory_path(self, title: str="") -> str:
-        return os.path.join(constants.STORIES_DIRECTORY_PATH, return_safe_name(f"{self.title if not title else title}"))
+        return os.path.join(constants.STORIES_DIRECTORY_PATH, sanitize(f"{self.title if not title else title}"))
 
     def get_content_directory_path(self) -> str:
         return os.path.join(self.get_directory_path(self.title), "content")
@@ -89,6 +97,10 @@ class Story:
                 for story_field in fields(self)
                 if story_field.name != "widgets"
             }
+
+            # Convert folder dataclasses back to dictionaries for saving
+            for folder_path, folder_data in story_data.get('folders', {}).items():
+                story_data['folders'][folder_path] = asdict(folder_data)
             
             # Save the data to the file (creates file if doesnt exist)
             with open(file_path, "w", encoding='utf-8') as f:   
@@ -108,13 +120,11 @@ class Story:
 
     # Creates our template content based on the selected template
     async def create_template_content(self):
-        return
-        if self.template_created:
-            return
         match self.template:
             case "blank":   # None. Stories that are loaded (not just created) run this, so their content remains empty/unchanged
                 summary = await self.create_widget("Summary", "manuscript", update=False)
-                self.visible_widgets.append(summary.id)
+                if summary:
+                    self.visible_widgets.append(summary.id)
             case "default":
                 content_directory = self.get_content_directory_path()
                 folders = (
@@ -134,61 +144,46 @@ class Story:
                     (os.path.join(content_directory, "Characters"), "Supporting"),
                     (os.path.join(content_directory, "Characters"), "Background"),
                 )
-                content_directory = self.data.get('content_directory_path', '')
+                content_directory = self.get_content_directory_path()
                 for dir_path, name in folders:
-                    await self.create_folder(name, dir_path, update=False)
+                    await self.create_folder(name, dir_path)
                     
                     #os.makedirs(path, exist_ok=True)
                 summary = await self.create_widget("Summary", "manuscript", update=False)
-                self.data.get('visible_widgets', []).append(summary.data.get('id', ''))
+                if summary:
+                    self.visible_widgets.append(summary.id)
+                #self.visible_widgets = [w_id for w_id in self.visible_widgets]  # Retouch the list
             case _:
                 return
                     
 
     # Called when a new folder is created.
-    async def create_folder(self, name: str, directory_path: str=None, update: bool=True):
+    async def create_folder(self, name: str, path: str=None, color: str="primary"):
         ''' Creates a new folderinside of our story structure for content organization '''
-        return
+        
 
-        if directory_path is None:
-            directory_path = self.data.get('content_directory_path', '')
+        if path is None:
+            directory_path = self.get_content_directory_path()
 
         try:
-            if update:
-                self.block_page()
-                await asyncio.sleep(0.05)
-
+            
             # Clean up names for folders created through the UI.
             name = name.rstrip()
-            name = return_safe_name(name)
+            name = sanitize(name)
             folder_path = os.path.join(directory_path, name)
 
-            if folder_path in self.data.get('folders', {}):
-                self.unblock_page()
+            if folder_path in self.folders:
+                ft.context.page.show_dialog(shad.Toast("Folder already exists", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
 
-            # Make the folder in our storage if it doesn't already exist
+            # Create the folder in the filesystem
             os.makedirs(folder_path, exist_ok=True) 
-            
-
-            # Preserve existing folder settings when the folder is encountered again.
-            folders: dict = self.data.setdefault('folders', {})
-            folders.setdefault(folder_path, {
-                'name': name,
-                'is_expanded': True,
-                'color': app.settings.get('story', {}).get('default_folder_color', "primary"),
-                'created_at': time.time(), 
-                'notes': ""
-            })
-            self.update_data(**{'folders': folders})
-            if update:
-                self.tree_view_rail.reload_rail()
+            self.folders[folder_path] = Folder(name=name, color=color)
 
         # Handle errors
         except Exception as e:
             print(f"Error creating folder: {e}")
 
-        self.unblock_page()
 
     async def delete_widget(self, widget_id: str):
         ''' Deletes a widget from our story '''
@@ -287,34 +282,6 @@ class Story:
         # Handle errors
         except Exception as e:
             print(f"Error deleting folder: {e}")
-
-    # Called when changing folder metadata, like color or is expanded or not
-    async def update_folder_data(self, full_path: str, key: str, value):
-        ''' Changes our folder metadata inside of our story data '''
-        #print("Changing folder data:", full_path, key, value)
-
-        try:
-            folders = self.data.get('folders', {})
-            requested_path = os.path.normcase(os.path.normpath(full_path))
-            stored_path = next(
-                (
-                    path for path in folders
-                    if os.path.normcase(os.path.normpath(path)) == requested_path
-                ),
-                None,
-            )
-
-            if stored_path is not None:
-                folders[stored_path][key] = value
-                self.update_data(**{'folders': self.data['folders']})
-                await self.save_file()
-                #print("Changed folder data:", full_path, key, value)
-            else:
-                print(f"Folder {full_path} not found in story data.")
-
-        # Handle errors
-        except Exception as e:
-            print(f"Error changing folder data: {e}")
 
     # Called when moving a folder to a new location
     async def move_folder(self, old_path: str, new_path: str) -> bool:
@@ -428,18 +395,8 @@ class Story:
 
     def will_unmount(self):
         # Stop the periodic worker when this view leaves the page.
-        self._periodic_worker_running = False
-
-    def load_folders(self):
-        return
-        self.card_data = [
-            Card(**card) if isinstance(card, dict) else card
-            for card in self.card_data
-        ]
-        self.folders = {
-            folder.path: folder
-            for folder in self.card_data
-        }
+        self._periodic_worker_running = False        
+        
 
     # Called on story startup to load all our content objects
     def load_widgets(self):

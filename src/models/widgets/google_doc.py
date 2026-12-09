@@ -10,7 +10,7 @@ from models.widget import Widget
 from utils import google_drive
 import webbrowser
 import flet_shadcn_ui as shad
-from utils.safe_string_checker import return_safe_name
+from utils.safe_string_checker import sanitize
 
 class GoogleDoc(Widget):
 
@@ -44,13 +44,13 @@ class GoogleDoc(Widget):
             return
 
         # Make sure the new title is unique in this folder before touching the cloud copy
-        if not self.is_name_free(return_safe_name(e.control.value), self.data.get('directory_path')):
+        if not self.is_name_free(sanitize(e.control.value), self.data.get('directory_path')):
             return
 
         # Run the cloud rename first. If we have errors, cancel the rename
         ft.context.page.show_dialog(shad.Toast(f"Renaming {self.data.get('title', '')} in Google Drive..."))
         title = e.control.value.strip()
-        safe_title = return_safe_name(e.control.value)
+        safe_title = sanitize(e.control.value)
         result, error = await self.run_cloud_action('rename', title=safe_title)
         if not result:
             ft.context.page.show_dialog(shad.Toast(f"Error renaming {self.data.get('title', '')} in the cloud: {error}"))
@@ -136,7 +136,7 @@ class GoogleDoc(Widget):
         match action:
             case 'create':
                 # Docs share the widget's safe name, so the Drive name matches "<title>" next to "Google doc <title>.json"
-                safe_title = return_safe_name(self.data.get('title'))
+                safe_title = sanitize(self.data.get('title'))
                 try:
                     document = await asyncio.to_thread(
                         google_drive.create_doc,

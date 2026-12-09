@@ -17,10 +17,10 @@ import uuid
 from styles.text_fields import TextField, SidebarTitleTextField
 import time
 import flet_shadcn_ui as shad
-from utils.safe_string_checker import return_safe_name
+from utils.safe_string_checker import sanitize
 from dataclasses import dataclass, field, fields, asdict, is_dataclass
 from utils.delete_file import delete_file
-from contexts.contexts import StoryContext
+from contexts.contexts import StoryContext, SettingsContext
 from utils.check_unique import get_filename
 
 @ft.observable
@@ -41,15 +41,11 @@ class Widget:
     created_at: float = field(default_factory=lambda: time.time())
     has_shown_new_widget_toast: bool = False     # Certain widgets have info toasts to show when first created
     
-    # If we need a save or not
+    # If we need a file write or note
     dirty: bool = True
 
     # The miniwidget currently visible in the sidebar
     visible_mw_id: str = ""
-
-    # State tracking for widgets
-    w: int = 0
-    h: int = 0
 
     # Marks us dirty whenever a change happens
     def __setattr__(self, name, value):
@@ -183,9 +179,7 @@ class Widget:
 
         ft.context.page.show_dialog(dlg)
 
-    def track_size(self, e: ft.LayoutSizeChangeEvent):
-        self.w = e.width
-        self.h = e.height
+    
 
     def add_note(self, label: str=""):
         self.notes.append({'label': label, 'value': ''})
@@ -213,9 +207,25 @@ def ToggleSidebarButton(widget: Widget):
         height=40
     )
 
+# Returns a textfield of the note control
+@ft.component
+def Note(widget: Widget, note_idx: int, note_data: dict) -> TextField:
+    return TextField(
+        note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, 
+        on_blur=lambda e: widget.save_note(note_idx, e.control.value), 
+        capitalization=ft.TextCapitalization.SENTENCES, multiline=True, dense=True,
+        suffix_icon=ft.IconButton(
+            ft.Icons.DELETE_OUTLINED, 
+            ft.Colors.ERROR, 
+            on_click=lambda: widget.delete_note(note_idx), 
+            mouse_cursor=ft.MouseCursor.CLICK,
+            style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8)),
+        )
+    )
+
 # Called in constructor to build our sidebar controls
 @ft.component
-def Sidebar(widget: Widget, ctrls: list=[]):
+def Sidebar(widget: Widget, width: int=None, ctrls: list=[]):
 
     print("Sidebar")
 
@@ -231,21 +241,7 @@ def Sidebar(widget: Widget, ctrls: list=[]):
         await asyncio.sleep(0.05)
         await sidebar_column_ref.current.scroll_to(offset=-1, duration=200)
         
-    # Returns a textfield of the note control
-    @ft.component
-    def create_new_note_ctrl(note_idx: int, note_data: dict) -> TextField:
-        return TextField(
-            note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, 
-            on_blur=lambda e: widget.save_note(note_idx, e.control.value), 
-            capitalization=ft.TextCapitalization.SENTENCES, multiline=True, dense=True,
-            suffix_icon=ft.IconButton(
-                ft.Icons.DELETE_OUTLINED, 
-                ft.Colors.ERROR, 
-                on_click=lambda: widget.delete_note(note_idx), 
-                mouse_cursor=ft.MouseCursor.CLICK,
-                style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8)),
-            )
-        )
+    
 
 
     # Hide tf and show button
@@ -304,14 +300,13 @@ def Sidebar(widget: Widget, ctrls: list=[]):
     
 
     sidebar_notes_column = ft.Column(
-        [create_new_note_ctrl(idx, value) for idx, value in enumerate(widget.notes)], 
-        
+        [Note(widget, idx, value) for idx, value in enumerate(widget.notes)], 
     )
 
     # Where we build the different content in each sidebar
     sidebar_body = ft.Column([*ctrls, sidebar_notes_label, sidebar_notes_column], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
 
-    
+    #ft.on_mounted(set_sidebar_size)
     
 
     # Container on right side of widgets to hold mini widgets or sidebar info
@@ -325,8 +320,7 @@ def Sidebar(widget: Widget, ctrls: list=[]):
                 shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE), 
                 bgcolor=ft.Colors.SURFACE,
                 border_radius=ft.BorderRadius.only(top_right=6, bottom_right=6),
-                width=0 if not widget.sidebar_visible else widget.w / 4,
-                #on_size_change=resize_sidebar,
+                width=0 if not widget.sidebar_visible else width if width is not None else ft.context.page.width / 4,
                 size_change_interval=50,
                 animate=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
                 content=ft.Column([     # Holds our header seperated by the body
@@ -354,11 +348,16 @@ def Description(widget: Widget, **kwargs):
         label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY) 
     )   
 
-    # Builds functionality for widget
+        
 @ft.component
-def build(self):
-
-    return
+def WidgetView(widget: Widget, content: ft.Control, **kwargs):
+    return ft.Container(
+        content=content,
+        #padding=kwargs.get('padding', 10),
+        #on_size_change=widget.track_size,
+        #size_change_interval=50,
+        **kwargs
+    )
 
     # Events to handle this shid
     #ft.on_mounted()    # Function to run when a component is mounted
@@ -368,17 +367,6 @@ def build(self):
     #ft.use_memo()      # Returns same value between renders unless there is a change
     #ft.use_ref()       # Give us a mutable persistant value without re-rendering
     #ft.use_effect()     # Run side functions when component mounts
-
-
-        
-@ft.component
-def WidgetView(widget: Widget, content: ft.Control, **kwargs):
-    return ft.Container(
-        content=content,
-        padding=kwargs.get('padding', 10),
-        on_size_change=widget.track_size,
-        size_change_interval=50,
-    )
 
 
 @ft.component

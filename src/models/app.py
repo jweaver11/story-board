@@ -23,7 +23,7 @@ from models.views.saving_to_cloud import SavingToCloudView
 from utils.configure_page import configure_page
 from models.views.story import StoryView
 from models.views.welcome import WelcomeView
-from utils.safe_string_checker import return_safe_name
+from utils.safe_string_checker import sanitize
 from contexts.contexts import AppContext, SettingsContext, StoryContext
 from contexts.settings import Settings
 
@@ -119,7 +119,7 @@ class App:
         
         def _key(text: str) -> str:
             ''' Folder and file names are case-insensitive on Windows/macOS, so compare the safe name lowercased '''
-            return return_safe_name(text or "").lower()
+            return sanitize(text or "").lower()
 
         new_key = _key(title)
         if not new_key:
@@ -134,7 +134,7 @@ class App:
         # A leftover folder from an unloaded story would be overwritten by the new one
         own = self.stories.get(id)
         own_dir = os.path.normcase(os.path.normpath(own.get_directory_path())) if own else None
-        target = os.path.normcase(os.path.normpath(os.path.join(STORIES_DIRECTORY_PATH, return_safe_name(title))))
+        target = os.path.normcase(os.path.normpath(os.path.join(STORIES_DIRECTORY_PATH, sanitize(title))))
         return not os.path.exists(target) or target == own_dir
 
     @ft.component
@@ -388,13 +388,14 @@ def build_router():
 def AppView() -> list[ft.Control]:
 
     # Give us an app and settings state objects that we will attach to our context.
-    app, _ = ft.use_state(App())
+    app, _ = ft.use_state(App)
     settings, _ = ft.use_state(Settings(**load_settings()))
     
     # Load our stories into the app dict, and configure the page
     def _initialize():
         load_stories(app)  # Load all stories based on the current settings
         configure_page(app, settings, ft.context.page)  # Will load last route based on settings
+        app.ignore_settings_change = False  # Now we can ignore settings changes
         
     # Load our stories and configure the page on initialization
     ft.use_effect(_initialize, dependencies=[])

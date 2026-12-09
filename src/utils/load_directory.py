@@ -7,7 +7,7 @@ When called initially when there is no parent dropdown, a column is provided ins
 import flet as ft
 import os
 import json
-from models.views.story import Story
+from models.views.story import Story, Folder
 from styles.rail_folder import RailFolder
 from styles.rail_file import RailFile
 import math
@@ -79,39 +79,23 @@ def load_directory_controls(
 
             # Set the path and give us the capitalized name
             full_path = os.path.join(directory, directory_name)
-            capital_dir_path = directory_name.capitalize()
             
-            # Build a normalized map of folder metadata once per call in order to get the call
-            folders_meta = { _canon_path(k): v for k, v in story.folders.items() }
-
-            # Set our color and expanded state
-            color = folders_meta.get(_canon_path(full_path), {}).get('color', "primary")
-            is_expanded = folders_meta.get(_canon_path(full_path), {}).get('is_expanded', False)    
-            created_at = folders_meta.get(_canon_path(full_path), {}).get('created_at', 0)
-            notes = folders_meta.get(_canon_path(full_path), {}).get('notes', "")
-
-            # Create the new folder dropdown
-            new_folder = RailFolder(
-                full_path=full_path,
-                title=capital_dir_path,
-                story=story,
-                color=color, 
-                is_expanded=is_expanded,
-                created_at=created_at,
-                notes=notes,
-            )
-            sort_data = {'color': color, 'created_at': created_at, 'title': capital_dir_path}
+            folder: Folder = story.folders.get(full_path)
+            folder_view = RailFolder(folder, full_path, load_directory_controls, sort_method)
+            sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
+            folder_view.data = sort_data
             if in_base_directory == False:
-                new_folder = ft.Row(
+                folder_view = ft.Row(
                     data=sort_data,   # Set data for sorting
-                    spacing=0, vertical_alignment=ft.CrossAxisAlignment.START,
+                    spacing=0, 
+                    vertical_alignment=ft.CrossAxisAlignment.START,
                     controls=[
                         ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                        new_folder
+                        folder_view
                     ]
                 )
 
-            directory_ctrls.append(new_folder)
+            directory_ctrls.append(folder_view)
 
         # Now go through our files
         for file_name in files:
@@ -167,47 +151,3 @@ def load_directory_controls(
     except Exception as e:
         print(f"Error loading directory data from {directory}: {e}")
         return None
-
-
-def get_directory_ctrls(story: Story, entries: list, in_base_directory: bool) -> list[ft.Control]:
-    return []
-    new_folder = RailFolder(
-        full_path=full_path,
-        title=capital_dir_path,
-        story=story,
-        color=color, 
-        is_expanded=is_expanded,
-        created_at=created_at,
-        notes=notes,
-    )
-    sort_data = {'color': color, 'created_at': created_at, 'title': capital_dir_path}
-    if in_base_directory == False:
-        new_folder = ft.Row(
-            data=sort_data,   # Set data for sorting
-            spacing=0, vertical_alignment=ft.CrossAxisAlignment.START,
-            controls=[
-                ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                new_folder
-            ]
-        )
-
-    # Create the file item
-    file = RailFile(widget)       
-
-    sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
-    file.data = sort_data
-
-    if in_base_directory == False:
-        file.expand = True
-        file = ft.Row(
-            spacing=0,
-            data=sort_data,
-            controls=[
-                ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                file
-            ], 
-        )
-
-    file_ctrls.append(file)
-
-    return []

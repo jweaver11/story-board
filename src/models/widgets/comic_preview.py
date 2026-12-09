@@ -3,7 +3,7 @@
 import flet as ft
 from models.views.story import Story
 from models.widget import Widget
-from utils.safe_string_checker import return_safe_name
+from utils.safe_string_checker import sanitize
 from styles.text_fields import TextField
 import base64
 from PIL import Image

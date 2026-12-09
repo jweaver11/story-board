@@ -1,15 +1,15 @@
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget, WidgetView, Sidebar, ToggleSidebarButton
+from models.widget import Widget, WidgetView, Sidebar
 from flet_quill import FletQuill, FletQuillEditor, FletQuillToolbar
 import math
 import os
-from utils.safe_string_checker import return_safe_name
 import asyncio
 import uuid
 from styles.text_fields import TextField
 import flet_shadcn_ui as shad
 from dataclasses import dataclass, field
+from contexts.contexts import SettingsContext
 
 
 MANUSCRIPT_WIDTH = 820
@@ -185,6 +185,8 @@ def ManuscriptView(manuscript: Manuscript) -> WidgetView:
         set_show_word_count(False)
         get_word_count()
 
+    settings = ft.use_context(SettingsContext)
+
     quill_ref = ft.use_ref(ft.Ref(FletQuillEditor()))
     show_word_count, set_show_word_count = ft.use_state(False)
     word_count, set_word_count = ft.use_state(f"Word Count: 0")
@@ -225,7 +227,7 @@ def ManuscriptView(manuscript: Manuscript) -> WidgetView:
         padding=MANUSCRIPT_PADDING
     )
 
-    
+    sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
         manuscript,
@@ -243,8 +245,10 @@ def ManuscriptView(manuscript: Manuscript) -> WidgetView:
                     expand=True, 
                     padding=ft.Padding.symmetric(horizontal=MANUSCRIPT_HORIZONTAL_MARGIN / 2, vertical=MANUSCRIPT_VERTICAL_MARGIN / 2)
                 ),
-                Sidebar(manuscript), 
+                Sidebar(manuscript, sidebar_width), 
             ], spacing=0, expand=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
         ], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
         padding=0,
+        on_size_change=lambda e: set_sidebar_width(e.width/4),
+        size_change_interval=50,
     )

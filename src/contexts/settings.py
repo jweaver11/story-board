@@ -7,7 +7,7 @@ import base64
 import flet_shadcn_ui as shad
 from flet_color_pickers import ColorPicker
 from styles.card import Card
-from utils.safe_string_checker import return_safe_name
+from utils.safe_string_checker import sanitize
 import math
 from styles.text_fields import SectionFieldTextField
 from styles.tooltip import Tooltip
@@ -42,6 +42,7 @@ class Settings:
     page_top: int = 0
     theme_mode: str = "dark"
     theme_color: str = "#A0CAFD"
+    
 
     # UI settings for story and tree view rail
     tree_view_rail_width: int = 250
@@ -700,7 +701,7 @@ def show_settings(story: Story=None):
         # Create a section in the template
         async def create_section(e=None):
             nonlocal section_idx
-            section_name = return_safe_name(new_section_tf.value)
+            section_name = sanitize(new_section_tf.value)
             if not section_name:
                 page.show_dialog(shad.Toast("Section name cannot be empty.", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
@@ -765,7 +766,7 @@ def show_settings(story: Story=None):
 
             # Creates a new field within this section
             def create_field(e=None):
-                field_name = return_safe_name(new_field_tf.value) or ""
+                field_name = sanitize(new_field_tf.value) or ""
                 if not field_name:
                     return
                 if field_name in section_data:
@@ -841,7 +842,7 @@ def show_settings(story: Story=None):
             # Rename the section
             def rename_section(e=None):
                 def confirm_rename(e=None):
-                    new_section_title = return_safe_name(section_title_tf.value)
+                    new_section_title = sanitize(section_title_tf.value)
                     if new_section_title and new_section_title != section_name and new_section_title not in template:
                         template[new_section_title] = template.pop(section_name)
                         data[f"{widget_type}_template"] = template
@@ -1269,7 +1270,7 @@ def show_settings(story: Story=None):
             tooltip="Connect to Google Drive" if not authed else "Disconnect from Google Drive"
         )
 
-        story_title = story.data.get('title') if story else "None"
+        story_title = story.title if story else "None"
         has_story = authed and story is not None
         push_story_button = ft.IconButton(
             ft.CupertinoIcons.BOOK,
@@ -1294,11 +1295,6 @@ def show_settings(story: Story=None):
             f"Pull current story: {story_title} from cloud, overriding the existing local version." if has_story
             else ("Open a story to pull it" if authed else "Connect to Google Drive first")
         )
-
-        
-
-        
-
 
         return ft.Column([
             

@@ -16,6 +16,8 @@ from contexts.contexts import StoryContext
 @ft.component
 def RailFile(widget: Widget):
 
+    print("RailFile")
+
     # Called when this item is right clicked
     def get_menu_options() -> list[ft.Control]:
         ''' Pops open a column of the menu options for this tree view item'''

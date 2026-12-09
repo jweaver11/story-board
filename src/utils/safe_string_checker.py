@@ -2,7 +2,7 @@ import re
 import unicodedata
 
 # Called when creating data that needs to be normalized, like directory names, file_names, JSON keys, etc.
-def return_safe_name(text: str, prefix="") -> str:
+def sanitize(text: str, prefix="") -> str:
     """ Sanitizes the string and returns the safe version of it """
     
     if not text:

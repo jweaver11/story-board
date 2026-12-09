@@ -11,7 +11,7 @@ import flet_shadcn_ui as shad
 from models.dataclasses.templates import get_template
 from models.views.story import Story
 from models.widget import Widget, WidgetView, Description
-from utils.safe_string_checker import return_safe_name
+from utils.safe_string_checker import sanitize
 from styles.tooltip import Tooltip
 import asyncio
 from styles.highlight_button import HighlightButton
@@ -44,7 +44,7 @@ class Template(Widget):
 
 
     def add_section(self, section_name: str):
-        section_name = return_safe_name(section_name)
+        section_name = sanitize(section_name)
         if not section_name:
             ft.context.page.show_dialog(shad.Toast("Section name cannot be empty.", variant=shad.ToastVariant.DESTRUCTIVE))
             return
@@ -66,7 +66,7 @@ class Template(Widget):
                 self.selected_index = max(0, len(self.sections))    # Offset overview tab
 
     def rename_section(self, section_name: str, new_section_name: str):
-        new_section_title = return_safe_name(new_section_name)
+        new_section_title = sanitize(new_section_name)
         if new_section_title and new_section_title != section_name and new_section_title not in self.sections:
             # Convert to list to before renaming to keep the order of sections intact
             data = list(self.sections.items()).copy()
@@ -111,7 +111,7 @@ class Template(Widget):
         '''
 
     def add_field(self, section_name: str, field_name: str, value: str=""):
-        field_name = return_safe_name(field_name) or ""
+        field_name = sanitize(field_name) or ""
         if not field_name:  # Handle empty
             return
         if section_name not in self.sections:

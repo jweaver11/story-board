@@ -120,7 +120,7 @@ def TreeViewRail():
         tag = new_item_tf.data
             
         if tag == "folder":
-            await story.create_folder(name=title)
+            await story.create_folder(name=title, color=settings.default_folder_color)
         else:
             await story.create_widget(title, tag)
 
@@ -364,6 +364,8 @@ def TreeViewRail():
     new_item_value, set_new_item_value = ft.use_state("")
     new_item_hint, set_new_item_hint = ft.use_state("")
 
+    is_resizing, set_is_resizing = ft.use_state(False)
+
 
     # Textfield for creating new folders and widgets
     new_item_tf = ft.TextField(     
@@ -395,7 +397,7 @@ def TreeViewRail():
             directory=story.get_content_directory_path(),
             in_base_directory=True,
         ),
-        dependencies=[settings.rail_sort_method, story.widgets]
+        dependencies=[settings.rail_sort_method, story.widgets.keys()]
     )
 
     directory_view = ft.ListView(
@@ -408,13 +410,14 @@ def TreeViewRail():
 
     # Container for highlighting the rail when we would accept a dragged widget 
     highlight_container = ft.Container(
-        border_radius=6, expand=True,
+        border_radius=6, 
+        expand=True,
         bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_rail else None,
         content=ft.DragTarget(      # Accept the dragged widgets
+            content=directory_view,     # Our content is the content we built above
             group="widgets", 
             on_will_accept=lambda: set_highlighting_rail(True), 
             on_leave=lambda: set_highlighting_rail(False),
-            content=directory_view,     # Our content is the content we built above
             on_accept=lambda e: move_widget_file(e, story.data.get('content_directory_path')),
             expand=True
         ),
@@ -437,14 +440,19 @@ def TreeViewRail():
         # Set the new value
         set_rail_width(new_width)
 
+    def set_size():
+        settings.__setattr__('tree_view_rail_width', rail_width)
+        set_is_resizing(False)
+
     rail_width, set_rail_width = ft.use_state(settings.tree_view_rail_width)
 
     # The actual resizer for the active rail (gesture detector)
     tree_view_rail_resizer = ft.GestureDetector(
         content=ft.Column(width=RAIL_RESIZER_WIDTH),
         mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
+        on_pan_start=lambda: set_is_resizing(True),
         on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
-        on_pan_end=lambda: settings.__setattr__('tree_view_width', rail_width),  # Save the resize when app is done dragging
+        on_pan_end=lambda: set_size(),  # Save the resize when app is done dragging
         drag_interval=40,
         width=RAIL_RESIZER_WIDTH,
         visible=not ft.context.page.platform.is_mobile()
@@ -463,6 +471,7 @@ def TreeViewRail():
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         border_radius=6,
         margin=ft.Margin.only(left=6, bottom=6),
+        ignore_interactions=is_resizing,
         content=ft.Column(
             expand=True, spacing=0,
             controls=[

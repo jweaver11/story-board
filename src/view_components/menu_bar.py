@@ -9,7 +9,6 @@ from styles.text_fields import TextField
 from flet_color_pickers import ColorPicker
 import math
 import flet.canvas as cv
-from utils.safe_string_checker import return_safe_name
 import os
 import json
 import asyncio
