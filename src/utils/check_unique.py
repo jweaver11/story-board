@@ -15,18 +15,16 @@ def _dir_key(path: str) -> str:
 def get_filename(title: str="", tag: str="") -> str:
     return f"{str(tag).replace('_', ' ').title()} {return_safe_name(title)}.json"
 
-def check_widget_unique(story, title: str, id: str, tag: str, directory: str) -> bool:
-    ''' True if no other widget in this directory would get the same filename ("<tag> <safe title>.json"). The same name and tag may repeat in different directories '''
-    new_key = _key(title)
-    if not new_key:
+def check_widget_unique(story, title: str, id: str | None, tag: str, directory: str) -> bool:
+    ''' True if no other widget in this directory would get the same filename. '''
+    if not _key(title):
         return False
 
     target = _dir_key(directory)
+    filename = get_filename(title, tag).lower()
     for widget in story.widgets.values():
-        if widget.data.get('id') == id:
+        if widget.id == id:
             continue
-        if widget.data.get('tag') != tag:
-            continue
-        if _dir_key(widget.data.get('directory_path')) == target and _key(widget.data.get('title', '')) == new_key:
+        if _dir_key(widget.directory_path) == target and get_filename(widget.title, widget.tag).lower() == filename:
             return False
     return True

@@ -47,6 +47,10 @@ class Widget:
     # The miniwidget currently visible in the sidebar
     visible_mw_id: str = ""
 
+    # State tracking for widgets
+    w: int = 0
+    h: int = 0
+
     # Marks us dirty whenever a change happens
     def __setattr__(self, name, value):
         # super() here resolves to object (ft.observable copies this method into a mixed class), so call Observable explicitly to notify subscribers
@@ -54,42 +58,6 @@ class Widget:
         if name != "dirty":
             self.dirty = True
 
-    # Constructor. All widgets require a title,  page reference, directory path, and story reference
-    def __init__(self):
-        return True
-
-        # Parent constructor to set data and other attributes
-        #super().__init__(
-            #data=data, 
-            #on_size_change=self._set_size, 
-            #size_change_interval=50,
-            #border_radius=6, 
-        #)  
-
-        # Set title and story references
-        #self.story: Story = story   
-
-        # State tracking for widgets
-        self.w: int = 0          # Width of content space of the widget
-        self.h: int = 0          # Height of content space of the widget
-        self.needs_file_write: bool = False        # Whether we need to write to file or not. Set to true when data changes, and false when saved  
-        self.visible_mw_id: str = ""                # ID of the miniwidget we are currently showing in the sidebar
-                       
-        # Sidebar controls
-        self.sidebar_title: SidebarTitleTextField       # Title of the sidebar for this widget that sits in the header
-        self.sidebar_header: ft.Row       # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
-        self.sidebar_body: ft.Column      # Column that holds the header and any other content for the sidebar
-        self.sidebar: ft.Container      # Container on right side of widgets to hold mini widgets or sidebar info
-        self.toggle_sidebar_visibility_button: ft.Container     # Button to show the sidebar when it is hidden. Only shows when sidebar is hidden
-        self.sidebar_notes_label: ft.Row
-        self.sidebar_notes_column: ft.Column
-
-        # Other shared controls
-        self.description_tf: TextField      # Description of this widget textfield. Mostly used in sidebar, but can be used in body
-        self.iv: ft.InteractiveViewer = None
-
-
-    
 
     # Writes our current data to the correct json file if we are dirty
     async def save_file(self):
@@ -118,6 +86,8 @@ class Widget:
                 print(f"Error saving widget {self.title} to file: {e}")
             finally:
                 self.dirty = False
+
+    
 
     async def rename(self, new_name: str):
         # Called when submitting our textfield.
@@ -198,55 +168,6 @@ class Widget:
                 'translation_y': transform.translation_y
             }
         })
-
-    # Adjust our sidebars size if visible whenever we resize
-    async def _set_sidebar_size(self):
-        if self.data.get('show_sidebar', False) == True:
-            self.sidebar.width = self.w / 4 
-            self.sidebar.update()
-
-    # Animates to show our mini widgets container
-    async def show_sidebar(self, e: ft.Event=None) -> bool:
-        # If we're already showing, return early
-        if self.data.get('show_sidebar', True):
-            return False
-        
-        # Update data
-        self.update_data(**{'show_sidebar': True})
- 
-        # Make button hiddent and seperate update to prevent animation from being skipped
-        #self.toggle_sidebar_visibility_button.visible = False
-        
-        self.toggle_sidebar_visibility_button.content.icon = ft.Icons.KEYBOARD_DOUBLE_ARROW_RIGHT_ROUNDED
-        self.toggle_sidebar_visibility_button.on_click = self.hide_sidebar
-        self.toggle_sidebar_visibility_button.update()
-        
-        # Set our sidebar's width
-        self.sidebar.width = self.w / 4 
-        self.sidebar.update()   
-        return True
-        
-        
-    # Animates to hide our mini widgets container
-    async def hide_sidebar(self, e: ft.Event=None):
-        # If we're already hidden, return early
-        if not self.data.get('show_sidebar', True):
-            return
-        
-        # Update data
-        self.update_data(**{'show_sidebar': False})
-        
-        
-        self.visible_mw_id = ""     # Reset our state for tracking visible mw
-        self.toggle_sidebar_visibility_button.content.icon = ft.Icons.KEYBOARD_DOUBLE_ARROW_LEFT_ROUNDED
-        self.toggle_sidebar_visibility_button.on_click = self.show_sidebar
-        self.toggle_sidebar_visibility_button.update()
-
-        # Run animation to width of 0
-        self.sidebar.width = 0
-        self.sidebar.update()
-    
-
     
        
     # Called to hide the widget from the workspace
@@ -308,22 +229,6 @@ class Widget:
     async def redo_task(self):
         return
 
-    # Returns freshly created instances of sidebar header controls. Only widgets with mini widgets use this
-    def create_sidebar_header_ctrls(self) -> list[ft.Control]:
-
-        # Re-sets the title value if it was changed in sidebar and not submitted
-        def set_title_value():
-            self.sidebar_title.value = self.data.get('title', '')
-            self.sidebar_title.update()
-
-        # Title that sits in the header
-        self.sidebar_title = SidebarTitleTextField(
-            value=self.data.get('title', ''),
-            on_submit=self.submit_rename, on_blur=set_title_value)
-
-        # Return the title
-        return [self.sidebar_title]
-
     async def handle_export(self) -> bytes:
         ''' Returns a screenshot of the widget as bytes. Only widgets that have a canvas or image can return a screenshot '''
 
@@ -344,163 +249,203 @@ class Widget:
 
         ft.context.page.show_dialog(dlg)
 
-    # Called in constructor to build our sidebar controls
-    def build_sidebar(self):
+    def track_size(self, e: ft.LayoutSizeChangeEvent):
+        self.w = e.width
+        self.h = e.height
 
-        # Handles hiding our new note button and focusing our new note textfield
-        async def handle_new_note_clicked(e=None):
-            new_note_button.visible = False
-            new_note_tf.visible = True
-            new_note_tf.value = ""
-            new_note_button.update()
-            new_note_tf.update()
-            await new_note_tf.focus()
+    def add_note(self, label: str=""):
+        self.notes.append({'label': label, 'value': ''})
 
-        # Create a new note in data, then add it to the column
-        async def save_new_note(e: ft.Event[ft.TextField]):
-            self.data.get('notes', []).append({'label': e.control.value, 'value': ''})
-            self.update_data(**{'notes': self.data.get('notes', [])})
-            self.sidebar_notes_column.controls.append(
-                create_new_note_ctrl(
-                    note_idx = len(self.data.get('notes', [])) - 1,
-                    note_data = self.data.get('notes', [])[-1]
-                )
-            )
-            self.sidebar_notes_column.update()
-            await asyncio.sleep(0.05)
-            await self.sidebar_body.scroll_to(offset=-1, duration=200)
+    def save_note(self, idx: int, value: str):
+        if len(self.notes) > idx:
+            self.notes[idx]['value'] = value
 
-        # Saves the value of the note
-        def save_note_content(e: ft.Event[ft.TextField]):
-            note_idx = e.control.data
-            if len(self.data.get('notes', [])) > note_idx:
-                self.data.get('notes', [])[note_idx]['value'] = e.control.value
-                self.update_data(**{'notes': self.data.get('notes', [])})
-            
-        # Returns a textfield of the note control
-        def create_new_note_ctrl(note_idx: int, note_data: dict) -> TextField:
-            return TextField(
-                note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, on_blur=save_note_content, 
-                capitalization=ft.TextCapitalization.SENTENCES, multiline=True, dense=True,
-                suffix_icon=ft.IconButton(ft.Icons.DELETE_OUTLINED, ft.Colors.ERROR, on_click=delete_note, mouse_cursor=ft.MouseCursor.CLICK)
-            )
+    def delete_note(self, idx: int):
+        if len(self.notes) > idx:
+            self.notes.pop(idx)
 
-        # Deletes the note from data and then the column and updates the indices
-        def delete_note(e: ft.Event):
-            note_idx = e.control.parent.data
-            self.data.get('notes', []).pop(note_idx)
-            self.update_data(**{'notes': self.data.get('notes', [])})
-            self.sidebar_notes_column.controls.pop(note_idx)
-            self.sidebar_notes_column.update()
-            update_note_indices()
+@ft.component
+def ToggleSidebarButton(widget: Widget):
+    ''' Button to collapse/expand the sidebar for this widget'''
+    return ft.Container(
+        ft.Icon(
+            ft.Icons.KEYBOARD_DOUBLE_ARROW_LEFT_ROUNDED if not widget.sidebar_visible else ft.Icons.KEYBOARD_DOUBLE_ARROW_RIGHT_ROUNDED,
+            ft.Colors.PRIMARY, 
+        ),
+        on_click=lambda: widget.__setattr__("sidebar_visible", not widget.sidebar_visible),
+        ink=True, border_radius=4, bgcolor=ft.Colors.SURFACE,
+        shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE),
+        padding=ft.Padding.symmetric(horizontal=0, vertical=0),
+        height=40
+    )
 
-        def handle_new_note_blur(e=None):
-            new_note_button.visible = True
-            new_note_tf.visible = False
-            new_note_button.update()
-            new_note_tf.update()
+# Called in constructor to build our sidebar controls
+@ft.component
+def Sidebar(widget: Widget, ctrls: list=[]):
 
-        # Updates all our notes ctrls (textfields) data to be accurate after an index was deleted
-        def update_note_indices():
-            for idx, ctrl in enumerate(self.sidebar_notes_column.controls):
-                ctrl.data = idx
+    print("Sidebar")
 
-        # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
-        self.sidebar_header = ft.Row(self.create_sidebar_header_ctrls(), spacing=0,)
+    # Handles hiding our new note button and focusing our new note textfield
+    async def handle_new_note_clicked(e=None):
+        set_adding_note(True)
+        await asyncio.sleep(0.05)
+        await new_note_tf_ref.current.focus()
 
-        # Where we build the different content in each sidebar
-        self.sidebar_body = ft.Column([], scroll=ft.ScrollMode.AUTO, expand=True, spacing=0,)
+    # Create a new note in data, then add it to the column
+    async def save_new_note(e: ft.Event[ft.TextField]):
+        widget.add_note(label=e.control.value)
+        await asyncio.sleep(0.05)
+        await sidebar_notes_column_ref.current.scroll_to(offset=-1, duration=200)
 
-        # Footer in the sidebar to hold the description textfield and any other controls that need to be at the bottom of the sidebar
-        self.sidebar_footer = ft.Row([self.description_tf])
-
-        # The label for Notes with a new note button and textfield
-        self.sidebar_notes_label = ft.Row([
-            ft.Text("Notes", style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=16), selectable=True),
-            new_note_button := ft.IconButton(
-                ft.Icons.NEW_LABEL_OUTLINED, ft.Colors.PRIMARY, 
-                tooltip="Add Note",
-                on_click=handle_new_note_clicked,
-                mouse_cursor="click"
-            ),
-            new_note_tf := ft.TextField(
-                on_submit=save_new_note, visible=False, expand=True,
-                on_blur=handle_new_note_blur, margin=ft.Margin.only(left=4),
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-                dense=True, capitalization=ft.TextCapitalization.SENTENCES,
-                border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-                label="New Note Label", label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY)
-            )
-        ], spacing=0, margin=ft.Margin.only(top=10))
-
-        self.sidebar_notes_column = ft.Column(
-            [create_new_note_ctrl(idx, value) for idx, value in enumerate(self.data.get('notes', []))], 
+    # Saves the value of the note
+    def save_note_content(e: ft.Event[ft.TextField]):
+        note_idx = e.control.data
+        widget.save_note(note_idx, e.control.value)
+        
+    # Returns a textfield of the note control
+    @ft.component
+    def create_new_note_ctrl(note_idx: int, note_data: dict) -> TextField:
+        return TextField(
+            note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, on_blur=save_note_content, 
+            capitalization=ft.TextCapitalization.SENTENCES, multiline=True, dense=True,
+            suffix_icon=ft.IconButton(ft.Icons.DELETE_OUTLINED, ft.Colors.ERROR, on_click=delete_note, mouse_cursor=ft.MouseCursor.CLICK)
         )
 
-        # Button (container) for showing and hiding the sidebar
-        self.toggle_sidebar_visibility_button = ft.Container(
-            ft.Icon(
-                ft.Icons.KEYBOARD_DOUBLE_ARROW_LEFT_ROUNDED if not self.data.get('show_sidebar', True) else ft.Icons.KEYBOARD_DOUBLE_ARROW_RIGHT_ROUNDED,
-                ft.Colors.PRIMARY, 
-            ),
-            on_click=self.show_sidebar if not self.data.get('show_sidebar', True) else self.hide_sidebar,
-            ink=True, border_radius=4, bgcolor=ft.Colors.SURFACE,
-            shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE),
-            #border=ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT), top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT), bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            padding=ft.Padding.symmetric(horizontal=0, vertical=0),
-            height=40
-        )
+    # Deletes the note from data and then the column and updates the indices
+    def delete_note(e: ft.Event):
+        note_idx = e.control.parent.data
+        widget.delete_note(note_idx)
 
-        # Container on right side of widgets to hold mini widgets or sidebar info
-        self.sidebar = ft.Container(
-            #border=ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            padding=ft.Padding.all(10),
-            shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE), 
-            bgcolor=ft.Colors.SURFACE,
-            border_radius=ft.BorderRadius.only(top_right=6, bottom_right=6),
-            width=0, # Start collapsed, and when built we will get bigger if showing
-            animate=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
-            content=ft.Column([     # Holds our header seperated by the body
-                self.sidebar_header, 
-                ft.Divider(),
-                self.sidebar_body,
-                self.sidebar_footer
-            ], expand=True, spacing=0)
-        )
+    # Hide tf and show button
+    def handle_new_note_blur(e=None):
+        set_adding_note(False)
+        set_new_note_value("")
 
+    
+    adding_note, set_adding_note = ft.use_state(False)
+    new_note_value, set_new_note_value = ft.use_state("")
+
+    # Refs
+    new_note_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
+    sidebar_notes_column_ref = ft.use_ref(ft.Ref(ft.Column()))
+    
+    # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
+    sidebar_header = ft.Row(
+        spacing=0,
+        controls=[
+            SidebarTitleTextField(
+                value=widget.title,
+                on_blur=lambda e: widget.__setattr__("title", e.control.value), 
+            )
+        ]
+    )
+
+
+    # Footer in the sidebar to hold the description textfield and any other controls that need to be at the bottom of the sidebar
+    sidebar_footer = ft.Row([Description(widget)])
+
+    # The label for Notes with a new note button and textfield
+    sidebar_notes_label = ft.Row([
+        ft.Text("Notes", style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=16), selectable=True),
+        ft.IconButton(
+            ft.Icons.NEW_LABEL_OUTLINED, ft.Colors.PRIMARY, 
+            tooltip="Add Note",
+            on_click=handle_new_note_clicked,
+            mouse_cursor="click",
+            visible=not adding_note
+        ),
+        ft.TextField(
+            value=new_note_value,
+            visible=adding_note,
+            on_submit=save_new_note, 
+            expand=True,
+            ref=new_note_tf_ref,
+            on_blur=handle_new_note_blur, 
+            margin=ft.Margin.only(left=4),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+            dense=True, capitalization=ft.TextCapitalization.SENTENCES,
+            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+            label="New Note Label", label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY)
+        )
+    ], spacing=0, margin=ft.Margin.only(top=10))
+
+    
+
+    sidebar_notes_column = ft.Column(
+        [create_new_note_ctrl(idx, value) for idx, value in enumerate(widget.notes)], 
+        ref=sidebar_notes_column_ref
+    )
+
+    # Where we build the different content in each sidebar
+    sidebar_body = ft.Column([*ctrls, sidebar_notes_label, sidebar_notes_column], scroll=ft.ScrollMode.AUTO, expand=True, spacing=0,)
+
+    
+    
+
+    # Container on right side of widgets to hold mini widgets or sidebar info
+    return ft.Row(
+        spacing=0,
+        tight=True,
+        controls=[
+            ToggleSidebarButton(widget),
+            ft.Container(
+                padding=ft.Padding.all(10),
+                shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE), 
+                bgcolor=ft.Colors.SURFACE,
+                border_radius=ft.BorderRadius.only(top_right=6, bottom_right=6),
+                width=0 if not widget.sidebar_visible else widget.w / 4,
+                #on_size_change=resize_sidebar,
+                size_change_interval=50,
+                animate=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
+                content=ft.Column([     # Holds our header seperated by the body
+                    sidebar_header, 
+                    ft.Divider(),
+                    sidebar_body,
+                    sidebar_footer
+                ], expand=True, spacing=0)
+            )
+        ]
+    )
+
+@ft.component
+def Description(widget: Widget):
+    # Description textfield we use in the sidebar
+    return ft.TextField(
+        value=widget.description, 
+        label="Description",
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+        margin=ft.Margin.only(top=4),
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        multiline=True, dense=True, expand=True, 
+        on_blur=lambda e: widget.__setattr__('description', e.control.value),
+        capitalization=ft.TextCapitalization.SENTENCES,
+        label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY) 
+    )   
 
     # Builds functionality for widget
-    @ft.component
-    def build(self):
+@ft.component
+def build(self):
 
-        # Description textfield we use in the sidebar
-        self.description_tf = ft.TextField(
-            value=self.data.get('description', ''), label="Description",
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            margin=ft.Margin.only(top=4),
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            multiline=True, dense=True, expand=True, 
-            on_blur=lambda e: self.update_data(**{'description': e.control.value}),
-            capitalization=ft.TextCapitalization.SENTENCES,
-            label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY) 
-        )   
-        self.build_sidebar()
+    return
 
-        # Events to handle this shid
-        #ft.on_mounted()    # Function to run when a component is mounted
-        #ft.on_unmounted()  # Function to run when a component is unmounted
-        #ft.on_updated()    # Function to run when a component is updated
-        #ft.use_callback()  # Memoizing a callback function so we don't recreate it unneccessarily
-        #ft.use_memo()      # Returns same value between renders unless there is a change
-        #ft.use_ref()       # Give us a mutable persistant value without re-rendering
-        #ft.use_effect()     # Run side functions when component mounts
+    # Events to handle this shid
+    #ft.on_mounted()    # Function to run when a component is mounted
+    #ft.on_unmounted()  # Function to run when a component is unmounted
+    #ft.on_updated()    # Function to run when a component is updated
+    #ft.use_callback()  # Memoizing a callback function so we don't recreate it unneccessarily
+    #ft.use_memo()      # Returns same value between renders unless there is a change
+    #ft.use_ref()       # Give us a mutable persistant value without re-rendering
+    #ft.use_effect()     # Run side functions when component mounts
+
 
         
 @ft.component
-def WidgetView(content: ft.Control, **kwargs):
+def WidgetView(widget: Widget, content: ft.Control, **kwargs):
     return ft.Container(
         content=content,
         padding=kwargs.get('padding', 10),
+        on_size_change=widget.track_size,
+        size_change_interval=50,
     )
 
 

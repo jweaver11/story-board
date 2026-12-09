@@ -20,13 +20,17 @@ from copy import deepcopy
 from styles.icons import all_icons
 from contexts.contexts import StoryContext
 from models.widgets.note import NoteView
+from models.widgets.manuscript import ManuscriptView
 
 # Return the appropriate view for a given widget based on its tag
 def get_widget_view(widget: Widget):
     tag = widget.tag
     match tag:
+        case "manuscript":
+            return ManuscriptView(widget)
         case "note":
             return NoteView(widget)
+        
         case _:
             return ft.Text(f"Unknown widget type: {tag}")
 

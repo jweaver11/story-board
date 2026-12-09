@@ -1,6 +1,6 @@
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget
+from models.widget import Widget, WidgetView, Sidebar, ToggleSidebarButton
 from flet_quill import FletQuill, FletQuillEditor, FletQuillToolbar
 import math
 import os
@@ -9,10 +9,11 @@ import asyncio
 import uuid
 from styles.text_fields import TextField
 import flet_shadcn_ui as shad
+from dataclasses import dataclass, field
+
 
 MANUSCRIPT_WIDTH = 820
 MANUSCRIPT_HEIGHT = 1060
-#MANUSCRIPT_PADDING = 80
 MANUSCRIPT_VERTICAL_MARGIN = 50
 MANUSCRIPT_HORIZONTAL_MARGIN = 70
 
@@ -20,42 +21,18 @@ MANUSCRIPT_PADDING = 40
 
 
 # Class that holds our text manuscript objects
+@ft.observable
+@dataclass
 class Manuscript(Widget):
-    # Constructor
-    def __init__(self, title: str, directory_path: str, story: Story, data: dict={}, is_new: bool = False):
+    tag: str = "manuscript"
+    manuscript_data: list = None
 
-
-        # Initialize from our parent class 'Widget'. 
-        super().__init__(
-            title = title,  
-            directory_path = directory_path,  
-            story = story,       
-            data = data,  
-            is_new = is_new  
-        )
-
-        # If we're new, give default values for our data 
-        if self.is_new == True:
-            self.data.update({
-                # Widget data
-                'tag': "manuscript",
-                #'color': app.settings.get('widget_defaults', {}).get('manuscript', {}).get('color'),
-                'show_sidebar': True,
-
-                # The text as json list data that is loaded and saved
-                'manuscript_data': None,       
-
-            })  
-            ft.TextStyle()
-        self.dirty = False  # Marks if the manuscript has unsaved changes
-
-    
             
     # Checks if our manuscript is dirty, and saves it if it is
     async def save_file(self):
-        if self.dirty == True:
-            self.dirty = False
-            self.update_data(**{'manuscript_data': await self.quill_editor.save()})
+        #if self.dirty == True:
+            #self.dirty = False
+            #self.update_data(**{'manuscript_data': await self.quill_editor.save()})
         await super().save_file()
 
     async def export(self, file_type: str="docx"):
@@ -196,97 +173,85 @@ class Manuscript(Widget):
         return buffer.getvalue()
         
         
+@ft.component
+def ManuscriptView(manuscript: Manuscript) -> WidgetView:
 
-    def build(self):
+    # Gets our word count and opens a menu to show it
+    async def get_word_count() -> str:
+        word_count = 0
+        doc_data = await quill_ref.current.save()
+        for block in doc_data:
+            if "insert" in block:
+                if isinstance(block["insert"], str):    # Protect against page breaks
+                    word_count += len(block["insert"].split())
+        set_word_count(f"Word Count: {word_count}")
 
-        # Gets our word count and opens a menu to show it
-        async def get_word_count():
-            word_count = 0
-            doc_data = await self.quill_editor.save()
-            for block in doc_data:
-                if "insert" in block:
-                    if isinstance(block["insert"], str):    # Protect against page breaks
-                        word_count += len(block["insert"].split())
-            word_count_button.popover = word_count_control(f"Word Count: {word_count}")
-            #word_count_button.open = False
-            word_count_button.update()
-
-        def word_count_control(word_count: str=""):
-            return ft.Text(word_count)
-
-        # Mark us dirty after keystroke changes so we can track unsaved changes
-        def mark_dirty(e=None):
-            if self.dirty == False:
-                self.dirty = True
-
-        def toggle_word_count_popover():
-            word_count_button.open = not word_count_button.open
-            word_count_button.update()
+    def initial_word_count() -> str:
+        for block in manuscript.manuscript_data:
+            if "insert" in block:
+                if isinstance(block["insert"], str):
+                    word_count += len(block["insert"].split())
+        return f"Word Count: {word_count}"
 
 
-        super().build() # Parent constructor
+    quill_ref = ft.use_ref(ft.Ref(FletQuillEditor()))
+    word_count, set_word_count = ft.use_state(initial_word_count() if manuscript.manuscript_data else "Word Count: 0")
+    show_word_count, set_show_word_count = ft.use_state(False)
 
-        # Word count button
+    # Word count button
+    word_count_button = shad.Popover(
+        ft.Icon(ft.CupertinoIcons.TEXTFORMAT_SIZE, ft.Colors.ON_SURFACE),
+        ft.Text(word_count),
+        open=show_word_count,
+        on_dismiss=lambda: set_word_count(get_word_count())
+    )
         
-        word_count_button = shad.Popover(
-            ft.Icon(ft.CupertinoIcons.TEXTFORMAT_SIZE, ft.Colors.ON_SURFACE),
-            word_count_control(),
-        )
-            
-        
-        # Grab our flet quill elements
-        quill_toolbar = FletQuillToolbar(
-            controller_id=self.data.get('id', None),
-            expand=True,
-            toolbar_buttons=[ft.GestureDetector(word_count_button, on_enter=get_word_count, on_tap=toggle_word_count_popover)]
-        )  # Toolbar
-        self.quill_editor = FletQuillEditor(    # Editor
-            controller_id=self.data.get('id', None),
-            text_data=self.data.get('manuscript_data', [{"insert": "Hello World!\n"}]),   # Pass in data
-            placeholder_text=f"Start your {str(self.data.get('title', 'your manuscript')).lower()} here...",
-            expand=True, min_height=MANUSCRIPT_HEIGHT,
-        )
+    
+    # Grab our flet quill elements
+    quill_toolbar = FletQuillToolbar(
+        controller_id=manuscript.id,
+        expand=True,
+        toolbar_buttons=[ft.GestureDetector(word_count_button, on_enter=get_word_count, on_tap=lambda: set_show_word_count(not show_word_count))]
+    )  
+   
+    quill_editor = FletQuillEditor(    # Editor
+        controller_id=manuscript.id,
+        text_data=manuscript.manuscript_data,   # Pass in data
+        placeholder_text=f"Start your {str(manuscript.title).lower()} here...",
+        expand=True, min_height=MANUSCRIPT_HEIGHT,
+        ref=quill_ref
+    )
 
-        
-        editor_container = ft.Container(
-            ft.KeyboardListener(self.quill_editor, on_key_down=mark_dirty, expand=True),
-            expand=True,
-            #margin=ft.Margin.symmetric(horizontal=MANUSCRIPT_HORIZONTAL_MARGIN, vertical=MANUSCRIPT_VERTICAL_MARGIN),
-            border_radius=4, 
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, 
-            padding=MANUSCRIPT_PADDING
-        )
-        
+    
+    editor_container = ft.Container(
+        quill_editor,
+        expand=True,
+        border_radius=4, 
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, 
+        padding=MANUSCRIPT_PADDING
+    )
 
-        # Build the sidebar
-        self.sidebar_notes_label.margin = None
-        self.sidebar_body.controls.extend([
-            self.sidebar_notes_label,
-            self.sidebar_notes_column
-        ])
-        
+    ft.on_unmounted(lambda: print("Unmounted"))
+    
 
-        self.content = ft.Column([
+    return WidgetView(
+        manuscript,
+        ft.Column([
             ft.Container(
                 quill_toolbar, 
                 bgcolor=ft.Colors.SURFACE, 
                 alignment=ft.Alignment.CENTER_LEFT, 
                 padding=ft.Padding.only(left=4),
-                theme_mode=self.page.theme_mode,
-                theme=self.page.theme,
-                dark_theme=self.page.dark_theme,
             ),
             ft.Divider(2, 2),
             ft.Row([
                 ft.Container(
                     editor_container,
                     expand=True, 
-                    theme_mode=self.page.theme_mode,
-                    theme=self.page.theme,
-                    dark_theme=self.page.dark_theme,
                     padding=ft.Padding.symmetric(horizontal=MANUSCRIPT_HORIZONTAL_MARGIN / 2, vertical=MANUSCRIPT_VERTICAL_MARGIN / 2)
                 ),
-                self.toggle_sidebar_visibility_button, 
-                self.sidebar,
+                Sidebar(manuscript), 
             ], spacing=0, expand=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-        ], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+        ], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
+        padding=0
+    )

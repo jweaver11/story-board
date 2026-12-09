@@ -1,15 +1,12 @@
 ''' Class for the Notes widget. Displays as its own tab for easy access to pinning '''
 
 import flet as ft
-from models.views.story import Story
 from models.widget import Widget, ColorPopover, WidgetView
-from styles.text_fields import TextField, UnderlinedTextField, NoLabelTextField
 import asyncio
-from styles.colors import colors
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 import math
-from dataclasses import dataclass, field, fields
+from dataclasses import dataclass, field
 
 CARD_SIZES = ("Small", "Medium", "Large")
 
@@ -183,6 +180,7 @@ def NoteView(note: Note):
     column_ref = ft.use_ref(ft.Ref(ft.Column()))
 
     return WidgetView(
+        note,
         ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO)
     )
 
