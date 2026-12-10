@@ -100,8 +100,10 @@ class Story:
             }
 
             # Convert folder dataclasses back to dictionaries for saving
-            for folder_path, folder_data in story_data.get('folders', {}).items():
-                story_data['folders'][folder_path] = asdict(folder_data)
+            story_data['folders'] = {
+                folder_path: asdict(folder_data)
+                for folder_path, folder_data in self.folders.items()
+            }
             
             # Save the data to the file (creates file if doesnt exist)
             with open(file_path, "w", encoding='utf-8') as f:   

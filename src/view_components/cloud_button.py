@@ -16,7 +16,7 @@ def CloudButton(app):
             return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
         # Already authenticated, no need to connect again (should be impossible)
-        if is_authed:  
+        if app.cloud_authed:  
             return
 
         # Attempt to connect to Google Drive
@@ -26,7 +26,7 @@ def CloudButton(app):
             await asyncio.to_thread(google_drive.authenticate)   
             
             ft.context.page.show_dialog(shad.Toast("Google account connected."))
-            set_is_authed(True)
+            app.cloud_auth_changed()
         except Exception as ex:
             ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE)) # Show error if authentication fails
 
@@ -105,7 +105,6 @@ def CloudButton(app):
             )
         )
 
-    is_authed, set_is_authed = ft.use_state(app.is_cloud_authed())
     is_authing, set_is_authing = ft.use_state(False)
 
     # Cloud controls
@@ -113,7 +112,7 @@ def CloudButton(app):
 
     # Cloud menu button for Google Drive actions on the menu bar
     cloud_button: ft.PopupMenuButton = ft.PopupMenuButton( 
-        icon=ft.Icons.CLOUD_DONE_OUTLINED if is_authed == True else ft.Icons.CLOUD_OUTLINED,
+        icon=ft.Icons.CLOUD_DONE_OUTLINED if app.cloud_authed == True else ft.Icons.CLOUD_OUTLINED,
         icon_color=ft.Colors.PRIMARY,
         tooltip=Tooltip("Google Drive options"),
         style=ft.ButtonStyle(
@@ -164,7 +163,7 @@ def CloudButton(app):
                 #disabled=not app.get_active_story(),
                 mouse_cursor=ft.MouseCursor.CLICK
             )
-        ] if is_authed else [
+        ] if app.cloud_authed else [
             ft.PopupMenuItem(
                 ft.Text(
                     spans=[

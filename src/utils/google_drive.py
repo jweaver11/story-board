@@ -15,6 +15,7 @@ import sys
 import tempfile
 import threading
 from datetime import datetime, timezone
+from dataclasses import asdict, fields, is_dataclass
 import httplib2
 from cryptography.fernet import Fernet, InvalidToken
 from google.auth.exceptions import RefreshError, TransportError
@@ -26,6 +27,7 @@ from googleapiclient.http import MediaFileUpload, MediaIoBaseUpload
 import keyring.errors
 from contexts.constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
 from models.dataclasses.templates import TEMPLATE_DEFAULTS, get_template
+from utils.safe_string_checker import sanitize
 
 if sys.platform == "win32":
     from win32ctypes.pywin32.pywintypes import error as NativeStorageError
@@ -675,6 +677,19 @@ def _collect_remote(service, children: dict, folder_id: str, rel: str, files: di
 
 def _rebase_story_metadata(data: dict, story_dir: str, content_dir: str) -> None:
     old_content = data.get("content_directory_path")
+    legacy_paths = "directory_path" in data or "content_directory_path" in data
+    if not old_content and isinstance(data.get("folders"), dict):
+        for folder_path in data["folders"]:
+            paths = ntpath if ntpath.splitdrive(folder_path)[0] or "\\" in folder_path else posixpath
+            parts = paths.normpath(folder_path).split(paths.sep)
+            for index in range(len(parts) - 1):
+                if parts[index] == sanitize(data.get("title", "")) and parts[index + 1] == "content":
+                    old_content = paths.sep.join(parts[:index + 2])
+                    break
+            if old_content:
+                break
+        if data["folders"] and not old_content:
+            raise ValueError("Cannot determine the cloud story's original content path.")
     if isinstance(old_content, str):
         paths = ntpath if ntpath.splitdrive(old_content)[0] or "\\" in old_content else posixpath
         folders = data.get("folders")
@@ -688,8 +703,9 @@ def _rebase_story_metadata(data: dict, story_dir: str, content_dir: str) -> None
                     path = os.path.join(content_dir, *relative.split(paths.sep))
                 rebased[path] = value
             data["folders"] = rebased
-    data["directory_path"] = story_dir
-    data["content_directory_path"] = content_dir
+    if legacy_paths:
+        data["directory_path"] = story_dir
+        data["content_directory_path"] = content_dir
 
 
 def _write_story_files(story_dir: str, content_dir: str, metadata_name: str,
@@ -786,17 +802,26 @@ async def push_story_cloud(app, story) -> int:
     ''' Pushes only the given story to Google Drive. Raises on failure '''
     if story is None:
         raise ValueError("No story is open.")
+    modern = not hasattr(story, "data")
     for widget in story.widgets.values():
-        await widget.save_file()
-        if widget.needs_file_write:
-            raise OSError(f"Could not save widget: {widget.data.get('title', '')}")
+        saved = await widget.save_file()
+        if (modern and not saved) or (not modern and widget.needs_file_write):
+            title = widget.title if modern else widget.data.get('title', '')
+            raise OSError(f"Could not save widget: {title}")
     await story.save_file()
     metadata_name = story.get_filename()
-    with open(_story_metadata(story.data.get('directory_path'), metadata_name), encoding="utf-8") as f:
-        if json.load(f) != json.loads(json.dumps(story.data)):
+    story_dir = story.get_directory_path() if modern else story.data.get('directory_path')
+    content_dir = story.get_content_directory_path() if modern else story.data.get('content_directory_path')
+    with open(_story_metadata(story_dir, metadata_name), encoding="utf-8") as f:
+        saved_data = json.load(f)
+        if modern:
+            expected = {f.name: getattr(story, f.name) for f in fields(story) if f.name != "widgets"}
+            expected["folders"] = {path: asdict(folder) for path, folder in story.folders.items()}
+        else:
+            expected = story.data
+        if saved_data != json.loads(json.dumps(expected)):
             raise OSError("Could not save story metadata before pushing.")
-    return await asyncio.to_thread(push_story, story.data.get('directory_path'),
-                                   story.data.get('content_directory_path'), metadata_name)
+    return await asyncio.to_thread(push_story, story_dir, content_dir, metadata_name)
 
 
 async def pull_story_cloud(app, story_id: str):
@@ -805,9 +830,11 @@ async def pull_story_cloud(app, story_id: str):
         raise ValueError("Invalid story ID.")
     existing = app.stories.get(story_id) or next(
         (s for s in app.stories.values()
-         if os.path.basename(os.path.normpath(s.data.get('directory_path'))) == story_id), None)
-    story_dir = existing.data.get('directory_path') if existing else os.path.join(STORIES_DIRECTORY_PATH, story_id)
-    content_dir = existing.data.get('content_directory_path') if existing else None
+         if os.path.basename(os.path.normpath(s.get_directory_path() if not hasattr(s, "data")
+                                               else s.data.get('directory_path'))) == story_id), None)
+    modern = existing is not None and not hasattr(existing, "data")
+    story_dir = (existing.get_directory_path() if modern else existing.data.get('directory_path')) if existing else os.path.join(STORIES_DIRECTORY_PATH, story_id)
+    content_dir = (existing.get_content_directory_path() if modern else existing.data.get('content_directory_path')) if existing else None
     await asyncio.to_thread(pull_story, story_dir, content_dir)
 
     local_items = [{"name": n, "mimeType": JSON_MIME} for n in os.listdir(story_dir)]
@@ -821,7 +848,11 @@ async def pull_story_cloud(app, story_id: str):
     data['content_directory_path'] = content_dir or os.path.join(story_dir, "content")
 
     from models.views.story import Story
-    story = Story(data.get('title', story_id), data)
+    if is_dataclass(Story):
+        data = {key: value for key, value in data.items() if key in {f.name for f in fields(Story)}}
+        story = Story(**data)
+    else:
+        story = Story(data.get('title', story_id), data)
     app.stories[data['id']] = story
     return story
 

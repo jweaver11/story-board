@@ -38,11 +38,18 @@ class App:
     stories: dict[str, Story] = field(default_factory=dict)
     current_story: Story = field(default=None)  # Current story view we're using
     ignore_settings_change: bool = field(default=True)
+    cloud_auth_revision: int = 0
+
+    cloud_authed: bool = field(default=False)
 
 
     def is_cloud_authed(self) -> bool:
         ''' Returns True if the app is authenticated with the cloud (Google Drive) '''
-        return google_drive.is_authenticated()
+        self.cloud_authed = google_drive.is_authenticated()
+        return self.cloud_authed
+
+    def cloud_auth_changed(self):
+        self.cloud_auth_revision += 1
 
     def get_story(self, story_id: str) -> Story:
         ''' Returns the story with the given ID if it exists '''
