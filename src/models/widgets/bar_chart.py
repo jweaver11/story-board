@@ -205,8 +205,11 @@ def GroupLabel(chart: BarChart, idx: int, name: str) -> fch.ChartAxisLabel:
     return fch.ChartAxisLabel(
         idx,        # Requires value of index
         label=ft.TextField(     # Tf for editing the label
-            value=name, dense=True, width=120, clip_behavior=ft.ClipBehavior.NONE,
-            data=idx, on_change=lambda e: chart.update_group_label(idx, e.control.value), border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+            value=name, dense=True, width=120, clip_behavior=ft.ClipBehavior.HARD_EDGE,
+            data=idx, 
+            content_padding=4,
+            on_change=lambda e: chart.update_group_label(idx, e.control.value), 
+            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
             text_align=ft.TextAlign.CENTER, 
             text_style=ft.TextStyle(size=14, weight=ft.FontWeight.W_500, overflow=ft.TextOverflow.ELLIPSIS), 
             bgcolor=ft.Colors.TRANSPARENT
@@ -240,7 +243,7 @@ def BarChartView(chart: BarChart):
     # Our bar chart
     chart_ctrl = fch.BarChart(
         groups=[ChartGroup(chart, idx, group) for idx, group in enumerate(chart.groups)],
-        #on_event=lambda e: print(e),
+        #on_event=lambda e: print(e),   # For drag events in future
 
         # User customizable options
         max_y=chart.max_y,
