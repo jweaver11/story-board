@@ -681,22 +681,15 @@ class Story:
             return
         
         # Special widgets that need specific handling before creation
-        match tag:
-
-            # Drawing widgets need sizing set
-            case "canvas" | "map":
-                data = {'canvas_data': data} if data is not None else None
-
-            # Template widgets require excplicit tag be set
-            case _:
-                data['tag'] = tag
+        #match tag:
+            #case "canvas" | "map":
+                #data = {'canvas_data': data} if data is not None else None
             
-
+        # Build the widget object
         widget = self.widget_builder(tag)(
             title=title, 
             directory_path=directory_path, 
             tag=tag,
-            #story=self, 
         )
 
         if not widget:

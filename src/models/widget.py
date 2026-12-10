@@ -183,7 +183,7 @@ def Note(widget: Widget, note_idx: int, note_data: dict) -> TextField:
 
 # Called in constructor to build our sidebar controls
 @ft.component
-def Sidebar(widget: Widget, width: int=None, ctrls: list=[]):
+def Sidebar(widget: Widget, width: int=None, header_ctrls: list=[], body_ctrls: list=[]):
 
     print("Sidebar")
 
@@ -205,7 +205,7 @@ def Sidebar(widget: Widget, width: int=None, ctrls: list=[]):
         set_new_note_value("")
 
     #async def rename(e=None):
-        #await rename_widget(widget.id, edit_title_tf_ref.current.value)
+        #await story.rename_widget(widget.id, edit_title_tf_ref.current.value)
 
     adding_note, set_adding_note = ft.use_state(False)
     new_note_value, set_new_note_value = ft.use_state("")
@@ -230,7 +230,8 @@ def Sidebar(widget: Widget, width: int=None, ctrls: list=[]):
                 style=ft.TextStyle(weight=ft.FontWeight.W_600, size=24),
                 expand=True,
                 overflow=ft.TextOverflow.ELLIPSIS
-            )
+            ),
+            *header_ctrls
         ]
     )
 
@@ -270,7 +271,7 @@ def Sidebar(widget: Widget, width: int=None, ctrls: list=[]):
     )
 
     # Where we build the different content in each sidebar
-    sidebar_body = ft.Column([*ctrls, sidebar_notes_label, sidebar_notes_column], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
+    sidebar_body = ft.Column([*body_ctrls, sidebar_notes_label, sidebar_notes_column], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
 
     #ft.on_mounted(set_sidebar_size)
     
