@@ -218,7 +218,7 @@ def SettingsBody(app, settings: Settings, page: ft.Page, story: Story=None):
     nav_rail_container = ft.Container(
         bgcolor=ft.Colors.SURFACE,
         padding=ft.Padding.all(10),
-        border_radius=10,
+        border_radius=ft.BorderRadius.only(top_right=10, bottom_right=10),
         content=nav_rail,
     )
 
@@ -261,45 +261,29 @@ def AppearanceView(app, settings: Settings, story: Story=None) -> ft.Control:
     ''' Contains toggle for theme mode, and color scheme dropdown '''
     
     # Called when a dropdown option is selected. Saves our choice, and applies it to the page
-    async def _set_theme_color(e: ft.Event[ft.Dropdown]):
+    async def set_theme_color(e: ft.Event[ft.Dropdown]):
         ''' Saves our color scheme choice and applies it to the page '''
 
         # Save our color scheme choice to our objects data
         new_color_key = e.control.value.lower()
         new_color = theme_colors.get(new_color_key, "#A0CAFD")  # Default to blue if not found
+
+        # Set settings and page themes
         settings.theme_color = new_color
-        
-        # Applies this theme to our page, for both dark and light themes
         page.theme.color_scheme_seed = new_color
         page.dark_theme.color_scheme_seed = new_color
 
     # Called when theme switch is changed. Switches from dark to light theme, or reverse
-    def _toggle_theme(e):
+    def toggle_theme(e: ft.Event[ft.Container]):
         ''' Changes our settings theme data from dark to light or reverse '''
 
         new_theme_mode = e.control.data   # Grabs the theme mode this button represents
 
         if new_theme_mode == page.theme_mode:
             return   # No need to change anything if we're already on this theme
-        
-        else:
-            if new_theme_mode == "dark":
-                e.control.border = ft.Border.all(2, ft.Colors.PRIMARY)
-                light_theme_button.border = ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT)
-            else:
-                e.control.border = ft.Border.all(2, ft.Colors.PRIMARY)
-                dark_theme_button.border = ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT)
 
-        #update_data(**{'page': {'theme_mode': new_theme_mode}})
+        settings.theme_mode = new_theme_mode
         page.theme_mode = new_theme_mode
-        page.update()
-
-    def _set_default_folder_color(e: ft.Event[ft.Dropdown]):
-        ''' Sets the default color for new categories '''
-
-        new_color = e.control.value    # Grabs the new color selected   
-
-        #update_data(**{'story': {'default_folder_color': new_color}})
 
     page = ft.context.page
 
@@ -307,33 +291,31 @@ def AppearanceView(app, settings: Settings, story: Story=None) -> ft.Control:
     light_theme_button = ft.Container(
         content=ft.Icon(ft.Icons.LIGHT_MODE, color=ft.Colors.YELLOW_700), height=100, width=100, border_radius=10, data="light",
         border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if page.theme_mode == "dark" else ft.Border.all(2, ft.Colors.PRIMARY), 
-        bgcolor=ft.Colors.WHITE, on_click=_toggle_theme, tooltip="Set light mode", ink=True
+        bgcolor=ft.Colors.WHITE, on_click=toggle_theme, tooltip="Set light mode", ink=True
     )
     dark_theme_button = ft.Container(
         content=ft.Icon(ft.Icons.DARK_MODE, color=ft.Colors.WHITE), height=100, width=100, border_radius=10, data="dark",
         border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if page.theme_mode == "light" else ft.Border.all(2, ft.Colors.PRIMARY), 
-        bgcolor=ft.Colors.BLACK, on_click=_toggle_theme, tooltip="Set dark mode", ink=True
+        bgcolor=ft.Colors.BLACK, on_click=toggle_theme, tooltip="Set dark mode", ink=True
     )
     # Dropdown so app can change their color scheme
     theme_color_dropdown = shad.Select(
-        #label="Theme Color", description="Select the primary color scheme for the app",
         options=[
             shad.SelectOption(
                 value=color, text=name.capitalize()
             ) for name, color in theme_colors.items()
         ],
-        on_change=_set_theme_color,
-        value=page.theme.color_scheme,
+        on_change=set_theme_color,
+        value=settings.theme_color,
     )
 
     folder_color_dropdown = shad.Select(
-        #label="Default Folder Color", description="Select the default color for new folders",
         options=[
             shad.SelectOption(
                 value=color, text=color.capitalize()
             ) for color in colors
         ],
-        on_change=_set_default_folder_color,
+        on_change=lambda e: settings.__setattr__("default_folder_color", e.control.value),
         value=settings.default_folder_color,
     )
     
@@ -343,13 +325,12 @@ def AppearanceView(app, settings: Settings, story: Story=None) -> ft.Control:
 
         ft.Text("Theme Mode", theme_style=ft.TextThemeStyle.HEADLINE_SMALL),     # Theme headline
 
-        #ft.Row([light_theme_button, dark_theme_button], spacing=20),
+        ft.Row([light_theme_button, dark_theme_button], spacing=20),
         
         ft.Row([
-            #Card("Theme Color", "Select the primary theme color", theme_color_dropdown),      # Change theme primary color dropdown   
-            Card("Default Folder Color", "Select the default color for new folders", folder_color_dropdown),      # Change theme primary color dropdown   
-        ]),  
-
+            Card("Theme Color", "Select the primary theme color", theme_color_dropdown, expand=True),      # Change theme primary color dropdown   
+            Card("Default Folder Color", "Select the default color for new folders", folder_color_dropdown, expand=True),      # Change theme primary color dropdown   
+        ], vertical_alignment=ft.CrossAxisAlignment.START),  
 
         Card(
             "Show Drawing Controls",
@@ -366,7 +347,7 @@ def AppearanceView(app, settings: Settings, story: Story=None) -> ft.Control:
     ], expand=True, spacing=20)
 
 
-# Called when app settings category is selected
+@ft.component
 def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
     ''' Loads our widget settings view '''   
     return ft.Text("Widget View")
@@ -677,6 +658,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
         ]
     )
 
+@ft.component
 def TemplateView(app, settings: Settings, story: Story=None):
     return ft.Text("Template View")
         
@@ -1123,7 +1105,8 @@ def TemplateView(app, settings: Settings, story: Story=None):
         spacing=0,
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
-        
+
+@ft.component 
 def ResourcesView(app, settings: Settings, story: Story=None):
     ''' Loads our resources settings view '''
     return ft.Text("Resources View")
@@ -1250,6 +1233,7 @@ def ResourcesView(app, settings: Settings, story: Story=None):
         
     ], spacing=20, scroll=ft.ScrollMode.AUTO, expand=True, alignment=ft.MainAxisAlignment.START,)
 
+@ft.component
 def CloudView(app, settings: Settings, story: Story=None):
     return ft.Text("Cloud View")
 
