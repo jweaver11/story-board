@@ -164,7 +164,8 @@ def NewItemPopover(new_item_clicked: callable):
 # Expansion tile for all sub directories (folders) in a directory
 @ft.component
 def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callable, sort_method: str="alphabetical"):
-    #from utils.load_directory import load_directory_controls
+
+    print("RailFolder")
         
     story: Story = ft.use_context(StoryContext)
     settings = ft.use_context(SettingsContext)

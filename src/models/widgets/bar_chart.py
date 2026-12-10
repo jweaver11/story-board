@@ -15,7 +15,7 @@ from styles.highlight_button import HighlightButton
 
 
     
-
+@ft.observable
 class BarChart(Widget):
 
     # Constructor

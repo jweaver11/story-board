@@ -1,5 +1,5 @@
 import flet as ft
-from view_components.menu_bar import MenuBar
+from view_components.desktop.menu_bar import MenuBar
 from styles.colors import dark_gradient
 import flet_shadcn_ui as shad
 from contexts.contexts import AppContext, SettingsContext

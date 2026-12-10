@@ -757,9 +757,9 @@ class Story:
 @ft.component
 def StoryView(story: Story) -> ft.View:
     ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
-    from view_components.menu_bar import MenuBar
-    from view_components.tree_view_rail import TreeViewRail
-    from view_components.workspace import Workspace
+    from view_components.desktop.menu_bar import MenuBar
+    from view_components.desktop.tree_view_rail import TreeViewRail
+    from view_components.desktop.workspace import Workspace
 
     print("StoryView")
 

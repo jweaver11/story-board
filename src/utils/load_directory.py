@@ -8,8 +8,8 @@ import flet as ft
 import os
 import json
 from models.views.story import Story, Folder
-from styles.rail_folder import RailFolder
-from styles.rail_file import RailFile
+from view_components.desktop.rail_folder import RailFolder
+from view_components.desktop.rail_file import RailFile
 import math
 
 
@@ -49,7 +49,6 @@ def load_directory_controls(
     
     def _canon_path(p: str) -> str:
         return os.path.normcase(os.path.normpath(p))
-    print("load_directory_controls")
     
     try: 
 

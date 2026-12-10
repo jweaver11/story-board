@@ -34,7 +34,7 @@ def TreeViewRail():
     # Called when a widget is dragged and dropped into this directory
     async def accept_drag(e: ft.DragTargetEvent):
         ''' Accepts a rail file or folder to move into the base content directory '''
-        from styles.rail_folder import RailFolder
+        from view_components.desktop.rail_folder import RailFolder
 
         draggable = e.page.get_control(e.src_id)
         set_highlighting_rail(False)
