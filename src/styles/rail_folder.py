@@ -16,127 +16,150 @@ from styles.text_styles import ContextMenuTextStyle
 from contexts.contexts import StoryContext, SettingsContext
 
 
-def new_items(new_item_clicked: callable) -> list[shad.MenuItem]:
-    ''' Return the shad.menuitems for new items context menu '''
-    return [
-        shad.MenuItem(      # Folders
-            leading=ft.Icon(ft.Icons.FOLDER_OUTLINED, ft.Colors.PRIMARY, size=20), content="Folder", 
-            data="folder", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new folder to organize your story",
-        ), 
-        shad.MenuItem(      # Manuscripts
-            leading=ft.Icon(all_icons.get('google_doc', 'error'), ft.Colors.PRIMARY, size=20),
-            content="Google Doc",
-            data="google_doc", on_click=new_item_clicked, close_on_click=True,
-            tooltip=Tooltip("Create a new google document for text chapters or scenes in your story"),
-        ), 
-        shad.MenuItem(      # Manuscripts
-            leading=ft.Icon(all_icons.get('manuscript', 'error'), ft.Colors.PRIMARY, size=20),
-            content="Manuscript",
-            data="manuscript", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new manuscript for text chapters or scenes in your story",
-        ), 
-        shad.MenuItem(      
-            leading=ft.Icon(all_icons.get('note', 'error'), ft.Colors.PRIMARY, size=20), content="Note", 
-            data="note", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new note for Ideas, Themes, Research, Points of Interest, etc.",
-        ), 
+@ft.component
+def NewItemPopover(new_item_clicked: callable):
+
+    def new_items() -> list[shad.MenuItem]:
+        ''' Return the shad.menuitems for new items context menu '''
+
+        async def new_item_clicked_wrapper(e):
+            set_new_items_open(False)
+            await new_item_clicked(e)
+
+        return [
+            shad.MenuItem(      # Folders
+                leading=ft.Icon(ft.Icons.FOLDER_OUTLINED, ft.Colors.PRIMARY, size=20), content="Folder", 
+                data="folder", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new folder to organize your story",
+            ), 
+            shad.MenuItem(      # Manuscripts
+                leading=ft.Icon(all_icons.get('google_doc', 'error'), ft.Colors.PRIMARY, size=20),
+                content="Google Doc",
+                data="google_doc", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip=Tooltip("Create a new google document for text chapters or scenes in your story"),
+            ), 
+            shad.MenuItem(      # Manuscripts
+                leading=ft.Icon(all_icons.get('manuscript', 'error'), ft.Colors.PRIMARY, size=20),
+                content="Manuscript",
+                data="manuscript", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new manuscript for text chapters or scenes in your story",
+            ), 
+            shad.MenuItem(      
+                leading=ft.Icon(all_icons.get('note', 'error'), ft.Colors.PRIMARY, size=20), content="Note", 
+                data="note", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new note for Ideas, Themes, Research, Points of Interest, etc.",
+            ), 
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('kanban', 'error'), ft.Colors.PRIMARY, size=20), content="Kanban",
+                data="kanban", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new Kanban board for your story."
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('plotline', 'error'), ft.Colors.PRIMARY, size=20), content="Plotline",
+                data="plotline", on_click=new_item_clicked_wrapper, close_on_click=True, 
+                tooltip="Create a new plotline to visualize and expand upon your sequence of events in your story"
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('plot_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Plot Chart", 
+                data="plot_chart", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="New Items and Equipment for your story", 
+            ),  
+            shad.MenuItem(
+                content="Map",
+                leading=ft.Icon(all_icons.get('map', 'error'), ft.Colors.PRIMARY, size=20), 
+                trailing=ft.Icon(
+                    ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
+                    tooltip=Tooltip("Drawing capabilities coming soon.")),
+                data="map", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new Map to visualize the locations of your story and the layout of your world",
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('radar_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Radar Chart",
+                data="radar_chart", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new world for your story. Choose from templates or create a default world."
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('bar_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Bar Chart",
+                data="bar_chart", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new world for your story. Choose from templates or create a default world."
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('connection_map', 'error'), ft.Colors.PRIMARY, size=20), content="Connection Map", 
+                data="connection_map", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Visualize the connections between the characters in your story"
+            ),  
+            shad.MenuItem(
+                content="Canvas Board",
+                leading=ft.Icon(all_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
+                trailing=ft.Icon(
+                    ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
+                    tooltip=Tooltip("Create a new Canvas Board to organize your panels and plan your story visually (coming soon)")),
+                data="canvas_board", on_click=new_item_clicked_wrapper, close_on_click=True,
+                disabled=True
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('web_view', 'error'), ft.Colors.PRIMARY, size=20), content="Web View", 
+                data="web_view", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Embed external web content within your story",
+                visible=False
+            ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            ft.Row([ft.Text(f"Templates", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('character', 'error'), ft.Colors.PRIMARY, size=20), content="Character",
+                data="character", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new character for your story."
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('world', 'error'), ft.Colors.PRIMARY, size=20), content="World",
+                data="world", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new world for your story."
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('weapon', 'error'), ft.Colors.PRIMARY, size=20), content="Weapon", 
+                data="weapon", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('armor', 'error'), ft.Colors.PRIMARY, size=20), content="Armor", 
+                data="armor", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('item', 'error'), ft.Colors.PRIMARY, size=20), content="Item", 
+                data="item", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('macguffin', 'error'), ft.Colors.PRIMARY, size=20), content="MacGuffin", 
+                data="macguffin", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="New Items and Equipment for your story"
+            ),  
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4), visible=False),
+            shad.MenuItem(
+                content="Canvas Board",
+                leading=ft.Icon(all_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
+                data="canvas_board", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new Canvas Board to organize your panels and plan your story visually",
+                disabled=True, visible=False
+            ),
+        ]
+
+    new_items_open, set_new_items_open = ft.use_state(False)
+
+    return shad.Popover(
         shad.MenuItem(
-            leading=ft.Icon(all_icons.get('kanban', 'error'), ft.Colors.PRIMARY, size=20), content="Kanban",
-            data="kanban", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new Kanban board for your story."
+            leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
+            content=ft.Row([ft.Text("New"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            on_click=lambda: set_new_items_open(not new_items_open),
+            close_on_click=False,
         ),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('plotline', 'error'), ft.Colors.PRIMARY, size=20), content="Plotline",
-            data="plotline", on_click=new_item_clicked, close_on_click=True, 
-            tooltip="Create a new plotline to visualize and expand upon your sequence of events in your story"
-        ),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('plot_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Plot Chart", 
-            data="plot_chart", on_click=new_item_clicked, close_on_click=True,
-            tooltip="New Items and Equipment for your story", 
-        ),  
-        shad.MenuItem(
-            content="Map",
-            leading=ft.Icon(all_icons.get('map', 'error'), ft.Colors.PRIMARY, size=20), 
-            trailing=ft.Icon(
-                ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
-                tooltip=Tooltip("Drawing capabilities coming soon.")),
-            data="map", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new Map to visualize the locations of your story and the layout of your world",
-        ),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('radar_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Radar Chart",
-            data="radar_chart", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new world for your story. Choose from templates or create a default world."
-        ),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('bar_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Bar Chart",
-            data="bar_chart", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new world for your story. Choose from templates or create a default world."
-        ),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('connection_map', 'error'), ft.Colors.PRIMARY, size=20), content="Connection Map", 
-            data="connection_map", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Visualize the connections between the characters in your story"
-        ),  
-        shad.MenuItem(
-            content="Canvas Board",
-            leading=ft.Icon(all_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
-            trailing=ft.Icon(
-                ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
-                tooltip=Tooltip("Create a new Canvas Board to organize your panels and plan your story visually (coming soon)")),
-            data="canvas_board", on_click=new_item_clicked, close_on_click=True,
-            disabled=True
-        ),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('web_view', 'error'), ft.Colors.PRIMARY, size=20), content="Web View", 
-            data="web_view", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Embed external web content within your story",
-            visible=False
-        ),
-        shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-        ft.Row([ft.Text(f"Templates", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('character', 'error'), ft.Colors.PRIMARY, size=20), content="Character",
-            data="character", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new character for your story."
-        ),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('world', 'error'), ft.Colors.PRIMARY, size=20), content="World",
-            data="world", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new world for your story."
-        ),
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('weapon', 'error'), ft.Colors.PRIMARY, size=20), content="Weapon", 
-            data="weapon", on_click=new_item_clicked, close_on_click=True,
-            tooltip="New Items and Equipment for your story"
-        ),  
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('armor', 'error'), ft.Colors.PRIMARY, size=20), content="Armor", 
-            data="armor", on_click=new_item_clicked, close_on_click=True,
-            tooltip="New Items and Equipment for your story"
-        ),  
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('item', 'error'), ft.Colors.PRIMARY, size=20), content="Item", 
-            data="item", on_click=new_item_clicked, close_on_click=True,
-            tooltip="New Items and Equipment for your story"
-        ),  
-        shad.MenuItem(
-            leading=ft.Icon(all_icons.get('macguffin', 'error'), ft.Colors.PRIMARY, size=20), content="MacGuffin", 
-            data="macguffin", on_click=new_item_clicked, close_on_click=True,
-            tooltip="New Items and Equipment for your story"
-        ),  
-        shad.Separator(margin=ft.Margin.symmetric(vertical=4), visible=False),
-        shad.MenuItem(
-            content="Canvas Board",
-            leading=ft.Icon(all_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
-            data="canvas_board", on_click=new_item_clicked, close_on_click=True,
-            tooltip="Create a new Canvas Board to organize your panels and plan your story visually",
-            disabled=True, visible=False
-        ),
-        
-    ]
+        ft.Column(new_items(), tight=True, spacing=0, width=165, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
+        open=new_items_open,
+        on_dismiss=lambda: set_new_items_open(False)
+    )
+
+
 
 # Expansion tile for all sub directories (folders) in a directory
 @ft.component
@@ -148,12 +171,8 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
 
     show_cm, set_show_cm = ft.use_state(False)
 
-
-    show_new_popover, set_show_new_popover = ft.use_state(False)
     hint_text, set_hint_text = ft.use_state("")
         
-
-    new_items_open, set_new_items_open = ft.use_state(False)
 
     # Called when right clicking over our expansion tile
     def menu_items() -> list[ft.Control]:
@@ -163,17 +182,7 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
         # Add our remaining built in options: rename, color change, delete
         return [
             ft.Row([ft.Text(f"{folder.name}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-            shad.Popover(
-                shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    content=ft.Row([ft.Text("New"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    on_click=lambda: set_new_items_open(not show_new_popover),
-                    close_on_click=False,
-                ),
-                ft.Column(new_items(new_item_clicked), tight=True, spacing=0, width=165, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-                open=new_items_open,
-                on_dismiss=lambda e: set_new_items_open(False)
-            ),
+            NewItemPopover(new_item_clicked),
             ColorPopover(folder),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)), 
 
@@ -202,7 +211,6 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
     async def new_item_clicked(e: ft.Event[ft.Control]):
         ''' Shows the textfield for creating new item. Requires what type of item (folder, chapter, note, etc.) '''
 
-        set_show_new_popover(False)
         set_adding_new_item(True)
         
 

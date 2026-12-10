@@ -198,10 +198,13 @@ class Story:
             print("Error finding widget")
             return
 
+        # If we delete the file successfully, remove it from the story and visible widgets
         if await delete_file(widget.get_file_path()):
             self.widgets.pop(widget_id, None)
             if widget_id in self.visible_widgets:
                 self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
+                if self.workspace_selected_index >= len(self.visible_widgets):
+                    self.workspace_selected_index = max(0, len(self.visible_widgets) - 1)
 
     # Called to show the widget in the workspace
     async def show_widget(self, e: ft.Event[ft.Control]):
@@ -239,10 +242,18 @@ class Story:
 
         if widget_id in self.visible_widgets:
             # Reassign (not mutate) so the observable Story notifies and re-renders
+            removed_index = self.visible_widgets.index(widget_id)
             remaining = [w for w in self.visible_widgets if w != widget_id]
-            self.workspace_selected_index = max(0, min(self.workspace_selected_index, len(remaining) - 1))
-            yield 
-            await asyncio.sleep(0.1)    # Wait for tab change animation (100ms)
+
+            if removed_index < self.workspace_selected_index:
+                self.workspace_selected_index = max(0, self.workspace_selected_index - 1)
+
+            # Clamp the workspace_selected_index to the remaining widgets
+            if self.workspace_selected_index > len(remaining) - 1:
+                self.workspace_selected_index = len(remaining) - 1
+                yield 
+
+            # Touch the observable by reassigning the list
             self.visible_widgets = remaining
 
     async def move_widget(self, widget_id: str, new_directory: str="") -> bool:
@@ -270,7 +281,7 @@ class Story:
         if await delete_file(widget.get_file_path()):
             widget.directory_path = new_directory
             await widget.save_file()
-            self.notify()
+            self.widgets[widget_id] = widget    # Re-touch our dict to trigger observers
             return True
         return False
         
@@ -690,7 +701,7 @@ class Story:
 
         if not widget:
             print("Error creating widget")
-            return
+            return None
 
         # For google doc, make sure creates in cloud before proceeding. 
         if widget and widget.tag == 'google_doc':
@@ -702,13 +713,13 @@ class Story:
 
         
         # Save our widget to our widgets list
-        await widget.save_file()
-        self.widgets[widget.id] = widget       
-        if update:
-            self.visible_widgets = [*self.visible_widgets, widget.id]
-            self.workspace_selected_index = len(self.visible_widgets) - 1
-
-        return widget
+        if await widget.save_file():
+            self.widgets[widget.id] = widget       
+            if update:
+                self.visible_widgets = [*self.visible_widgets, widget.id]
+                self.workspace_selected_index = len(self.visible_widgets) - 1
+            return widget
+        return None
 
         if update:
             if widget.tag == 'google_doc':  # Google docs are special, and get opened in a new tab rather than the workspace
