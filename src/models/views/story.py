@@ -245,6 +245,36 @@ class Story:
             await asyncio.sleep(0.1)    # Wait for tab change animation (100ms)
             self.visible_widgets = remaining
 
+    async def move_widget(self, widget_id: str, new_directory: str="") -> bool:
+        '''Moves a widget to a new directory.'''
+
+        # Grab the widget
+        widget = self.get_widget_by_id(widget_id)
+        if not widget:
+            return False
+
+        # Set the new directory and sanitize it
+        if not new_directory:
+            new_directory = self.get_content_directory_path()
+        new_directory = str(new_directory).strip()
+        if not new_directory:
+            return False
+
+        # Check no widget exists with same title in the new directory
+        for w in self.widgets.values():
+            if w.get_file_path() == os.path.join(new_directory, get_filename(widget.title, widget.tag)):
+                ft.context.page.show_dialog(shad.Toast(f"A widget with the same title already exists in the target directory.", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
+
+        # Delete the old one
+        if await delete_file(widget.get_file_path()):
+            widget.directory_path = new_directory
+            await widget.save_file()
+            self.notify()
+            return True
+        return False
+        
+
         
     # Called when deleting a folder/folder from our story
     def delete_folder(self, full_path: str):
@@ -702,7 +732,8 @@ class Story:
 
         # Check if any widgets exist in that directory with matching tab and title
         for w in self.widgets.values():
-            if w.directory_path == widget.directory_path and get_filename(w.title, w.tag) == get_filename(new_title, widget.tag):
+            # Check no widget exists with same title in the new directory
+            if w.get_file_path() == os.path.join(widget.directory_path, get_filename(widget.title, widget.tag)):
                 ft.context.page.show_dialog(shad.Toast(f"A widget with the name '{new_title}' already exists in the current folder.", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
 

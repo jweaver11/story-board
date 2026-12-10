@@ -32,40 +32,37 @@ def TreeViewRail():
     
     
     # Called when a widget is dragged and dropped into this directory
-    def move_widget_file(e: ft.DragTargetEvent, new_directory: str):
-        ''' Moves our widgets or folders into this directory from wherever they were '''
+    async def accept_drag(e: ft.DragTargetEvent):
+        ''' Accepts a rail file or folder to move into the base content directory '''
+        from styles.rail_folder import RailFolder
 
         draggable = e.page.get_control(e.src_id)
         set_highlighting_rail(False)
 
-        # Import RailFolder here to avoid circular imports
-        from styles.rail_folder import RailFolder
 
-        # Check if the data is a RailFolder instance
-        if isinstance(draggable.data, RailFolder):
+        # Helper method to move a folder to a new directory
+        async def _move_folder_to_directory(folder, new_directory: str):
+            ''' Moves a folder and all its contents to a new directory '''
+            new_folder_path = os.path.join(new_directory, os.path.basename(folder.full_path))
+            try:
+                if await story.move_folder(folder.full_path, new_folder_path):
+                    story.tree_view_rail.reload_rail()
+            except (OSError, ValueError) as ex:
+                page.show_dialog(shad.Toast(f"Error moving folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
+        
+        # If its a folder, run the move folder task
+        #if isinstance(draggable.data, RailFolder):
+            #print(draggable.data)
+            #return
             # Handle folder movement
-            page.run_task(_move_folder_to_directory, draggable.data, new_directory)
-            return
+            #page.run_task(_move_folder_to_directory, draggable.data, new_directory)
+            #return
 
-        # Otherwise treat as a widget (RailFile) - data contains the widget ID
-        widget = story.get_widget_by_id(draggable.data)
+        # Moving widgets
+        widget_id = draggable.data
+        await story.move_widget(widget_id)
 
-        if widget is None:
-            print("Error, file not found.")
-            return
-
-        page.run_task(widget.move_file, new_directory)
-
-    # Helper method to move a folder to a new directory
-    async def _move_folder_to_directory(folder, new_directory: str):
-        ''' Moves a folder and all its contents to a new directory '''
-
-        new_folder_path = os.path.join(new_directory, os.path.basename(folder.full_path))
-        try:
-            if await story.move_folder(folder.full_path, new_folder_path):
-                story.tree_view_rail.reload_rail()
-        except (OSError, ValueError) as ex:
-            page.show_dialog(shad.Toast(f"Error moving folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
+    
 
 
     # Called when new category button or menu option is clicked
@@ -399,7 +396,7 @@ def TreeViewRail():
             group="widgets", 
             on_will_accept=lambda: set_highlighting_rail(True), 
             on_leave=lambda: set_highlighting_rail(False),
-            on_accept=lambda e: move_widget_file(e, story.data.get('content_directory_path')),
+            on_accept=accept_drag,
             expand=True
         ),
     )

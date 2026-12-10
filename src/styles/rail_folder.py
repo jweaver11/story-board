@@ -148,10 +148,8 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
 
     show_cm, set_show_cm = ft.use_state(False)
 
-    show_new_item, set_show_new_item = ft.use_state(False)
 
     show_new_popover, set_show_new_popover = ft.use_state(False)
-    show_color_popover, set_show_color_popover = ft.use_state(False)
     hint_text, set_hint_text = ft.use_state("")
         
 
@@ -205,7 +203,6 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
         ''' Shows the textfield for creating new item. Requires what type of item (folder, chapter, note, etc.) '''
 
         set_show_new_popover(False)
-        set_show_color_popover(False)
         set_adding_new_item(True)
         
 
@@ -284,36 +281,6 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
         )
 
         ft.context.page.show_dialog(dlg)
-
-
-    def _get_color_options() -> list[ft.Control]:
-        ''' Returns a list of all available colors for icon changing '''
-
-        # Called when a color option is clicked on popup menu to change icon color
-        async def _change_icon_color(e):
-            ''' Passes in our kwargs to the widget, and applies the updates '''
-            color = e.control.data  
-
-            # Change the data
-            await story.update_folder_data(folder_path, 'color', color)
-            
-            # Change our icon to match, apply the update
-            #story.tree_view_rail.reload_rail()
-
-        # List for our colors when formatted
-        color_controls = [] 
-
-        # Create our controls for our color options
-        for color in colors:
-            color_controls.append(
-                shad.MenuItem(
-                    content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                    on_click=_change_icon_color, close_on_click=True, data=color,
-                    expand=True
-                )
-            )
-
-        return color_controls
        
     
     # Called when the delete button is clicked in the menu options

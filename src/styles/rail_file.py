@@ -113,6 +113,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
         on_tap=show_widget,
         data=widget.id,
         mouse_cursor = ft.MouseCursor.CLICK,
+        expand=True,
         content=ft.Draggable( 
             group="widgets",
             data=widget.id,
