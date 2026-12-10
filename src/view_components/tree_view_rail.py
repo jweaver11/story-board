@@ -376,7 +376,6 @@ def TreeViewRail():
             sort_method=settings.rail_sort_method,
             story=story,
             directory=story.get_content_directory_path(),
-            show_widget=story.show_widget,
             in_base_directory=True,
         ),
         dependencies=[settings.rail_sort_method, story.widgets.keys()]

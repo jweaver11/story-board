@@ -51,16 +51,16 @@ class Widget:
     def __setattr__(self, name, value):
         # super() here resolves to object (ft.observable copies this method into a mixed class), so call Observable explicitly to notify subscribers
         ft.Observable.__setattr__(self, name, value)
-        if name != "dirty":
+        if name != "dirty" and not name.startswith("_"):
             self.dirty = True
 
 
     # Writes our current data to the correct json file if we are dirty
-    async def save_file(self):
+    async def save_file(self) -> bool:
         if self.dirty:
             print("Saving widget to file: ", self.title)
 
-            file_path = os.path.join(self.directory_path, get_filename(self.title, self.tag))
+            file_path = self.get_file_path()
 
             try:
                 os.makedirs(self.directory_path, exist_ok=True)     # Make sure directory exists still
@@ -81,26 +81,13 @@ class Widget:
                 
             except Exception as e:
                 print(f"Error saving widget {self.title} to file: {e}")
-                
+                return False
 
-    
+        return True
 
-    async def rename(self, new_name: str):
-        # Called when submitting our textfield.
-        ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''   
-        ft.context.page.pop_dialog()
-        story = ft.use_context(StoryContext)
+    def get_file_path(self) -> str:
+        return os.path.join(self.directory_path, get_filename(self.title, self.tag))
 
-        # Check no widgets of that type and directory path with the new name exist
-        for widget in story.widgets.values():
-            if widget.get_filename() == self.get_filename(test_title=new_name):
-                ft.context.page.show_dialog(shad.Toast(f"A widget with the name '{new_name}' already exists in the current folder.", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
-        
-        # If we delete the old file successfully, update the title and save to new file
-        if await delete_file(self.get_filename()):
-            self.title = new_name
-            await self.save_file()  # Force a file save to its new home straight away
         
     def is_name_free(self, title: str, directory: str) -> bool:
         ''' True if no other widget with our tag and this safe title lives in the directory (same filename). Shows a toast if not '''
@@ -128,35 +115,6 @@ class Widget:
                 #if self.data.get('tag', '') == "canvas_board":
                     #self.canvases_list.clear()  # Remove stale canvas references
             await self.story.workspace.remove_widget_from_workspace(self)
-    
-    
-    # Called when the delete button is clicked in the menu options
-    def delete_clicked(self, e=None):
-        ''' Deletes this file from the story '''
-
-        async def _delete_confirmed(_=None):
-            ''' Deletes the widget after confirmation '''
-            
-            if await self.delete_file():
-                self.story.widgets.pop(self.data.get('id', ''), None)   # Remove ourselves from the story's widgets
-                
-            self.story.tree_view_rail.reload_rail()    # Reload the rail to reflect the deletion
-
-            if self.data.get('id') in self.story.data.get('visible_widgets', []):
-                await self.story.workspace.remove_widget_from_workspace(self)  # Remove ourselves from the workspace if we were visible
-
-            ft.context.page.pop_dialog()
-
-        # Append an overlay to confirm the deletion
-        dlg = shad.Dialog(
-            title=f"Are you sure you want to delete {self.data.get('title', '')} forever? This cannot be undone!",
-            actions=[
-                shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                shad.Button(f"Delete '{self.data.get('title', '')}'", on_click=_delete_confirmed, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
-            ]
-        )
-
-        ft.context.page.show_dialog(dlg)
         
 
     async def handle_export(self) -> bytes:
@@ -240,30 +198,38 @@ def Sidebar(widget: Widget, width: int=None, ctrls: list=[]):
         widget.add_note(label=e.control.value)
         await asyncio.sleep(0.05)
         await sidebar_column_ref.current.scroll_to(offset=-1, duration=200)
-        
-    
-
 
     # Hide tf and show button
     def handle_new_note_blur(e=None):
         set_adding_note(False)
         set_new_note_value("")
 
-    
+    #async def rename(e=None):
+        #await rename_widget(widget.id, edit_title_tf_ref.current.value)
+
     adding_note, set_adding_note = ft.use_state(False)
     new_note_value, set_new_note_value = ft.use_state("")
 
     # Refs
     new_note_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
     sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
+    #edit_title_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
     
     # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
     sidebar_header = ft.Row(
         spacing=0,
         controls=[
-            SidebarTitleTextField(
+            #SidebarTitleTextField(
+                #value=widget.title,
+                #on_blur=rename, 
+                #ref=edit_title_tf_ref,
+                #disabled=True
+            #),
+            ft.Text(
                 value=widget.title,
-                on_blur=lambda e: widget.__setattr__("title", e.control.value), 
+                style=ft.TextStyle(weight=ft.FontWeight.W_600, size=24),
+                expand=True,
+                overflow=ft.TextOverflow.ELLIPSIS
             )
         ]
     )
@@ -274,7 +240,7 @@ def Sidebar(widget: Widget, width: int=None, ctrls: list=[]):
 
     # The label for Notes with a new note button and textfield
     sidebar_notes_label = ft.Row([
-        ft.Text("Notes", style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=16), selectable=True),
+        ft.Text("Notes", style=ft.TextStyle(weight=ft.FontWeight.W_500, size=16)),
         ft.IconButton(
             ft.Icons.NEW_LABEL_OUTLINED, ft.Colors.PRIMARY, 
             tooltip="Add Note",
@@ -353,9 +319,6 @@ def Description(widget: Widget, **kwargs):
 def WidgetView(widget: Widget, content: ft.Control, **kwargs):
     return ft.Container(
         content=content,
-        #padding=kwargs.get('padding', 10),
-        #on_size_change=widget.track_size,
-        #size_change_interval=50,
         **kwargs
     )
 
@@ -369,45 +332,3 @@ def WidgetView(widget: Widget, content: ft.Control, **kwargs):
     #ft.use_effect()     # Run side functions when component mounts
 
 
-@ft.component
-def ColorPopover(widget: Widget, icon_color: str='', set_color: callable=None):
-
-    def get_color_options() -> list[ft.Control]:
-        ''' Returns a list of all available colors for icon changing '''
-
-        def handle_set_color(e: ft.Event[shad.MenuItem]):
-            set_open(False) # Close the popover when a color is selected
-            if not set_color:
-                widget.__setattr__('color', e.control.data) # Default to change the widgets color
-            else:
-                set_color(e.control.data)   # Run the provided set_color callback if available
-
-        # List for our colors when formatted
-        color_controls = [] 
-
-        # Create our controls for our color options
-        for color in colors:
-            color_controls.append(
-                shad.MenuItem(
-                    content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                    on_click=handle_set_color, 
-                    data=color,
-                )
-            )
-
-        return color_controls
-
-    open, set_open = ft.use_state(False)
-
-    return shad.Popover(
-        shad.MenuItem(
-            leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, icon_color if icon_color else widget.color, size=20),
-            content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            trailing=ft.Icons.ARROW_RIGHT,
-            on_click=lambda: set_open(not open),
-            close_on_click=False,
-        ),
-        ft.Column(get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-        open=open,
-        on_dismiss=lambda: set_open(False)
-    )

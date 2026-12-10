@@ -44,7 +44,6 @@ def load_directory_controls(
     sort_method: str,
     story: Story,                                         # Story reference for any story related data
     directory: str,                                       # The directory to load data from
-    show_widget: callable,                                  # Function to call when a widget is clicked
     in_base_directory: bool=False                           # Optional column to add to if this is the top most call with no parent expansion tile
 ) -> list[ft.Control]:
     
@@ -119,7 +118,7 @@ def load_directory_controls(
             if widget:
 
                 # Create the file item
-                file = RailFile(widget, show_widget)       
+                file = RailFile(widget, story.show_widget, story.rename_widget, story.delete_widget)       
 
                 sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
                 file.data = sort_data

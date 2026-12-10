@@ -1,12 +1,13 @@
 ''' Class for the Notes widget. Displays as its own tab for easy access to pinning '''
 
 import flet as ft
-from models.widget import Widget, ColorPopover, WidgetView
+from models.widget import Widget, WidgetView
 import asyncio
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 import math
 from dataclasses import dataclass, field
+from styles.popovers import ColorPopover
 
 CARD_SIZES = ("Small", "Medium", "Large")
 

@@ -182,9 +182,9 @@ class Canvas(Widget):
                     await self.save_canvas(canvas)
                 except RuntimeError as e:
                     print(f"Error saving layer {layer.get('name', '')}: {e}")
-                    return
+                    return False
                 self.needs_file_write = True    # Mark our widget as dirty if we saved anything
-        await super().save_file()   
+        return await super().save_file()
 
 
     async def hide_widget(self, e=None):

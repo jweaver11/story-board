@@ -20,6 +20,7 @@ from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, 
 from dataclasses import dataclass, field, fields, asdict
 from contexts.contexts import AppContext, SettingsContext
 from utils.delete_file import delete_file
+from utils.check_unique import get_filename
 
 @ft.observable
 @dataclass
@@ -189,16 +190,18 @@ class Story:
         ''' Deletes a widget from our story '''
 
         if widget_id not in self.widgets:
+            print("Couldnt find widget in the story")
             return
 
         widget = self.widgets.get(widget_id)
         if not widget:
+            print("Error finding widget")
             return
 
-        if await self.delete_file(widget.get_filename()):
-            widget = self.widgets.pop(widget_id, None)
-        if widget_id in self.visible_widgets:
-            self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
+        if await delete_file(widget.get_file_path()):
+            self.widgets.pop(widget_id, None)
+            if widget_id in self.visible_widgets:
+                self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
 
     # Called to show the widget in the workspace
     async def show_widget(self, e: ft.Event[ft.Control]):
@@ -685,6 +688,29 @@ class Story:
 
         return widget
 
+    async def rename_widget(self, widget_id: str, new_title: str):
+        widget = self.widgets.get(widget_id)
+        if not widget:
+            print("Error: Widget not found")
+            return
+
+        # Sanitize the new title to ensure it is safe for use as a filename
+        new_title = sanitize(new_title)
+        if not new_title:
+            ft.context.page.show_dialog(shad.Toast(f"Title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
+            return
+
+        # Check if any widgets exist in that directory with matching tab and title
+        for w in self.widgets.values():
+            if w.directory_path == widget.directory_path and get_filename(w.title, w.tag) == get_filename(new_title, widget.tag):
+                ft.context.page.show_dialog(shad.Toast(f"A widget with the name '{new_title}' already exists in the current folder.", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
+
+        # Delete old file, update the title and it will save to its new filename
+        await delete_file(widget.get_file_path())
+        widget.title = new_title
+        await widget.save_file()
+        
 
 @ft.component
 def StoryView(story: Story) -> ft.View:
@@ -693,16 +719,11 @@ def StoryView(story: Story) -> ft.View:
     from view_components.tree_view_rail import TreeViewRail
     from view_components.workspace import Workspace
 
-
     print("StoryView")
 
     page = ft.context.page
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
-
-    
-    
-
 
     # Set our specific event to detect keyboard events for the story
     page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title

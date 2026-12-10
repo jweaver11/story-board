@@ -1,5 +1,6 @@
 import flet as ft
-from models.widget import Widget, ColorPopover
+from models.widget import Widget
+from styles.popovers import ColorPopover
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 from styles.icons import all_icons
@@ -16,6 +17,23 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
     def get_menu_options() -> list[ft.Control]:
         ''' Pops open a column of the menu options for this tree view item'''
 
+        async def delete_clicked(e=None):
+            async def delete_confirmed(_=None):
+                ''' Deletes the widget after confirmation '''
+                ft.context.page.pop_dialog()
+                await delete_widget(widget.id)
+
+            # Append an overlay to confirm the deletion
+            dlg = shad.Dialog(
+                title=f"Are you sure you want to delete {widget.title} forever? This cannot be undone!",
+                actions=[
+                    shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                    shad.Button(f"Delete", on_click=delete_confirmed, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
+                ]
+            )
+
+            ft.context.page.show_dialog(dlg)
+
         return [
             ft.Row([ft.Text(f"{widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             ColorPopover(widget),
@@ -28,7 +46,8 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), content="Delete", 
-                on_click=widget.delete_clicked, close_on_click=True, 
+                close_on_click=True, 
+                on_click=delete_clicked, 
             ),   
         ]
 
@@ -38,7 +57,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
 
     async def rename(e=None):
         set_renaming(True)
-        await widget.submit_rename(new_name=edit_title_tf.value)
+        await rename_widget(widget.id, edit_title_tf_ref.current.value)
 
     # State variables
     highlighting, set_highlighting = ft.use_state(False)    # If we're highlighting this rail file
@@ -63,10 +82,13 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
         
     leading_control = ft.Icon(icon, color=icon_color, margin=ft.Margin.only(left=6))
 
+    edit_title_tf_ref = ft.use_ref(ft.Ref(ft.TextField))
+
     edit_title_tf = ft.TextField(
         value=widget.title,
         expand=True,
         autofocus=True, 
+        ref=edit_title_tf_ref,
         visible=renaming, 
         on_blur=lambda: set_renaming(False),
         on_submit=rename,
