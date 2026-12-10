@@ -270,8 +270,8 @@ def AppearanceView(app, settings: Settings, story: Story=None) -> ft.Control:
 
         # Set settings and page themes
         settings.theme_color = new_color
-        page.theme.color_scheme_seed = new_color
-        page.dark_theme.color_scheme_seed = new_color
+        page.theme = ft.Theme(color_scheme_seed=settings.theme_color)  
+        page.dark_theme = ft.Theme(color_scheme_seed=settings.theme_color) 
 
     # Called when theme switch is changed. Switches from dark to light theme, or reverse
     def toggle_theme(e: ft.Event[ft.Container]):
