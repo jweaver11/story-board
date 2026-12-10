@@ -43,7 +43,7 @@ class Settings:
     page_top: int = 0
     theme_mode: str = "dark"
     theme_color: str = "#A0CAFD"
-    dlg_category: str = "Appearance"
+    dlg_category: int = 0
 
     # UI settings for story and tree view rail
     tree_view_rail_width: int = 250
@@ -132,186 +132,52 @@ class Settings:
 
 
 @ft.component
-def SettingsTitle(settings: Settings):
-    pass
-
-@ft.component
-def SettingsBody(app, settings: Settings, page: ft.Page, story: Story=None):
-    return ft.Container(
-        expand=True, 
-        padding=ft.Padding.only(left=20, right=20),
-        width=1000,
-        content=SETTINGS_CATEGORIES_BODIES.get(settings.dlg_category, AppearanceView)(app, settings, page, story)        # Default to appearance settings when settings are first opened
-    )
-
-# Called when appearance settings folder is selected
-@ft.component
-def AppearanceView(app, settings: Settings, page: ft.Page, story: Story=None) -> ft.Container:
-    ''' Contains toggle for theme mode, and color scheme dropdown '''
-    
-    # Called when a dropdown option is selected. Saves our choice, and applies it to the page
-    async def _set_theme_color(e: ft.Event[ft.Dropdown]):
-        ''' Saves our color scheme choice and applies it to the page '''
-
-        # Save our color scheme choice to our objects data
-        new_color_key = e.control.value.lower()
-        new_color = theme_colors.get(new_color_key, "#A0CAFD")  # Default to blue if not found
-        settings.theme_color = new_color
-        
-        # Applies this theme to our page, for both dark and light themes
-        page.theme.color_scheme_seed = new_color
-        page.dark_theme.color_scheme_seed = new_color
-
-        # Save the updated settings to the JSON file and update the page
-        #page.update()
-
-    # Called when theme switch is changed. Switches from dark to light theme, or reverse
-    def _toggle_theme(e):
-        ''' Changes our settings theme data from dark to light or reverse '''
-
-        new_theme_mode = e.control.data   # Grabs the theme mode this button represents
-
-        if new_theme_mode == page.theme_mode:
-            return   # No need to change anything if we're already on this theme
-        
-        else:
-            if new_theme_mode == "dark":
-                e.control.border = ft.Border.all(2, ft.Colors.PRIMARY)
-                light_theme_button.border = ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT)
-            else:
-                e.control.border = ft.Border.all(2, ft.Colors.PRIMARY)
-                dark_theme_button.border = ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT)
-
-        #update_data(**{'page': {'theme_mode': new_theme_mode}})
-        page.theme_mode = new_theme_mode
-        page.update()
-
-    def _set_default_folder_color(e: ft.Event[ft.Dropdown]):
-        ''' Sets the default color for new categories '''
-
-        new_color = e.control.value    # Grabs the new color selected   
-
-        #update_data(**{'story': {'default_folder_color': new_color}})
-
-    # Button that changes the theme from dark or light when clicked
-    light_theme_button = ft.Container(
-        content=ft.Icon(ft.Icons.LIGHT_MODE, color=ft.Colors.YELLOW_700), height=100, width=100, border_radius=10, data="light",
-        #border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if data.theme_mode == "dark" else ft.Border.all(2, ft.Colors.PRIMARY), 
-        bgcolor=ft.Colors.WHITE, on_click=_toggle_theme, tooltip="Set light mode", ink=True
-    )
-    dark_theme_button = ft.Container(
-        content=ft.Icon(ft.Icons.DARK_MODE, color=ft.Colors.WHITE), height=100, width=100, border_radius=10, data="dark",
-        #border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if data.theme_mode == "light" else ft.Border.all(2, ft.Colors.PRIMARY), 
-        bgcolor=ft.Colors.BLACK, on_click=_toggle_theme, tooltip="Set dark mode", ink=True
-    )
-    # Dropdown so app can change their color scheme
-    theme_color_dropdown = shad.Select(
-        #label="Theme Color", description="Select the primary color scheme for the app",
-        options=[
-            shad.SelectOption(
-                value=color, text=name.capitalize()
-            ) for name, color in theme_colors.items()
-        ],
-        on_change=_set_theme_color,
-        #value=data.theme_color,
-    )
-
-    folder_color_dropdown = shad.Select(
-        #label="Default Folder Color", description="Select the default color for new folders",
-        options=[
-            shad.SelectOption(
-                value=color, text=color.capitalize()
-            ) for color in colors
-        ],
-        on_change=_set_default_folder_color,
-        #value=data.default_folder_color,
-    )
-    
-    
-    # Sets our widgets content. May need a 'reload_widget' method later, but for now this works
-    content=ft.Column([
-
-        ft.Text("Theme Mode", theme_style=ft.TextThemeStyle.HEADLINE_SMALL),     # Theme headline
-
-        ft.Row([light_theme_button, dark_theme_button], spacing=20),
-        
-        ft.Row([
-            Card("Theme Color", "Select the primary theme color", theme_color_dropdown),      # Change theme primary color dropdown   
-            Card("Default Folder Color", "Select the default color for new folders", folder_color_dropdown),      # Change theme primary color dropdown   
-        ]),  
-
-
-        Card(
-            "Show Drawing Controls",
-            description="Show or hide the drawing controls on the left side of the page. Turn off if you never plan on drawing",
-            content=shad.Switch(
-                #label="Show Drawing Controls", #margin=ft.Margin.only(top=10),
-                #value=data.show_canvas_rail, 
-                #on_change=lambda e: update_data(**{'story': {'show_canvas_rail': e.control.value}}),
-                sublabel="Show or hide the drawing controls on the left side of the page. Turn off if you never plan on drawing",
-            ),
-            visible=False
-        )
-
-    ], expand=True, spacing=20)
-
-    return content
-
-
-# The dialog for settings
-def settings_dlg(app, settings: Settings, page: ft.Page, set_show: callable, story: Story=None) -> ft.AlertDialog:
-    ''' Returns our settings dialog '''
- 
-
-    def settings_category_changed(e=None):
-        selected_index = nav_rail.selected_index
-        if selected_index == 0:
-            settings_title.value = "Appearance Settings"
-            settings_description.value = "Settings to change the interface visibility and comfort"
-            #body_container.content = AppearanceView()
-        elif selected_index == 1:
-            settings_title.value = "Widget Settings"
-            settings_description.value = "Default Settings for new widgets across all your stories."
-            #body_container.content = WidgetView()
-        elif selected_index == 2:
-            settings_title.value = "Template Settings"
-            settings_description.value = "Edit your your templates here for new widgets"
-            #body_container.content = TemplateView()
-        elif selected_index == 3:
-            settings_title.value = "Resource Settings"
-            settings_description.value = "Resources about StoryBoard and access to our Discord server"
-            #body_container.content = ResourcesView()
-        elif selected_index == 4:
-            settings_title.value = "Cloud Settings"
-            settings_description.value = "Manage your cloud connection to Google Drive"
-            #body_container.content = CloudView()
-        else:
-            settings_title.value = "Appearance Settings"
-            settings_description.value = "Settings to change the interface visibility and comfort"
-            #body_container.content = AppearanceView()
-
-        # Apply the update
-        dlg.update()
-
-    
-
-    
-
-        
-
-
-    # Grab the data so we can manipulate it easier
-    #data = settings
+def SettingsTitle(dlg_category: str, set_show: callable):
 
     # Title and description other sections manipulate values of 
     settings_title = ft.Text("Appearance Settings", theme_style=ft.TextThemeStyle.HEADLINE_LARGE, expand=True, weight=ft.FontWeight.W_600)
     settings_description = ft.Text("Settings to change the interface visibility and comfort", theme_style=ft.TextThemeStyle.BODY_MEDIUM, weight=ft.FontWeight.W_500, color=ft.Colors.ON_SURFACE_VARIANT)
 
+    if dlg_category == 0:
+        settings_title.value = "Appearance Settings"
+        settings_description.value = "Settings to change the interface visibility and comfort"
+    elif dlg_category == 1:
+        settings_title.value = "Widget Settings"
+        settings_description.value = "Default Settings for new widgets across all your stories."
+    elif dlg_category == 2:
+        settings_title.value = "Template Settings"
+        settings_description.value = "Edit your your templates here for new widgets"
+    elif dlg_category == 3:
+        settings_title.value = "Resource Settings"
+        settings_description.value = "Resources about StoryBoard and access to our Discord server"
+    elif dlg_category == 4:
+        settings_title.value = "Cloud Settings"
+        settings_description.value = "Manage your cloud connection to Google Drive"
+    else:
+        settings_title.value = "Appearance Settings"
+        settings_description.value = "Settings to change the interface visibility and comfort"
+
+    return ft.Column([
+        ft.Row([
+            settings_title,
+            ft.IconButton(
+                ft.Icons.CLOSE_OUTLINED, on_click=lambda: set_show(False), 
+                scale=1.5, icon_color=ft.Colors.ON_SURFACE_VARIANT,
+                mouse_cursor="click", tooltip="Close Settings"
+            )
+        ]),
+        settings_description,
+        ft.Divider(thickness=2, height=22),
+    ], tight=True,)
+
+@ft.component
+def SettingsBody(app, settings: Settings, page: ft.Page, story: Story=None):
+
     # Set the rail we use for different settings categories
     nav_rail = ft.NavigationRail(
-        selected_index=0,
+        selected_index=settings.dlg_category,
         bgcolor="transparent",
-        on_change=settings_category_changed,
+        on_change=lambda e: settings.__setattr__("dlg_category", int(e.control.selected_index)),
         label_type=ft.NavigationRailLabelType.ALL,
         destinations=[
             ft.NavigationRailDestination(
@@ -347,6 +213,8 @@ def settings_dlg(app, settings: Settings, page: ft.Page, set_show: callable, sto
         ],
     )
 
+    #data=settings
+
     nav_rail_container = ft.Container(
         bgcolor=ft.Colors.SURFACE,
         padding=ft.Padding.all(10),
@@ -354,44 +222,154 @@ def settings_dlg(app, settings: Settings, page: ft.Page, set_show: callable, sto
         content=nav_rail,
     )
 
-    dlg = ft.AlertDialog(
-        #title=SettingsTitle(settings),
-        title=ft.Text("TItle"),
-        #title=#ft.Column([
-            #ft.Row([
-                #settings_title,
-                #ft.IconButton(
-                    #ft.Icons.CLOSE_OUTLINED, on_click=lambda: page.pop_dialog(), 
-                    #scale=1.5, icon_color=ft.Colors.ON_SURFACE_VARIANT,
-                    #mouse_cursor="click", tooltip="Close Settings"
-                #)
-            #]),
-            #settings_description,
-            #ft.Divider(thickness=2, height=22),
-        #], tight=True,),
+    return ft.Row(
+        spacing=0,
+        expand=True,
+        controls=[
+            nav_rail_container,
+
+            # Body that switches view based on the selected settings category
+            ft.Container(
+                expand=True, 
+                padding=ft.Padding.only(left=20, right=20),
+                width=1000,
+                content=SETTINGS_VIEWS[settings.dlg_category](app, settings, story)        # Default to appearance settings when settings are first opened
+            )
+        ],
+    )
+# The dialog for settings
+def settings_dlg(app, settings: Settings, set_show: callable, story: Story=None) -> ft.AlertDialog:
+    ''' Returns our settings dialog '''
+
+    return ft.AlertDialog(
+        
+        title=SettingsTitle(settings.dlg_category, set_show),
+        content=SettingsBody(app, settings, story),
+        actions=[ft.Text(" ", opacity=0)], # Must have a fixed title, content, or action. Empty control here
+        
         #bgcolor=ft.Colors.SURFACE,
         content_padding=0,
         #title_padding=0,
         on_dismiss=lambda: set_show(False),
         expand=True,
         shape=ft.RoundedRectangleBorder(radius=10),
-        content=ft.Row(
-            spacing=0,
-            expand=True,
-            controls=[
-                nav_rail_container,
-                SettingsBody(app, settings, page, story)
-            ],
-        ),
     )
-    return dlg
+
+# Called when appearance settings folder is selected
+@ft.component
+def AppearanceView(app, settings: Settings, story: Story=None) -> ft.Control:
+    ''' Contains toggle for theme mode, and color scheme dropdown '''
+    
+    # Called when a dropdown option is selected. Saves our choice, and applies it to the page
+    async def _set_theme_color(e: ft.Event[ft.Dropdown]):
+        ''' Saves our color scheme choice and applies it to the page '''
+
+        # Save our color scheme choice to our objects data
+        new_color_key = e.control.value.lower()
+        new_color = theme_colors.get(new_color_key, "#A0CAFD")  # Default to blue if not found
+        settings.theme_color = new_color
+        
+        # Applies this theme to our page, for both dark and light themes
+        page.theme.color_scheme_seed = new_color
+        page.dark_theme.color_scheme_seed = new_color
+
+    # Called when theme switch is changed. Switches from dark to light theme, or reverse
+    def _toggle_theme(e):
+        ''' Changes our settings theme data from dark to light or reverse '''
+
+        new_theme_mode = e.control.data   # Grabs the theme mode this button represents
+
+        if new_theme_mode == page.theme_mode:
+            return   # No need to change anything if we're already on this theme
+        
+        else:
+            if new_theme_mode == "dark":
+                e.control.border = ft.Border.all(2, ft.Colors.PRIMARY)
+                light_theme_button.border = ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT)
+            else:
+                e.control.border = ft.Border.all(2, ft.Colors.PRIMARY)
+                dark_theme_button.border = ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT)
+
+        #update_data(**{'page': {'theme_mode': new_theme_mode}})
+        page.theme_mode = new_theme_mode
+        page.update()
+
+    def _set_default_folder_color(e: ft.Event[ft.Dropdown]):
+        ''' Sets the default color for new categories '''
+
+        new_color = e.control.value    # Grabs the new color selected   
+
+        #update_data(**{'story': {'default_folder_color': new_color}})
+
+    page = ft.context.page
+
+    # Button that changes the theme from dark or light when clicked
+    light_theme_button = ft.Container(
+        content=ft.Icon(ft.Icons.LIGHT_MODE, color=ft.Colors.YELLOW_700), height=100, width=100, border_radius=10, data="light",
+        border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if page.theme_mode == "dark" else ft.Border.all(2, ft.Colors.PRIMARY), 
+        bgcolor=ft.Colors.WHITE, on_click=_toggle_theme, tooltip="Set light mode", ink=True
+    )
+    dark_theme_button = ft.Container(
+        content=ft.Icon(ft.Icons.DARK_MODE, color=ft.Colors.WHITE), height=100, width=100, border_radius=10, data="dark",
+        border=ft.Border.all(2, ft.Colors.ON_SURFACE_VARIANT) if page.theme_mode == "light" else ft.Border.all(2, ft.Colors.PRIMARY), 
+        bgcolor=ft.Colors.BLACK, on_click=_toggle_theme, tooltip="Set dark mode", ink=True
+    )
+    # Dropdown so app can change their color scheme
+    theme_color_dropdown = shad.Select(
+        #label="Theme Color", description="Select the primary color scheme for the app",
+        options=[
+            shad.SelectOption(
+                value=color, text=name.capitalize()
+            ) for name, color in theme_colors.items()
+        ],
+        on_change=_set_theme_color,
+        value=page.theme.color_scheme,
+    )
+
+    folder_color_dropdown = shad.Select(
+        #label="Default Folder Color", description="Select the default color for new folders",
+        options=[
+            shad.SelectOption(
+                value=color, text=color.capitalize()
+            ) for color in colors
+        ],
+        on_change=_set_default_folder_color,
+        value=settings.default_folder_color,
+    )
+    
+    
+    # Sets our widgets content. May need a 'reload_widget' method later, but for now this works
+    return ft.Column([
+
+        ft.Text("Theme Mode", theme_style=ft.TextThemeStyle.HEADLINE_SMALL),     # Theme headline
+
+        #ft.Row([light_theme_button, dark_theme_button], spacing=20),
+        
+        ft.Row([
+            #Card("Theme Color", "Select the primary theme color", theme_color_dropdown),      # Change theme primary color dropdown   
+            Card("Default Folder Color", "Select the default color for new folders", folder_color_dropdown),      # Change theme primary color dropdown   
+        ]),  
+
+
+        Card(
+            "Show Drawing Controls",
+            description="Show or hide the drawing controls on the left side of the page. Turn off if you never plan on drawing",
+            content=shad.Switch(
+                #label="Show Drawing Controls", #margin=ft.Margin.only(top=10),
+                #value=data.show_canvas_rail, 
+                #on_change=lambda e: update_data(**{'story': {'show_canvas_rail': e.control.value}}),
+                sublabel="Show or hide the drawing controls on the left side of the page. Turn off if you never plan on drawing",
+            ),
+            visible=False
+        )
+
+    ], expand=True, spacing=20)
 
 
 # Called when app settings category is selected
-def WidgetView() -> ft.Container:
+def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
     ''' Loads our widget settings view '''   
-    return      
-    #nonlocal data
+    return ft.Text("Widget View")
 
     # Sets the color in data for each widget upon a change
     def set_default_widget_color(e: ft.Event[shad.Select]):
@@ -699,9 +677,8 @@ def WidgetView() -> ft.Container:
         ]
     )
 
-def TemplateView():
-    return
-    nonlocal data
+def TemplateView(app, settings: Settings, story: Story=None):
+    return ft.Text("Template View")
         
 
     # Refreshes our editor after changes are made so the UI reflects the latest template settings.
@@ -1147,9 +1124,9 @@ def TemplateView():
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
     )
         
-def ResourcesView():
+def ResourcesView(app, settings: Settings, story: Story=None):
     ''' Loads our resources settings view '''
-    return
+    return ft.Text("Resources View")
 
     async def _run_tutorial(e=None):
         await page.push_route("/tutorial")
@@ -1273,8 +1250,9 @@ def ResourcesView():
         
     ], spacing=20, scroll=ft.ScrollMode.AUTO, expand=True, alignment=ft.MainAxisAlignment.START,)
 
-def CloudView():
-    return
+def CloudView(app, settings: Settings, story: Story=None):
+    return ft.Text("Cloud View")
+
     from utils import google_drive
 
     
@@ -1449,19 +1427,10 @@ def CloudView():
         
     ], alignment=ft.MainAxisAlignment.START, expand=True, spacing=0)
 
-SETTINGS_CATEGORIES = ("Appearance", "Widget", "Template", "Resource", "Cloud")
 
-SETTINGS_CATEGORIES_BODIES = {
-    "Appearance": AppearanceView,
-    #"Widget": WidgetView,
-    #"Template": TemplateView,
-    #"Resource": ResourcesView,
-    #"Cloud": CloudView
-}
+# Grab a view based on the category
+SETTINGS_VIEWS = (AppearanceView, WidgetView, TemplateView, ResourcesView, CloudView)
 
-SETTINGS_CATEGORIES_DESCRIPTIONS = {
-
-}
 
 # Standard styling for most text fields we use
 @ft.control

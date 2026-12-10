@@ -291,7 +291,7 @@ def MenuBar():
 
     # Build the settings dialog
     show_settings_dlg, set_show_settings_dlg = ft.use_state(False)
-    ft.use_dialog(settings_dlg(app, settings, page, set_show_settings_dlg, story) if show_settings_dlg else None)
+    ft.use_dialog(settings_dlg(app, settings, set_show_settings_dlg, story) if show_settings_dlg else None)
 
     async def handle_settings_clicked(e=None):
         ''' Goes to the settings page '''
