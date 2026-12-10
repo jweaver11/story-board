@@ -22,6 +22,7 @@ from styles.tooltip import Tooltip
 from contexts.settings import show_settings
 from styles.highlight_button import HighlightButton
 from utils.check_unique import check_story_unique
+from typing import Callable, Optional, cast
 
 
 @ft.component
@@ -288,12 +289,29 @@ def MenuBar():
         # Open our dialog in the overlay
         ft.context.page.show_dialog(dlg)
 
+    # ---------- REUSABLE DIALOG HOOK ----------
+    def use_dialog(dialog_factory: Callable[[], ft.AlertDialog]) -> Callable[[], None]:
+        dlg_ref = ft.use_ref(cast(Optional[ft.AlertDialog], None))
+
+        if dlg_ref.current is None:
+            dlg_ref.current = dialog_factory()
+
+        def open_dialog():
+            if dlg_ref.current:
+                ft.context.page.show_dialog(dlg_ref.current)
+
+        return open_dialog
+
     async def handle_settings_clicked(e=None):
         ''' Goes to the settings page '''
         if page.route == "/tutorial":
             return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
-        page.show_dialog(show_settings(settings, app, page, story))
+        open_user_dialog = use_dialog(
+            lambda: show_settings(app, settings, page, story)
+        )
+
+        page.show_dialog()
     
     async def handle_delete_story(e=None):
         if page.route == "/tutorial":
