@@ -144,7 +144,7 @@ class Template(Widget):
 
 # Returns a control for an image in the gallery
 @ft.component
-def Image(idx: int, src: str, set_image: callable, clear_image: callable):
+def Image(idx: int, src: str, set_image: callable, clear_image: callable, is_thumbnail: bool=False):
     ''' Returns a standardized control to set or clear an image, with the first one being the thumbnail image '''
 
     # Options when setting the image of a widget. Either upload, set a canvas, or clear image
@@ -193,7 +193,8 @@ def Image(idx: int, src: str, set_image: callable, clear_image: callable):
                     gapless_playback=True,
                     width=IMAGES_SIZE + IMAGES_SPACING if idx == 0 else IMAGES_SIZE / 2,
                     height=IMAGES_SIZE + IMAGES_SPACING if idx == 0 else IMAGES_SIZE / 2,
-                    fit=ft.BoxFit.CONTAIN,
+                    #fit=ft.BoxFit.COVER if is_thumbnail else ft.BoxFit.CONTAIN,
+                    fit=ft.BoxFit.COVER,
                 ) if src else ft.Icon(
                     ft.Icons.IMAGE_OUTLINED, 
                     ft.Colors.PRIMARY, 
@@ -202,10 +203,12 @@ def Image(idx: int, src: str, set_image: callable, clear_image: callable):
                 clip_behavior=ft.ClipBehavior.ANTI_ALIAS, border_radius=8,
                 width=IMAGES_SIZE + IMAGES_SPACING if idx == 0 else IMAGES_SIZE / 2,
                 height=IMAGES_SIZE + IMAGES_SPACING if idx == 0 else IMAGES_SIZE / 2,
-                bgcolor=ft.Colors.SURFACE_CONTAINER_LOW if highlighting else ft.Colors.SURFACE
+                bgcolor=ft.Colors.SURFACE_CONTAINER_LOW if highlighting else ft.Colors.SURFACE,
+                #shape=ft.BoxShape.CIRCLE if is_thumbnail else ft.BoxShape.RECTANGLE
             ), 
             on_enter=lambda: set_highlighting(True), on_exit=lambda: set_highlighting(False), 
             mouse_cursor=ft.MouseCursor.CLICK,
+            
         ), 
         set_image_options(idx),
         open_on_tap=True,
@@ -510,7 +513,7 @@ def TemplateView(template: Template):
 
     for idx, image in enumerate(template.images):
         if idx == 0:
-            thumbnail.content = Image(idx, image, template.set_image, template.clear_image)
+            thumbnail.content = Image(idx, image, template.set_image, template.clear_image, is_thumbnail=True)
         else:
             image_gallery.controls.append(Image(idx, image, template.set_image, template.clear_image))
 

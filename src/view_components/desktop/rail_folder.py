@@ -374,6 +374,7 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
         autofocus=True, dense=True,    
         ref=new_item_tf_ref,             
         capitalization=ft.TextCapitalization.SENTENCES,     # Capitalize sentences for names
+        bgcolor=ft.Colors.TRANSPARENT,
         visible=adding_new_item,                                      # Hidden by default
         text_style=ft.TextStyle(
             size=14,

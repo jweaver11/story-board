@@ -355,7 +355,8 @@ def TreeViewRail():
         hint_text=new_item_hint, 
         data=new_item_tag,                 # Hint text and data tag for logic  
         visible=new_item_visible,                      
-        autofocus=True, dense=True,                 
+        autofocus=True, dense=True,    
+        bgcolor=ft.Colors.TRANSPARENT,             
         capitalization=ft.TextCapitalization.SENTENCES,     # Capitalize sentences for names                          
         text_style=ft.TextStyle(
             size=14,
