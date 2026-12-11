@@ -608,7 +608,7 @@ class Story:
 
         return widget
 
-    async def rename_widget(self, widget_id: str, new_title: str):
+    async def rename_widget(self, widget_id: str, new_title: str) -> bool:
         widget = self.widgets.get(widget_id)
         if not widget:
             print("Error: Widget not found")
@@ -618,19 +618,20 @@ class Story:
         new_title = sanitize(new_title)
         if not new_title:
             ft.context.page.show_dialog(shad.Toast(f"Title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
-            return
+            return False
 
         # Check if any widgets exist in that directory with matching tab and title
         for w in self.widgets.values():
             # Check no widget exists with same title in the new directory
-            if w.get_file_path() == os.path.join(widget.directory_path, get_filename(widget.title, widget.tag)):
+            if w.get_file_path() == os.path.join(widget.directory_path, get_filename(new_title, widget.tag)):
                 ft.context.page.show_dialog(shad.Toast(f"A widget with the name '{new_title}' already exists in the current folder.", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
+                return False
 
         # Delete old file, update the title and it will save to its new filename
         await delete_file(widget.get_file_path())
         widget.title = new_title
         await widget.save_file()
+        return True
         
 
 @ft.component
