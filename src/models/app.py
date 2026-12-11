@@ -121,7 +121,7 @@ class App:
 
         ft.context.page.run_task(self.save_current_story)
 
-        story = Story(title, template=template)
+        story = Story(title=title, app=self, template=template)
         ft.context.page.run_task(story.save_file)  # Save it to data
         
         # Create a new story object and add it to our stories dict
@@ -150,7 +150,7 @@ def StoryRoute() -> ft.View:
 
     # Grab our app and create the story
     app: App = ft.use_context(AppContext)
-    story, _ = ft.use_state(app.stories.get(story_id))
+    story = app.stories.get(story_id)
 
     # See where the story exists in the apps dictionary, and return its view
     if story_id in app.stories:

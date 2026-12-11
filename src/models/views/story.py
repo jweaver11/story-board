@@ -45,6 +45,7 @@ class Folder:
 class Story:   
  
     title: str
+    app: any    # Reference to the app, since we need that context but its broken in some areas
     tag: str = "story"
     id: str = field(default_factory=lambda: str(uuid.uuid4()))  
     route: str = None
@@ -113,6 +114,7 @@ class Story:
                 folder_path: asdict(folder_data)
                 for folder_path, folder_data in self.folders.items()
             }
+            story_data['app'] = None
             
             # Save the data to the file (creates file if doesnt exist)
             with open(file_path, "w", encoding='utf-8') as f:   
@@ -299,6 +301,16 @@ class Story:
         if not new_directory:
             return False
 
+        # Google docs special
+        if widget.tag == "google_doc":
+            
+            result, error = await self.run_google_doc_cloud_action(widget, 'move', new_directory=new_directory)
+            if not result:
+                ft.context.page.pop_dialog()  # Close the moving dialog if there was an error
+                ft.context.page.show_dialog(shad.Toast(f"Error moving {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
+            
+            
         # Check no widget exists with same title in the new directory
         for w in self.widgets.values():
             if w.get_file_path() == os.path.join(new_directory, get_filename(widget.title, widget.tag)):
@@ -710,7 +722,7 @@ class Story:
                 widget.__setattr__('drive_file_id', document['id'])
                 widget.__setattr__('link', link)
                 widget.__setattr__('web_link', link)
-                await widget.save_file()
+                await widget.save_file()    # Makes sure we save with updated web link
                 return (True, "")
             case 'rename':
                 try:
@@ -736,6 +748,11 @@ class Story:
             case 'show':
                 return (webbrowser.open(widget.web_link), "")
             case 'move':
+                # Check we are connected and can move cloud first, then do it locally
+                if not self.app.is_cloud_authed():
+                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to move {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return (False, "Not authenticated to Google Drive")
+                ft.context.page.show_dialog(shad.Dialog(f"Moving {widget.title} in cloud...", modal=True, variant=shad.DialogVariant.ALERT))
                 try:
                     await asyncio.to_thread(
                         google_drive.move_doc,
@@ -746,6 +763,7 @@ class Story:
                 except (OSError, ValueError, google_drive.SecureStorageError,
                         RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
                     return (False, google_drive.describe_error(error))
+                ft.context.page.pop_dialog()  # Close the moving dialog if successful
                 return (True, "")
             case _:
                 return (False, "Invalid action")

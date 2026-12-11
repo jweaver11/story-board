@@ -293,7 +293,7 @@ def authenticate() -> bool:
 def _service():
     creds = _load_credentials()
     if creds is None:
-        raise PermissionError("Not authenticated with Google")
+        raise PermissionError("StoryBoard is not connected to Google Drive")
     return build("drive", "v3", credentials=creds, cache_discovery=False)
 
 
