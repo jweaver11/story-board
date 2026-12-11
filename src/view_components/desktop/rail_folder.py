@@ -13,7 +13,6 @@ from styles.tooltip import Tooltip
 from styles.buttons import PopupMenuButton, PopupMenuItem
 from styles.icons import all_icons, all_icons
 from styles.text_styles import ContextMenuTextStyle
-from contexts.contexts import StoryContext, SettingsContext
 
 
 @ft.component
@@ -163,12 +162,9 @@ def NewItemPopover(new_item_clicked: callable):
 
 # Expansion tile for all sub directories (folders) in a directory
 @ft.component
-def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callable, sort_method: str="alphabetical"):
+def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str, load_directory_controls: callable, sort_method: str="alphabetical"):
 
     print("RailFolder")
-        
-    story: Story = ft.use_context(StoryContext)
-    settings = ft.use_context(SettingsContext)
 
     show_cm, set_show_cm = ft.use_state(False)
 
@@ -252,7 +248,7 @@ def RailFolder(folder: Folder, folder_path: str, load_directory_controls: callab
         tag = new_item_tf.data
             
         if tag == "folder":
-            await story.create_folder(title, folder_path, color=settings.default_folder_color)
+            await story.create_folder(title, folder_path, color=folder_color)
         else:
             await story.create_widget(title, tag, folder_path)
 

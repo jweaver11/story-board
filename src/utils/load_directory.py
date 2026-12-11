@@ -80,7 +80,7 @@ def load_directory_controls(
             full_path = os.path.join(directory, directory_name)
             
             folder: Folder = story.folders.get(full_path)
-            folder_view = RailFolder(folder, full_path, load_directory_controls, sort_method)
+            folder_view = RailFolder(folder, full_path, story, folder.color, load_directory_controls, sort_method)
             sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
             folder_view.data = sort_data
             if in_base_directory == False:

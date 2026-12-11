@@ -60,6 +60,12 @@ class ConnectionMap(Widget):
     def add_widget(self, widget_id: str, position: tuple):
         self.widgets[widget_id] = position
 
+    def remove_widget(self, widget_id: str):
+        if widget_id in self.widgets:
+            del self.widgets[widget_id]
+            self.sever_connections(widget_id)
+            self.notify()
+
     # Add a connection between two widgets by their IDs
     def add_connection(self, source_widget_id: str, target_widget_id: str):
         self.connections.append(Connection(source_widget_id,target_widget_id))
@@ -71,6 +77,11 @@ class ConnectionMap(Widget):
             if connection.source_widget_id == widget_id or connection.target_widget_id == widget_id:
                 self.connections.remove(connection)
         self.notify()
+
+    def set_position(self, widget_id: str, position: tuple):
+        if widget_id in self.widgets:
+            self.widgets[widget_id] = position
+            #self.notify()
 
 
 def get_menu_items(set_view_mode: callable) -> list[ft.Control]:
@@ -221,12 +232,22 @@ def get_icon_menu_items():
     
 # Class for the nodes for each widget added to the connection map
 @ft.component
-def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, position: tuple, source_widget: str, target_widget: str, set_source_widget: callable, set_target_widget: callable):
-
+def WidgetNode(
+    ref_widget: Widget, 
+    position: tuple,    # The main actual obs that will trigger this component
+    widget_id: str, 
     
+    source_widget: str, # State
+    target_widget: str, 
 
-    
+    set_source_widget: callable, 
+    set_target_widget: callable,
+    set_position: callable, 
+    delete_widget_id: callable,
+    sever_connections: callable,
+):
 
+    print("WidgetNode")
 
     # Start creating a new connection (edge) from this node
     async def start_new_connection(self, e: ft.DragStartEvent):
@@ -235,7 +256,6 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
         
         mouse_cursor = ft.MouseCursor.PRECISE
         #update()
-
 
     # Update the visual feedback to follow our mouse as we drag to create a new edge
     async def _update_line(self, e: ft.PointerEvent):
@@ -248,17 +268,8 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
     # Creates our new edge (link) between nodes
     async def _create_new_connection(self, e: ft.PointerEvent):
         return
-        is_dragging = False
-
-        mouse_cursor = ft.MouseCursor.PRECISE if not is_mac else ft.MouseCursor.GRAB
-        update()
+        set_is_dragging(False)
         
-        # Remove our visual feedback
-        #ft.context.page.overlay.pop()
-        #page.update() 
-
-        
-
         # If its an incomplete edge (we didn't end on another node), reset and exit
         if not widget.source_widget or not widget.target_widget:
             widget.source_widget = None
@@ -288,8 +299,6 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
                 widget.build_connection_map()
                 widget.update()
                 return
-        
-        
 
         # Save new edget to data with source, target, start, end, and default color
         widget.data['connections'].append(new_connection)
@@ -334,16 +343,10 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
             color = e.control.data
             ref_widget.__setattr__("color", color)
 
-   
-
         def remove_widget_from_map(e=None):
             widget_id = ref_widget.id
-            for id in widget.widgets.keys():   # Remove the node from data
-                if id == widget_id:
-                    del widget.widgets[id]
-                    break
-            # Remove all connections involving the widget
-            widget.sever_connections(widget_id)
+            delete_widget_id(widget_id)
+            sever_connections(widget_id)
 
         def handle_rename(e=None):
 
@@ -382,7 +385,7 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
                 leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ref_widget.color, size=20),
             ),
             shad.MenuItem(
-                on_click=lambda: widget.sever_connections(ref_widget.id),
+                on_click=lambda: sever_connections(ref_widget.id),
                 content="Sever", 
                 leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ref_widget.color, size=20),
             ),
@@ -445,11 +448,12 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
             top = FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION
 
         # Update the data in real time, but don't call a save until done dragging
-        widget.widgets[widget_id] = (left, top)
+        set_position(widget_id, (left, top))
 
     # Handles when we stop dragging
     async def _drag_end(e: ft.DragEndEvent[ft.GestureDetector]):
         set_is_dragging(False)
+        set_highlighting(False)
 
     # State variables
     highlighting, set_highlighting = ft.use_state(False)
@@ -679,7 +683,9 @@ class ConnectionEdge(cv.Canvas):
         
 # ConnectionIcon represents an interactive icon for a connection between two widgets in the ConnectionMap.
 @ft.component
-def ConnectionIcon(connection: Connection, start_position: tuple, end_position: tuple):     
+def ConnectionIcon(connection: Connection, start_position: tuple, end_position: tuple):    
+
+    print("ConnectionIcon") 
 
     async def toggle_notes(e=None):
         set_show_notes(not show_notes)
@@ -753,8 +759,10 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
     
 # Called after any changes happen to the data that need to be reflected in the UI
 @ft.component
-def ConnectionMapView(connection_map: ConnectionMap):
+def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     ''' Reloads/Rebuilds our widget based on current data '''
+
+    print("\nConnectionMap")
 
 
     # Adds the widget to the stack if its not there
@@ -793,6 +801,56 @@ def ConnectionMapView(connection_map: ConnectionMap):
 
         connection_map.add_widget(widget_id, new_position)
 
+    def build_node_ctrls() -> list[ft.component]:
+        ctrls = []
+        # Go through our data and add nodes of all our widgets
+        for widget_id, position in connection_map.widgets.items():
+    
+            # Grab the reference widget for this node, and remove it from the map if it no longer exists
+            ref_widget = story.get_widget_by_id(widget_id)
+            if ref_widget is None:
+                connection_map.widgets.pop(widget_id, None)
+                continue
+    
+            ctrls.append(
+                WidgetNode(
+                    ref_widget, 
+                    position,
+                    widget_id, 
+                    source_widget, 
+                    target_widget,
+                    set_source_widget,
+                    set_target_widget,
+                    connection_map.set_position,
+                    connection_map.remove_widget,
+                    connection_map.sever_connections
+                )
+            )
+        return ctrls
+
+    def build_icon_ctrls() -> list[ft.component]:
+        ctrls = []
+        # Go through connections and add
+        for connection in connection_map.connections[::-1]:
+
+            # Clean up outdated connections from widgets that may have been deleted
+            source_widget(story.get_widget_by_id(connection.source_widget_id))
+            target_widget(story.get_widget_by_id(connection.target_widget_id))
+            if not source_widget or not target_widget:  
+                connection_map.connections.remove(connection)
+                continue
+
+            start_position = connection_map.widgets.get(connection.source_widget_id)
+            end_position = connection_map.widgets.get(connection.target_widget_id)
+            if not start_position or not end_position:
+                print("Error finding position for connection:")
+                continue
+
+            # Add the edge (line) between widgets and icon to represent the connection
+            #connections_stack.controls.append(ConnectionEdge(connection_map, connection))
+            ctrls.append(ConnectionIcon(connection, start_position, end_position))
+        return ctrls
+
         
     # State tracking
     add_widget_position, set_add_widget_position = ft.use_state((NODE_STACK_PADDING, NODE_STACK_PADDING))   # Position for adding new widget
@@ -802,73 +860,51 @@ def ConnectionMapView(connection_map: ConnectionMap):
     feedback_end_position, set_feedback_end_position = ft.use_state((NODE_STACK_PADDING, NODE_STACK_PADDING))   # Feedback when creating a new connection
 
     # Grab story context
-    story: Story = ft.use_context(StoryContext) 
+    #story: Story = ft.use_context(StoryContext) 
+    #if story is None:
+        #return ft.Text("Story not found")
+
+    node_ctrls = ft.use_memo(
+        lambda: build_node_ctrls(),
+        dependencies=[connection_map.widgets, source_widget, target_widget]
+    )
+
+    icon_ctrls = ft.use_memo(
+        lambda: build_icon_ctrls(),
+        dependencies=[position for position in connection_map.widgets.values()]
+    )
+
 
     # Holds our widget nodes, icons, and edge canvases that draw the connections
-    connections_stack = ft.Stack([], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
+    connections_stack = ft.Stack(
+        width=FIXED_STACK_WIDTH, 
+        height=FIXED_STACK_HEIGHT,
+        controls=[
+            *node_ctrls,
+            *icon_ctrls,
 
-    # Go through connections and add
-    for connection in connection_map.connections[::-1]:
+            # Drag target to accept widget drags from the rail
+            ft.DragTarget(    
+                ft.Container(expand=True, ignore_interactions=True),
+                expand=True, group="widgets",
+                on_accept=accept_drag,
+            ),
 
-        # Clean up outdated connections from widgets that may have been deleted
-        source_widget(story.get_widget_by_id(connection.source_widget_id))
-        target_widget(story.get_widget_by_id(connection.target_widget_id))
-        if not source_widget or not target_widget:  
-            connection_map.connections.remove(connection)
-            continue
-
-        start_position = connection_map.widgets.get(connection.source_widget_id)
-        end_position = connection_map.widgets.get(connection.target_widget_id)
-        if not start_position or not end_position:
-            print("Error finding position for connection:")
-            continue
-
-        # Add the edge (line) between widgets and icon to represent the connection
-        #connections_stack.controls.append(ConnectionEdge(connection_map, connection))
-        connections_stack.controls.append(ConnectionIcon(connection, start_position, end_position))
-
-    # Go through our data and add nodes of all our widgets
-    for widget_id, position in connection_map.widgets.items():
-
-        # Grab the reference widget for this node, and remove it from the map if it no longer exists
-        ref_widget = story.get_widget_by_id(widget_id)
-        if ref_widget is None:
-            connection_map.widgets.pop(widget_id, None)
-            continue
-
-        connections_stack.controls.append(
-            WidgetNode(
-                widget_id, connection_map, ref_widget, position,
-                source_widget, target_widget,
-                set_source_widget,
-                set_target_widget,
+            # Feedback line for new connections as they are being made
+            ft.Container(
+                cv.Canvas([
+                    cv.Line(
+                        feedback_start_position[0], feedback_start_position[1], 
+                        feedback_start_position[1], feedback_end_position[1], 
+                        ft.Paint("#FFFFFF", stroke_width=3, style="stroke")
+                    )
+                ], expand=True), 
+                expand=True, 
+                ignore_interactions=True
             )
-        )
-
-    # Drag target on top to allow new widgets to be dropped onto the map
-    connections_stack.controls.append(
-        ft.DragTarget(
-            ft.Container(expand=True, ignore_interactions=True),
-            expand=True, group="widgets",
-            on_accept=accept_drag,
-        ),
+        ]
     )
 
-    # Feedback canvas that sits on top
-    connections_stack.controls.append(
-        ft.Container(
-            cv.Canvas([
-                cv.Line(
-                    feedback_start_position[0], feedback_start_position[1], 
-                    feedback_start_position[1], feedback_end_position[1], 
-                    ft.Paint("#FFFFFF", stroke_width=3, style="stroke")
-                )
-            ], expand=True), 
-            expand=True, ignore_interactions=True
-        )
-    )
-
-    
 
     # Interactive viewer to hold the stack for UI manipulation
     iv = ft.InteractiveViewer(

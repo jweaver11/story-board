@@ -45,12 +45,12 @@ class Story:
     template_created: bool = False
 
     # This list of widgets in the workspace for our tabs system, and which widget is active
-    visible_widgets: list = field(default_factory=lambda: [])
+    visible_widgets: list = field(default_factory=list)
     workspace_selected_index: int = 0
 
     # Our list of widgets and folders contained in the story
-    widgets: dict = field(default_factory=lambda: {})
-    folders: dict = field(default_factory=lambda: {})
+    widgets: dict = field(default_factory=dict)
+    folders: dict = field(default_factory=dict)
 
     # Give us our paths based on the id after object creation
     def __post_init__(self):
@@ -660,7 +660,7 @@ def StoryView(story: Story) -> ft.View:
                 expand=True,
                 content=ft.Row([
                     TreeViewRail(),
-                    Workspace(story.visible_widgets, story.workspace_selected_index, story.hide_widget),
+                    Workspace(story, story.workspace_selected_index, story.hide_widget),
                 ], spacing=0, expand=True)
             ),
         ]

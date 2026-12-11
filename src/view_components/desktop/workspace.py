@@ -26,7 +26,7 @@ from models.widgets.bar_chart import BarChartView
 from models.widgets.connection_map import ConnectionMapView
 
 # Return the appropriate view for a given widget based on its tag
-def get_widget_view(widget: Widget):
+def get_widget_view(widget: Widget, story: Story):
     tag = widget.tag
     match tag:
         case "manuscript":
@@ -36,7 +36,7 @@ def get_widget_view(widget: Widget):
         case "bar_chart":
             return BarChartView(widget)
         case "connection_map":
-            return ConnectionMapView(widget)
+            return ConnectionMapView(widget, story)
         case _:
             return TemplateView(widget)
       
@@ -102,30 +102,31 @@ def WorkspaceTabBar(active_widget: Widget | None, workspace_widgets: list[Widget
 
 # Our workspace object that is stored in our story object
 @ft.component
-def Workspace(visible_widgets: list[Widget], selected_idx: int, hide_widget: callable):
+def Workspace(story: Story, selected_idx: int, hide_widget: callable):
     
     # Sets our new selected index when we change tabs and updates the tab bar indicator color to match the new selected tab
     async def tab_change(e: ft.Event):
         ''' Set our new '''
         story.workspace_selected_index = int(e.data)
 
-    story: Story = ft.use_context(StoryContext)
+    #story: Story = ft.use_context(StoryContext)
+    #visible_widgets = story.visible_widgets
 
     # Grab only the visible widgets and sort them by their index
-    workspace_widgets = ft.use_memo(lambda: [story.get_widget_by_id(w_id) for w_id in visible_widgets], visible_widgets)
+    workspace_widgets = ft.use_memo(lambda: [story.get_widget_by_id(w_id) for w_id in story.visible_widgets], story.visible_widgets)
         
     # Build at tab bar with tabs for each widget
     active_widget = workspace_widgets[selected_idx] if workspace_widgets and len(workspace_widgets) > selected_idx else None
     tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, hide_widget)
 
-    tab_view_controls = ft.use_memo(
-        lambda: [get_widget_view(widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()], 
-        workspace_widgets
+    widget_views = ft.use_memo(
+        lambda: [get_widget_view(widget, story) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()], 
+        dependencies=[story.visible_widgets]
     )
 
     # Build our tab view that holds each widget
     tab_view = ft.TabBarView(
-        controls=tab_view_controls,     # Adds each widget
+        controls=widget_views,     # Adds each widget
         expand=True
     )
 
