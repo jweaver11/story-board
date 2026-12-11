@@ -88,7 +88,7 @@ def WorkspaceTabBar(active_widget: Widget | None, workspace_widgets: list[Widget
 
     tab_controls = ft.use_memo(
         lambda: [Tab(widget, hide_widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_ctrl()],
-        workspace_widgets
+        [tuple(id(widget) for widget in workspace_widgets)]
     )
 
     return ft.TabBar(
@@ -113,7 +113,11 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
     #visible_widgets = story.visible_widgets
 
     # Grab only the visible widgets and sort them by their index
-    workspace_widgets = ft.use_memo(lambda: [story.get_widget_by_id(w_id) for w_id in story.visible_widgets], story.visible_widgets)
+    widget_identities = tuple(id(story.get_widget_by_id(w_id)) for w_id in story.visible_widgets)
+    workspace_widgets = ft.use_memo(
+        lambda: [story.get_widget_by_id(w_id) for w_id in story.visible_widgets],
+        [story.visible_widgets, widget_identities],
+    )
         
     # Build at tab bar with tabs for each widget
     active_widget = workspace_widgets[selected_idx] if workspace_widgets and len(workspace_widgets) > selected_idx else None
@@ -121,7 +125,7 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
 
     widget_views = ft.use_memo(
         lambda: [get_widget_view(widget, story) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()], 
-        dependencies=[story.visible_widgets]
+        dependencies=[story.visible_widgets, widget_identities]
     )
 
     # Build our tab view that holds each widget

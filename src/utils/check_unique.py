@@ -1,7 +1,7 @@
 import os
 
 import contexts.constants as constants
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 
 
 def _key(text: str) -> str:

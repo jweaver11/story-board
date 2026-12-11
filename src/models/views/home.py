@@ -80,6 +80,7 @@ def HomeView() -> ft.View:
 
     return ft.View(
         route=ft.use_view_path(),
+        disabled=app.cloud_syncing,
         controls=[
             MenuBar(),
             

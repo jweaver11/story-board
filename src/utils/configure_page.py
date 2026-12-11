@@ -1,5 +1,7 @@
 import flet as ft
 from contexts.settings import Settings
+import asyncio
+import flet_shadcn_ui as shad
 
 def configure_page(app, settings: Settings, page: ft.Page):
     ''' Configure page styling and functionality '''
@@ -37,6 +39,16 @@ def configure_page(app, settings: Settings, page: ft.Page):
             settings.page_route = page.route
             await settings.save_file()
             
+            page.show_dialog(
+                shad.Dialog(
+                    title="StoryBoard is Syncing", 
+                    description="StoryBoard is still syncing to your story to the cloud. It will close automatically when done.", 
+                    variant=shad.DialogVariant.ALERT,
+                    modal=True
+                )
+            )
+            while app.cloud_syncing:
+                await asyncio.sleep(0.1)    # Wait until a sync is done
             page.window.prevent_close = False
             await page.window.destroy()
 

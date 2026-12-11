@@ -18,14 +18,10 @@ from contexts.constants import APP_DATA_PATH, SETTINGS_FILE_PATH
 import os
 import json
 import math
-from styles.highlight_button import HighlightButton
-import flet as ft
-import flet_shadcn_ui as shad
-
 from models.dataclasses.templates import TEMPLATE_DEFAULTS
 from styles.icons import widget_icons
 from styles.text_fields import SectionFieldTextField
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 
 @ft.observable
 @dataclass 
@@ -304,6 +300,7 @@ def settings_dlg(app, settings: Settings, set_show: callable, story: Story=None)
     ''' Returns our settings dialog '''
 
     return ft.AlertDialog(
+        disabled=app.cloud_syncing,
         
         #title=SettingsTitle(settings.dlg_category, set_show),
         title=ft.Text(" ", size=1, height=0),
@@ -1145,28 +1142,8 @@ def CloudView(app, settings: Settings, story: Story=None):
         finally:
             set_busy(False)
 
-    async def _run_with_route(route: str, work):
-        ''' Shows the saving/pulling view while work() runs, then returns to settings with a result shad.Toast '''
-        previous_route = page.route
-        await page.push_route(route)
-        try:
-            message = await work()
-        except Exception as ex:
-            await page.push_route(previous_route)
-            page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
-            return
-        await page.push_route(previous_route)
-        page.show_dialog(shad.Toast(message))
-
     async def _push_story_clicked(e=None):
-        if story is None:
-            return
-        async def work():
-            count = await google_drive.push_story_cloud(app, story)
-            return f"Pushed story to Google Drive ({count} files)"
-        await _run_with_route("/saving_to_cloud", work)
-
-    
+        await google_drive.push_story_cloud(app, story.id if story else "")
 
     def _confirm(title: str, message: str, on_confirm):
         ''' Pulls overwrite local data, so ask first '''
@@ -1183,15 +1160,11 @@ def CloudView(app, settings: Settings, story: Story=None):
         ))
 
     async def _do_pull_story():
-        async def work():
-            await google_drive.pull_story_cloud(app, story.id)
-            return "Pulled story from Google Drive"
-        await _run_with_route("/pulling_from_cloud", work)
-
-    
+        await google_drive.pull_story_cloud(app, story.id if story else "")
 
     async def _pull_story_clicked(e=None):
         if story is None:
+            await google_drive.pull_story_cloud(app, "")
             return
         _confirm(
             "Pull story from cloud?",

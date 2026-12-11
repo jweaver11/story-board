@@ -21,37 +21,31 @@ def CloudButton(app):
 
         # Attempt to connect to Google Drive
         try:
-            set_is_authing(True)    # Update loading state
+            #set_is_authing(True)    # Update loading state
             ft.context.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
             await asyncio.to_thread(google_drive.authenticate)   
             
             ft.context.page.show_dialog(shad.Toast("Google account connected."))
-            app.cloud_auth_changed()
         except Exception as ex:
             ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE)) # Show error if authentication fails
 
-        finally:
-            set_is_authing(False)
+        #finally:
+            #app.cloud_
         
 
     def handle_push_story(e=None):
         ''' Handles the push story action to Google Drive '''
-        return
 
         story = app.get_active_story()
         if not story:
-            ft.context.page.show_dialog(shad.Toast("No story is open to push."))
+            ft.context.page.show_dialog(shad.Toast("The active story could not be found.", variant=shad.ToastVariant.DESTRUCTIVE))
             return
         
-        async def push_story():
-            page = ft.context.page
-            await page.push_route("/pushing_to_cloud")
-            try:
-                return await google_drive.push_story_cloud(app, story)
-            finally:
-                await page.push_route(story.route)
+        async def push_story(e=None):
+            ft.context.page.pop_dialog()
+            await google_drive.push_story_cloud(app, story.id)
 
-        story_title = story.data.get('title', '')
+        story_title = story.title
 
         ft.context.page.show_dialog(
             shad.Dialog(
@@ -67,32 +61,16 @@ def CloudButton(app):
     
 
     def handle_pull_story(e=None):
-        return
+
         story = app.get_active_story()
         if not story:
-            ft.context.page.show_dialog(shad.Toast("No story is open to pull."))
+            ft.context.page.show_dialog(shad.Toast("The active story could not be found.", variant=shad.ToastVariant.DESTRUCTIVE))
             return
-        story_id = story.data.get('id')
-        story_title = story.data.get('title', '')
-
-        async def pull_story():
-
-            # Leave the story view first so its components unmount (and flush any saves) BEFORE the files are replaced
-            await ft.context.page.push_route("/pulling_from_cloud")
-            await asyncio.sleep(0.3)
-            old_story = app.stories.get(story_id)
-            try:
-                pass
-                #story = await google_drive.pull_story_cloud(app, story_id)
-            except Exception:
-                if old_story is not None:
-                    await ft.context.page.push_route(old_story.route)
-                else:
-                    await ft.context.page.push_route("/")
-                raise
-            app.settings.story = story
-            await ft.context.page.push_route(story.route)
-            return len([f for _, _, files in os.walk(story.data.get('directory_path')) for f in files])
+        story_id = story.id
+        story_title = story.title
+        async def pull_story(e=None):
+            ft.context.page.pop_dialog()
+            await google_drive.pull_story_cloud(app, story_id)
 
         ft.context.page.show_dialog(
             shad.Dialog(
@@ -105,10 +83,10 @@ def CloudButton(app):
             )
         )
 
-    is_authing, set_is_authing = ft.use_state(False)
+    #is_authing, set_is_authing = ft.use_state(False)
 
     # Cloud controls
-    cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=is_authing)  # Progress bar to indicate cloud operations (e.g., push/pull)
+    cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=app.cloud_syncing)  # Progress bar to indicate cloud operations (e.g., push/pull)
 
     # Cloud menu button for Google Drive actions on the menu bar
     cloud_button: ft.PopupMenuButton = ft.PopupMenuButton( 
@@ -142,7 +120,7 @@ def CloudButton(app):
                 icon=ft.Icon(ft.Icons.CLOUD_UPLOAD_OUTLINED, ft.Colors.PRIMARY), 
                 on_click=handle_push_story,
                 padding=10,
-                #disabled=not app.get_active_story(),
+                disabled=not app.get_active_story(),
                 mouse_cursor=ft.MouseCursor.CLICK
             ),
             ft.PopupMenuItem(ft.Divider(), height=10, disabled=True),
@@ -160,7 +138,7 @@ def CloudButton(app):
                 ft.Icon(ft.Icons.CLOUD_DOWNLOAD_OUTLINED, ft.Colors.PRIMARY), 
                 on_click=handle_pull_story, 
                 expand=True, padding=10,
-                #disabled=not app.get_active_story(),
+                disabled=not app.get_active_story(),
                 mouse_cursor=ft.MouseCursor.CLICK
             )
         ] if app.cloud_authed else [
@@ -185,5 +163,5 @@ def CloudButton(app):
     # The control that holds the cloud buttons functionality and the loading bar underneath
     return ft.Column([
         cloud_button,
-        #cloud_loading,
+        cloud_loading,
     ], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.CENTER)

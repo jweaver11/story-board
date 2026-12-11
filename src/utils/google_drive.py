@@ -1,6 +1,6 @@
 '''
 Google Drive sync: OAuth (installed-app flow) and manual settings and story JSON sync.
-All functions here are blocking; call them with asyncio.to_thread from the UI.
+Blocking Drive operations should be called with asyncio.to_thread from the UI.
 '''
 
 import io
@@ -16,6 +16,8 @@ import tempfile
 import threading
 from datetime import datetime, timezone
 from dataclasses import asdict, fields, is_dataclass
+import flet as ft
+import flet_shadcn_ui as shad
 import httplib2
 from cryptography.fernet import Fernet, InvalidToken
 from google.auth.exceptions import RefreshError, TransportError
@@ -27,7 +29,7 @@ from googleapiclient.http import MediaFileUpload, MediaIoBaseUpload
 import keyring.errors
 from contexts.constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
 from models.dataclasses.templates import TEMPLATE_DEFAULTS, get_template
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 
 if sys.platform == "win32":
     from win32ctypes.pywin32.pywintypes import error as NativeStorageError
@@ -762,7 +764,8 @@ def pull_settings() -> dict:
     return settings_data
 
 
-def pull_story(story_dir: str, content_dir: str | None = None) -> int:
+def pull_story(story_dir: str, content_dir: str | None = None, *,
+               expected_id: str | None = None) -> int:
     ''' Replaces local content JSON and story metadata, preserving other files. '''
     service = _service()
     root_id = _find_root(service)
@@ -789,6 +792,11 @@ def pull_story(story_dir: str, content_dir: str | None = None) -> int:
     metadata = json.loads(service.files().get_media(fileId=metadata_items[0]["id"]).execute().decode("utf-8"))
     if not isinstance(metadata, dict) or metadata.get("tag") != "story":
         raise ValueError("Invalid cloud story metadata.")
+    if expected_id is not None and (
+        metadata.get("id") != expected_id
+        or os.path.normcase(sanitize(metadata.get("title", ""))) != os.path.normcase(story_name)
+    ):
+        raise ValueError("The cloud story's identity or title does not match the open story.")
     files: dict = {}
     dirs: set[str] = set()
     children: dict = {}
@@ -798,34 +806,91 @@ def pull_story(story_dir: str, content_dir: str | None = None) -> int:
                               metadata_items[0]["name"], metadata, files, dirs)
 
 
-async def push_story_cloud(app, story) -> int:
-    ''' Pushes only the given story to Google Drive. Raises on failure '''
-    if story is None:
-        raise ValueError("No story is open.")
-    modern = not hasattr(story, "data")
+async def _push_active_story(story) -> int:
     for widget in story.widgets.values():
-        saved = await widget.save_file()
-        if (modern and not saved) or (not modern and widget.needs_file_write):
-            title = widget.title if modern else widget.data.get('title', '')
-            raise OSError(f"Could not save widget: {title}")
+        if not await widget.save_file():
+            raise OSError(f"Could not save widget: {widget.title}")
     await story.save_file()
     metadata_name = story.get_filename()
-    story_dir = story.get_directory_path() if modern else story.data.get('directory_path')
-    content_dir = story.get_content_directory_path() if modern else story.data.get('content_directory_path')
+    story_dir = story.get_directory_path()
+    content_dir = story.get_content_directory_path()
     with open(_story_metadata(story_dir, metadata_name), encoding="utf-8") as f:
         saved_data = json.load(f)
-        if modern:
-            expected = {f.name: getattr(story, f.name) for f in fields(story) if f.name != "widgets"}
-            expected["folders"] = {path: asdict(folder) for path, folder in story.folders.items()}
-        else:
-            expected = story.data
+        expected = {f.name: getattr(story, f.name) for f in fields(story) if f.name != "widgets"}
+        expected["folders"] = {path: asdict(folder) for path, folder in story.folders.items()}
         if saved_data != json.loads(json.dumps(expected)):
             raise OSError("Could not save story metadata before pushing.")
     return await asyncio.to_thread(push_story, story_dir, content_dir, metadata_name)
 
 
+async def _sync_active_story(app, story_id: str, *, pull: bool):
+    page = ft.context.page
+    if app.cloud_syncing:
+        page.show_dialog(shad.Toast("A cloud sync is already in progress.", variant=shad.ToastVariant.DESTRUCTIVE))
+        return None
+    story = app.get_active_story()
+    if story is None or story.id != story_id:
+        page.show_dialog(shad.Toast("The active story could not be found.", variant=shad.ToastVariant.DESTRUCTIVE))
+        return None
+
+    app.cloud_syncing = True
+    paused = False
+    try:
+        page.show_dialog(
+            shad.Dialog(
+                title="Pulling Changes" if pull else "Pushing Changes",
+                description="Pulling changes from your google drive..." if pull
+                else "Pushing changes to your google drive...",
+                variant=shad.DialogVariant.ALERT,
+                modal=True
+            )
+        )
+        if pull:
+            story._cloud_pull_in_progress = True
+            story.stop_periodic_worker()
+            paused = True
+            loaded = await _load_cloud_story(app, story_id, expected_id=story.id)
+            for story_field in fields(story):
+                setattr(story, story_field.name, getattr(loaded, story_field.name))
+            result = story
+            message = "Pulled story from Google Drive"
+        else:
+            result = await _push_active_story(story)
+            message = f"Pushed story to Google Drive ({result} files)"
+    except Exception as ex:
+        page.show_dialog(shad.Toast(describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
+        return None
+    finally:
+        try:
+            if pull:
+                story._cloud_pull_in_progress = False
+                if paused and app.get_active_story() is story:
+                    story.start_periodic_worker()
+        finally:
+            app.cloud_syncing = False
+    page.pop_dialog()
+    page.show_dialog(shad.Toast(message))
+    return result
+
+
+async def push_story_cloud(app, story_id: str) -> int | None:
+    ''' Saves and pushes the active story, showing progress and the result. '''
+    return await _sync_active_story(app, story_id, pull=False)
+
+
 async def pull_story_cloud(app, story_id: str):
+    ''' Replaces the active story from Google Drive, showing progress and the result. '''
+    return await _sync_active_story(app, story_id, pull=True)
+
+
+async def import_story_cloud(app, story_id: str):
     ''' Pulls only the story with this id from Google Drive, replacing the local copy, and registers it. Raises on failure '''
+    story = await _load_cloud_story(app, story_id)
+    app.stories[story.id] = story
+    return story
+
+
+async def _load_cloud_story(app, story_id: str, *, expected_id: str | None = None):
     if not story_id or story_id in (".", "..") or "/" in story_id or "\\" in story_id:
         raise ValueError("Invalid story ID.")
     existing = app.stories.get(story_id) or next(
@@ -835,7 +900,10 @@ async def pull_story_cloud(app, story_id: str):
     modern = existing is not None and not hasattr(existing, "data")
     story_dir = (existing.get_directory_path() if modern else existing.data.get('directory_path')) if existing else os.path.join(STORIES_DIRECTORY_PATH, story_id)
     content_dir = (existing.get_content_directory_path() if modern else existing.data.get('content_directory_path')) if existing else None
-    await asyncio.to_thread(pull_story, story_dir, content_dir)
+    if expected_id is None:
+        await asyncio.to_thread(pull_story, story_dir, content_dir)
+    else:
+        await asyncio.to_thread(pull_story, story_dir, content_dir, expected_id=expected_id)
 
     local_items = [{"name": n, "mimeType": JSON_MIME} for n in os.listdir(story_dir)]
     picked = _pick_metadata(local_items, os.path.basename(os.path.normpath(story_dir)))
@@ -853,7 +921,6 @@ async def pull_story_cloud(app, story_id: str):
         story = Story(**data)
     else:
         story = Story(data.get('title', story_id), data)
-    app.stories[data['id']] = story
     return story
 
 

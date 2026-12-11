@@ -17,7 +17,7 @@ import uuid
 from styles.text_fields import TextField, SidebarTitleTextField
 import time
 import flet_shadcn_ui as shad
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 from dataclasses import dataclass, field, fields, asdict, is_dataclass
 from utils.delete_file import delete_file
 from contexts.contexts import StoryContext, SettingsContext

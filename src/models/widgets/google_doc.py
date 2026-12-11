@@ -10,7 +10,7 @@ from models.widget import Widget
 from utils import google_drive
 import webbrowser
 import flet_shadcn_ui as shad
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 
 class GoogleDoc(Widget):
 

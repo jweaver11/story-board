@@ -17,13 +17,10 @@ from dataclasses import dataclass, field
 from utils.context_loader import load_settings, load_stories
 from models.views.home import HomeView
 from models.views.loading import LoadingView
-from models.views.pulling_from_cloud import PullingFromCloudView
-from models.views.pushing_to_cloud import PushingToCloudView
-from models.views.saving_to_cloud import SavingToCloudView
 from utils.configure_page import configure_page
 from models.views.story import StoryView
 from models.views.welcome import WelcomeView
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 from contexts.contexts import AppContext, SettingsContext, StoryContext
 from contexts.settings import Settings
 from utils.check_unique import check_story_unique
@@ -38,29 +35,26 @@ class App:
     stories: dict[str, Story] = field(default_factory=dict)
     current_story: Story = field(default=None)  # Current story view we're using
     ignore_settings_change: bool = field(default=True)
-    cloud_auth_revision: int = 0
 
     cloud_authed: bool = field(default=False)
+    cloud_syncing: bool = field(default=False)
 
 
     def is_cloud_authed(self) -> bool:
         ''' Returns True if the app is authenticated with the cloud (Google Drive) '''
-        self.cloud_authed = google_drive.is_authenticated()
+        self.cloud_authed = google_drive.is_authenticated() # Set the state variable based on authentication status
         return self.cloud_authed
-
-    def cloud_auth_changed(self):
-        self.cloud_auth_revision += 1
 
     def get_story(self, story_id: str) -> Story:
         ''' Returns the story with the given ID if it exists '''
         return self.stories.get(story_id)
 
-    def get_active_story(self) -> Story:
+    def get_active_story(self) -> Story | None:
         ''' Returns the currently active story if there is one'''
         
         page = ft.context.page
         for story in self.stories.values():
-            if story.route == page.route:
+            if story.route.lstrip("/") == page.route.lstrip("/"):
                 return story
         return None
 
@@ -181,10 +175,6 @@ def build_router():
             ft.Route(index=True, component=HomeView),
             #ft.Route("welcome", component=WelcomeView),
             ft.Route("loading", component=LoadingView),
-            #ft.Route("settings", component=SettingsView),
-            ft.Route("pulling_from_cloud", component=PullingFromCloudView),
-            ft.Route("pushing_to_cloud", component=PushingToCloudView),
-            ft.Route("saving_to_cloud", component=SavingToCloudView),
             #ft.Route(path="tutorial", component=lambda: TutorialView()),
             ft.Route("stories/:story_id", component=StoryRoute)
         ],
@@ -203,6 +193,7 @@ def AppView() -> list[ft.Control]:
     def _initialize():
         load_stories(app)  # Load all stories based on the current settings
         configure_page(app, settings, ft.context.page)  # Will load last route based on settings
+        app.is_cloud_authed()   # Check if we're authed or not
         app.ignore_settings_change = False  # Now we can ignore settings changes
         
     # Load our stories and configure the page on initialization

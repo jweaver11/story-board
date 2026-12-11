@@ -182,7 +182,8 @@ def NoteView(note: Note):
 
     return WidgetView(
         note,
-        ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO)
+        ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO),
+        padding=10
     )
 
 @ft.component

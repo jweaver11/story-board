@@ -5,7 +5,7 @@
 import flet as ft
 from models.views.story import Story
 from models.widget import Widget, WidgetView, Sidebar
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 from styles.text_fields import TextField
 import flet_charts as fch
 from styles.colors import colors

@@ -10,7 +10,7 @@ import os
 import shutil
 import json
 import contexts.constants as constants
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 import asyncio
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -415,7 +415,18 @@ class Story:
         
     def start_periodic_worker(self):
         self._periodic_worker_running = True
-        ft.context.page.run_task(self._periodic_save_widget)  # Start the periodic task in the background)
+        self._periodic_worker = ft.context.page.run_task(self._periodic_save_widget)
+
+    def stop_periodic_worker(self):
+        self._periodic_worker_running = False
+        worker = getattr(self, "_periodic_worker", None)
+        if worker is not None:
+            worker.cancel()
+
+    async def on_view_unmount(self):
+        self.stop_periodic_worker()
+        if not getattr(self, "_cloud_pull_in_progress", False):
+            await self.save_widgets()
 
     # Wrapper function to call save widgets to file every 5 minutes
     async def _periodic_save_widget(self):
@@ -642,16 +653,18 @@ def StoryView(story: Story) -> ft.View:
     from view_components.desktop.workspace import Workspace
 
     print("StoryView")
+    app = ft.use_context(AppContext)
 
     # Set our specific event to detect keyboard events for the story
     ft.context.page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
 
     ft.on_mounted(lambda: story.start_periodic_worker())
-    ft.on_unmounted(lambda: story.save_widgets())
+    ft.on_unmounted(story.on_view_unmount)
 
 
     return ft.View(
         route=ft.use_view_path(),
+        disabled=app.cloud_syncing,
         padding=0,
         spacing=0,
         controls=[

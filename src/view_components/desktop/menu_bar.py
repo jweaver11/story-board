@@ -184,19 +184,29 @@ def MenuBar():
 
             source, _, story_id = selected_story.partition(":")
             ft.context.page.pop_dialog()
-            await app.save_current_story()
 
             if source == "cloud":
                 page = ft.context.page
-                previous_route = page.route
-                await page.push_route("/pulling_from_cloud")
+                if app.cloud_syncing:
+                    page.show_dialog(shad.Toast("A cloud sync is already in progress.", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return
+                active = app.get_active_story()
+                if active and os.path.basename(os.path.normpath(active.get_directory_path())) == story_id:
+                    await google_drive.pull_story_cloud(app, active.id)
+                    return
+                app.cloud_syncing = True
                 try:
-                    story = await google_drive.pull_story_cloud(app, story_id)
+                    page.show_dialog(shad.Toast("Pulling changes from your google drive..."))
+                    await app.save_current_story()
+                    story = await google_drive.import_story_cloud(app, story_id)
                 except Exception as ex:
-                    await page.push_route(previous_route)
                     page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
                     return
+                finally:
+                    app.cloud_syncing = False
+                page.show_dialog(shad.Toast("Pulled story from Google Drive"))
             else:
+                await app.save_current_story()
                 story = app.stories[story_id]
 
             await ft.context.page.push_route(story.route)

@@ -11,7 +11,7 @@ import flet_shadcn_ui as shad
 from models.dataclasses.templates import get_template
 from models.views.story import Story
 from models.widget import Widget, WidgetView, Description
-from utils.safe_string_checker import sanitize
+from utils.sanitize import sanitize
 from styles.tooltip import Tooltip
 import asyncio
 from styles.highlight_button import HighlightButton
