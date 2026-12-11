@@ -389,7 +389,7 @@ def TreeViewRail():
             directory=story.get_content_directory_path(),
             in_base_directory=True,
         ),
-        dependencies=[settings.rail_sort_method, story.widgets]
+        dependencies=[settings.rail_sort_method, story.widgets, story.folders]
     )
 
     directory_view = ft.ListView(

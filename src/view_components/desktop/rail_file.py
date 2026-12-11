@@ -11,7 +11,7 @@ from contexts.contexts import AppContext
 @ft.component
 def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, delete_widget: callable):
 
-    print("RailFile")
+    #print("RailFile")
 
     # Called when this item is right clicked
     def get_menu_options() -> list[ft.Control]:

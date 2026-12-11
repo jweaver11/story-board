@@ -13,6 +13,7 @@ from styles.tooltip import Tooltip
 from styles.buttons import PopupMenuButton, PopupMenuItem
 from styles.icons import all_icons, all_icons
 from styles.text_styles import ContextMenuTextStyle
+from utils.sanitize import sanitize
 
 
 @ft.component
@@ -166,6 +167,10 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
 
     print("RailFolder")
 
+    # A queued render can run after this folder has moved to a new path.
+    if story.folders.get(folder_path) is not folder:
+        return ft.Container(visible=False)
+
     show_cm, set_show_cm = ft.use_state(False)
 
     hint_text, set_hint_text = ft.use_state("")
@@ -258,20 +263,30 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     # Called when rename button is clicked
     async def rename_clicked(e=None):
 
-        def submit_rename(e=None):
-            #new_name = text_field_ref.current.value
+        async def submit_rename(e=None):
+            new_name = sanitize(text_field.value or "")
+            if not new_name or new_name in (".", ".."):
+                ft.context.page.show_dialog(shad.Toast("Folder name cannot be empty or invalid", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
+
+            new_path = os.path.join(os.path.dirname(os.path.normpath(folder_path)), new_name)
+            if os.path.normpath(folder_path) == os.path.normpath(new_path):
+                ft.context.page.pop_dialog()
+                return
+            if os.path.normcase(os.path.normpath(folder_path)) != os.path.normcase(os.path.normpath(new_path)) and os.path.lexists(new_path):
+                ft.context.page.show_dialog(shad.Toast("Folder already exists", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
+            try:
+                await story.rename_folder(folder_path, new_path)
+            except OSError as ex:
+                ft.context.page.show_dialog(shad.Toast(f"Could not rename folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
             ft.context.page.pop_dialog()
-            return
-            story.rename_folder()
-        
-                
-        text_field_ref = ft.Ref(ft.TextField)()
 
         # Our text field that our functions use for renaming and referencing
         text_field = shad.Input(
             value=folder.name, 
             autofocus=True, 
-            ref=text_field_ref,
             on_submit=submit_rename,
             #on_change=_name_check, 
         )
@@ -462,7 +477,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
         shape=ft.RoundedRectangleBorder(radius=4),
         on_change=lambda: folder.__setattr__('expanded', expansion_tile.expanded),
-        controls=[new_item_tf] + sub_folder_controls,
+        controls=[new_item_tf, *sub_folder_controls],
         animation_style=ft.AnimationStyle(
             ft.Duration(milliseconds=100), ft.Duration(milliseconds=100), 
             ft.AnimationCurve.DECELERATE, ft.AnimationCurve.DECELERATE

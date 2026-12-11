@@ -149,4 +149,4 @@ def load_directory_controls(
     # Handle errors
     except Exception as e:
         print(f"Error loading directory data from {directory}: {e}")
-        return None
+        return []

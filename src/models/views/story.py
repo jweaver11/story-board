@@ -21,6 +21,7 @@ from dataclasses import dataclass, field, fields, asdict
 from contexts.contexts import AppContext, SettingsContext
 from utils.delete_file import delete_file
 from utils.check_unique import get_filename
+from utils.sanitize import sanitize
 
 @ft.observable
 @dataclass
@@ -305,7 +306,7 @@ class Story:
             # Delete any widgets that were in this folder or its sub-folders.
             # Iterate a copy so removing items mid-loop doesn't skip entries.
             for widget_id, widget in list(self.widgets.items()):
-                widget_dir = widget.data.get('directory_path')
+                widget_dir = widget.directory_path
                 if not widget_dir:
                     continue
 
@@ -380,7 +381,8 @@ class Story:
     async def rename_folder(self, old_path: str, new_path: str):
         ''' Renames the folder in our story structure '''
 
-        # Does the actual renaming
+        old_path = os.path.normpath(old_path)
+        new_path = os.path.normpath(new_path)
         os.rename(old_path, new_path)
 
         # Normalize once for path-boundary prefix matching (avoids matching 'chapters_extra' when looking for 'chapters')
@@ -394,24 +396,23 @@ class Story:
                 relative = os.path.relpath(widget.directory_path, old_path)
                 widget.directory_path = new_path if relative == '.' else os.path.join(new_path, relative)
 
-        # Update sub-folder keys BEFORE renaming the top-level key so we never match the already-renamed entry
-        for folder in self.folders.copy():
-            folder_norm = os.path.normcase(os.path.normpath(folder))
-            # Only touch genuine sub-folders, not the top-level folder itself
-            if folder_norm != old_norm and folder_norm.startswith(old_norm + os.sep):
-                relative = os.path.relpath(folder, old_path)
-                new_folder_path = os.path.join(new_path, relative)
-                folder_data = self.folders.pop(folder)
-                self.folders[new_folder_path] = folder_data
-
-        # Now rename the top-level folder entry
-        if old_path in self.folders:
-            self.folders[old_path]['name'] = os.path.basename(new_path)
-            self.folders[new_path] = self.folders.pop(old_path)
+        folders = {}
+        for folder_path, folder in self.folders.items():
+            folder_norm = os.path.normcase(os.path.normpath(folder_path))
+            if folder_norm == old_norm:
+                folder.name = os.path.basename(new_path)
+                folders[new_path] = folder
+            elif folder_norm.startswith(old_norm + os.sep):
+                relative = os.path.relpath(folder_path, old_path)
+                folders[os.path.join(new_path, relative)] = folder
+            else:
+                folders[folder_path] = folder
+        self.folders = folders
 
         for widget in self.widgets.values():
             await widget.save_file()
         await self.save_file()
+        self.notify()
         
     def start_periodic_worker(self):
         self._periodic_worker_running = True
