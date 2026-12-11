@@ -473,7 +473,7 @@ def WidgetNode(
         on_pan_update=move_widget_node,
         on_pan_end=_drag_end,
         mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
-        drag_interval=20,
+        drag_interval=50,
     )     
     
     highlight_container = ft.Container(
@@ -858,11 +858,6 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     target_widget, set_target_widget = ft.use_state("")   # Target widget id for establishing new connection
     feedback_start_position, set_feedback_start_position = ft.use_state((NODE_STACK_PADDING, NODE_STACK_PADDING))   # Feedback when creating a new connection
     feedback_end_position, set_feedback_end_position = ft.use_state((NODE_STACK_PADDING, NODE_STACK_PADDING))   # Feedback when creating a new connection
-
-    # Grab story context
-    #story: Story = ft.use_context(StoryContext) 
-    #if story is None:
-        #return ft.Text("Story not found")
 
     node_ctrls = ft.use_memo(
         lambda: build_node_ctrls(),
