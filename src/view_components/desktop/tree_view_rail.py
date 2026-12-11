@@ -318,10 +318,11 @@ def TreeViewRail():
                 on_click=change_sort_method, close_on_click=True, data="creation_date_reversed",
             ),
         ]
-     
-      
 
     highlighting_rail, set_highlighting_rail = ft.use_state(False)
+
+
+    max_height = 640    # Max height of the context menu column before it starts scrolling
 
 
     header = ft.Row(
@@ -331,7 +332,15 @@ def TreeViewRail():
             shad.ContextMenu(
                 HighlightButton(content=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), use_padding=True, padding=6),
                 open_on_tap=True,
-                items=new_item_options(),
+                items=[
+                    ft.Column(
+                        controls=new_item_options(),
+                        spacing=0,
+                        height=min(ft.context.page.height * 0.85, max_height),
+                        scroll=ft.ScrollMode.HIDDEN,
+                        tight=True,
+                    ),
+                ]
             ),
             shad.ContextMenu(
                 HighlightButton(content=ft.Icon(ft.Icons.SORT_OUTLINED, ft.Colors.PRIMARY), use_padding=True, padding=6),
