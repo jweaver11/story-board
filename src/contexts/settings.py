@@ -411,7 +411,7 @@ def AppearanceView(app, settings: Settings, story: Story=None) -> ft.Control:
                 visible=False
             )
 
-        ], expand=True, spacing=20)
+        ], expand=True, spacing=20, scroll=ft.ScrollMode.AUTO)
     )
 
 
@@ -967,6 +967,7 @@ def TemplateView(app, settings, story=None):
         ft.NavigationRail(
             selected_index=type_index, on_change=change_type,
             label_type=ft.NavigationRailLabelType.ALL, bgcolor=ft.Colors.TRANSPARENT,
+            scrollable=True,
             destinations=[
                 ft.NavigationRailDestination(
                     icon=widget_icons[tag],
@@ -1285,7 +1286,7 @@ def CloudView(app, settings: Settings, story: Story=None):
                 alignment=ft.MainAxisAlignment.START, horizontal_alignment=ft.CrossAxisAlignment.START, margin=ft.Margin.only(top=10, bottom=10)
             ),
             
-        ], alignment=ft.MainAxisAlignment.START, expand=True, spacing=0)
+        ], alignment=ft.MainAxisAlignment.START, expand=True, spacing=0, scroll=ft.ScrollMode.AUTO)
     )
 
 
