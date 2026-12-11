@@ -230,9 +230,8 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         set_hint_text(new_item_tag.capitalize().replace("_", " ").replace(":", " ") + " Name")
 
         # Expand and focus the tf (text field) for new item creation
-        if expanded == False:
-            set_expanded(True)
-            folder.__setattr__('expanded', expanded)
+        if not folder.expanded:
+            folder.__setattr__('expanded', True)
 
         
         await new_item_tf_ref.current.focus()
@@ -366,19 +365,6 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         if show_notes:
             await notes_tf_ref.current.focus()
 
-    # Called when we need to reload this directory tile
-    async def toggle_expansion_tile(e=None):
-        set_expanded(not expanded)
-        folder.__setattr__('expanded', expanded)
-
-    
-    async def update_notes(e=None):
-        return
-        #folder.notes = notes_text.value
-        #expansion_tile.title.tooltip = Tooltip(message=folder.notes)
-        #expansion_tile.title.update()
-
-
     adding_new_item, set_adding_new_item = ft.use_state(False)
     new_item_tag, set_new_item_tag = ft.use_state("")
 
@@ -408,7 +394,8 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     notes_tf_ref = ft.use_ref(ft.Ref(shad.Textarea()))
 
     notes_text = shad.Textarea(
-        value=folder.notes, on_blur=update_notes, width=300, autofocus=True,
+        value=folder.notes, 
+        width=300, autofocus=True,
         ref=notes_tf_ref,
         label=ft.Row([
             ft.Text(f"{folder.name} Notes"), 
@@ -432,10 +419,13 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         on_dismiss=toggle_open_notes,
     )
 
-    sub_folder_controls = load_directory_controls(
-        story=story,
-        directory=folder_path,
-        sort_method=sort_method,
+    sub_folder_controls = ft.use_memo(
+        lambda: load_directory_controls(
+            story=story,
+            directory=folder_path,
+            sort_method=sort_method,
+        ),
+        dependencies=[story.folders, story.widgets, sort_method, folder_path]
     )
 
     context_menu = shad.ContextMenu(   # CM for opening menu when right clicking title of expansion tile
@@ -445,9 +435,6 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         opacity=1 if show_cm else 0
     )
 
-    expanded, set_expanded = ft.use_state(folder.expanded)
-    
-
     # The expansiontile that will hold everything
     expansion_tile = ft.ExpansionTile(
         title=ft.GestureDetector(
@@ -455,7 +442,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             on_exit=lambda: set_show_cm(False),
             content=shad.ContextMenu(
                 content=ft.Container(
-                    on_click=toggle_expansion_tile,
+                    on_click=lambda: folder.__setattr__('expanded', not folder.expanded),
                     content=ft.Row(
                         [
                             ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color),  # icon
@@ -473,14 +460,14 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         dense=True, min_tile_height=0,
         collapsed_shape=ft.RoundedRectangleBorder(radius=4),
         visual_density=ft.VisualDensity.COMPACT,
-        expanded=expanded,
+        expanded=folder.expanded,
         tile_padding=ft.Padding(6, 2, 6, 2),
         icon_color=folder.color, 
         adaptive=True,
         controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented slightly
         expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
         shape=ft.RoundedRectangleBorder(radius=4),
-        on_change=lambda: folder.__setattr__('expanded', folder.expanded),
+        on_change=lambda e: folder.__setattr__('expanded', e.control.expanded),
         controls=[new_item_tf, *sub_folder_controls],
         animation_style=ft.AnimationStyle(
             ft.Duration(milliseconds=100), ft.Duration(milliseconds=100), 
@@ -531,13 +518,11 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         ),
     )
     
-    # Set the content
-    return ft.GestureDetector(
+    # Draggable needs a wrapper for some reason
+    return ft.Container(
         content=draggable,
-        #on_enter=lambda: set_show_cm(True),
-        #on_exit=lambda: set_show_cm(False),
         expand=True,
-        mouse_cursor=ft.MouseCursor.CLICK,
     )
 
-# TODO: Move, rename, delete folder all should be in story
+# TODO: Move. 
+# Move from rail to folder. Folder to folder.
