@@ -356,14 +356,8 @@ def MenuBar():
         )
         ft.context.page.show_dialog(dlg)
 
-    async def handle_export(e=None):
-        if page.route == "/tutorial":
-            return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
-        if story:
-            await story.handle_export() 
+    
         
-
-    highlighting_menu_button, set_highlighting_menu_button = ft.use_state(False)
 
     # Create our menu bar with submenu items
     file_options = shad.ContextMenu(
@@ -387,14 +381,6 @@ def MenuBar():
                 leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY, size=20),
                 disabled=story is None,
                 on_click=handle_rename_story,
-            ),
-            shad.MenuItem(
-                "Export",
-                leading=ft.Icon(ft.Icons.FILE_DOWNLOAD_OUTLINED, ft.Colors.PRIMARY, size=20),
-                disabled=story is None,
-                tooltip="Export widgets from your story into other formats.",
-                on_click=handle_export,
-                visible=False
             ),
             shad.MenuItem(
                 "Settings",

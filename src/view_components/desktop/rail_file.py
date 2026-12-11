@@ -17,6 +17,11 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
     def get_menu_options() -> list[ft.Control]:
         ''' Pops open a column of the menu options for this tree view item'''
 
+        async def handle_export(e=None):
+            if ft.context.page.route == "/tutorial":
+                return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+            await widget.handle_export()
+
         async def delete_clicked(e=None):
             async def delete_confirmed(_=None):
                 ''' Deletes the widget after confirmation '''
@@ -43,6 +48,13 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
                 content="Rename", 
                 on_click=rename_clicked, 
             ),   
+            shad.MenuItem(
+                "Export",
+                leading=ft.Icon(ft.Icons.FILE_DOWNLOAD_OUTLINED, widget.color, size=20),
+                tooltip="Export Manuscripts as other file formats",
+                on_click=handle_export,
+                visible=widget.tag == "manuscript"
+            ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), content="Delete", 

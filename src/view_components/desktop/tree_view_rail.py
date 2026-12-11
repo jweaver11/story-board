@@ -336,7 +336,7 @@ def TreeViewRail():
                     ft.Column(
                         controls=new_item_options(),
                         spacing=0,
-                        height=min(ft.context.page.height * 0.85, max_height),
+                        height=min(ft.context.page.height * 0.87, max_height),
                         scroll=ft.ScrollMode.HIDDEN,
                         tight=True,
                     ),

@@ -10,6 +10,7 @@ from styles.text_fields import TextField
 import flet_shadcn_ui as shad
 from dataclasses import dataclass, field
 from contexts.contexts import SettingsContext
+from utils.check_unique import get_filename
 
 
 MANUSCRIPT_WIDTH = 820
@@ -28,7 +29,7 @@ class Manuscript(Widget):
     manuscript_data: list = None
 
     async def export(self, file_type: str="docx"):
-        manuscript_data = self.data.get('manuscript_data') or []
+        manuscript_data = self.manuscript_data or []
         paragraphs = self._parse_manuscript_ops(manuscript_data)
 
         if file_type == "docx":
@@ -163,6 +164,59 @@ class Manuscript(Widget):
         buffer = BytesIO()
         pages[0].save(buffer, format="PDF", save_all=True, append_images=pages[1:])
         return buffer.getvalue()
+
+    # Opens the dialog to export
+    async def handle_export(self, e=ft.Event[ft.Button]):
+
+        async def export_confirmed(e=None):
+            folder_path = await ft.FilePicker().get_directory_path()
+            if not folder_path:
+                return
+
+            destination_path = os.path.join(folder_path, f"{self.title} {self.tag}{export_type_select.value}")
+
+            data = await self.export(export_type_select.value.lstrip("."))
+            if data is None:
+                print("Data none")
+                return
+           
+            mode, encoding = ("w", "utf-8") if isinstance(data, str) else ("wb", None)
+            try:
+                with open(destination_path, mode, encoding=encoding) as destination_file:
+                    destination_file.write(data)
+            except Exception as e:
+                print(f"Error exporting {self.title}: {e}")
+                
+            ft.context.page.pop_dialog()
+            
+        
+
+            
+        export_type_select = shad.Select(
+            value=".docx",
+            label="File Type", data="manuscript",
+            width=100, 
+            options=[
+                shad.SelectOption(".docx"),
+                shad.SelectOption(".pdf"),
+                shad.SelectOption(".txt"),
+            ]
+        )
+
+            
+        ft.context.page.show_dialog(
+            shad.Dialog(
+                title="Export Manager",
+                description="Select the widgets to export, and which formats to use for each.",
+                content=ft.Column([
+                    export_type_select,
+                ], tight=True, scroll=ft.ScrollMode.AUTO),
+                actions=[
+                    shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                    shad.Button("Export", on_click=export_confirmed, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM)
+                ]
+            )
+        )
 
         
 @ft.component
