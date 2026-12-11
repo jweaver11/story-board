@@ -37,10 +37,8 @@ class Template(Widget):
     # Build our section data if it doesn't already exist
     def load_template(self, settings):
         if not self.sections:
-            #data = deepcopy(get_template(settings, self.tag))
             data = deepcopy(settings.templates.get(self.tag, {}))
             self.sections = data
-            print("Set section data as: ", self.sections)
 
 
     def add_section(self, section_name: str):

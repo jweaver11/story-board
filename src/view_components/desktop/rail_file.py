@@ -75,12 +75,8 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
         weight=ft.FontWeight.W_500,
         overflow=ft.TextOverflow.ELLIPSIS,
     )
-
-    # Get icon color from widget data if it exists
-    icon_color = widget.color
-
-        
-    leading_control = ft.Icon(icon, color=icon_color, margin=ft.Margin.only(left=6))
+   
+    leading_control = ft.Icon(icon, color=widget.color, margin=ft.Margin.only(left=6))
 
     edit_title_tf_ref = ft.use_ref(ft.Ref(ft.TextField))
 
@@ -119,7 +115,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
             data=widget.id,
             content_feedback=ft.TextButton(
                 ft.Row(
-                    controls=[ft.Icon(icon, icon_color, expand=True), ft.Text(widget.title, style=text_style, expand=True)], 
+                    controls=[ft.Icon(icon, widget.color, expand=True), ft.Text(widget.title, style=text_style, expand=True)], 
                     expand=True
                 )
             ),

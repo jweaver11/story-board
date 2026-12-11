@@ -687,12 +687,18 @@ class Story:
         #match tag:
             #case "canvas" | "map":
                 #data = {'canvas_data': data} if data is not None else None
+
+        title = sanitize(title)
+        if not title:
+            ft.context.page.show_dialog(shad.Toast(f"Invalid title", variant=shad.ToastVariant.DESTRUCTIVE))
+            return
             
         # Build the widget object
         widget = self.widget_builder(tag)(
             title=title, 
             directory_path=directory_path, 
             tag=tag,
+            color=color,
         )
 
         if not widget:
@@ -759,12 +765,8 @@ def StoryView(story: Story) -> ft.View:
 
     print("StoryView")
 
-    page = ft.context.page
-    app = ft.use_context(AppContext)
-    settings = ft.use_context(SettingsContext)
-
     # Set our specific event to detect keyboard events for the story
-    page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
+    ft.context.page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
 
     ft.on_mounted(lambda: story.start_periodic_worker())
     ft.on_unmounted(lambda: story.save_widgets())
