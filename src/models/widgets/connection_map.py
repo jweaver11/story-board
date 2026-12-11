@@ -18,6 +18,7 @@ from contexts.constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_S
 import math
 from dataclasses import dataclass, field
 from contexts.contexts import StoryContext
+from styles.popovers import ColorPopover
 
 NODE_LABEL_HEIGHT = 20  # Height of label above each widget img
 NODE_IMAGE_SIZE = 150   # Size of the widget image itself
@@ -221,7 +222,8 @@ def get_icon_menu_items():
 # Class for the nodes for each widget added to the connection map
 @ft.component
 def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, position: tuple, source_widget: str, target_widget: str, set_source_widget: callable, set_target_widget: callable):
-        
+
+    
 
     # Our displayed content when dragging from widget bank to stack to show as moving feedback
     is_dragging, set_is_dragging = ft.use_state(False)
@@ -321,7 +323,6 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
                         encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
                         # Save to our data
                         ref_widget.set_thumnail(encoded_string)
-                        close_popovers()
 
                 except Exception:
                     pass 
@@ -329,55 +330,38 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
         # Resets our image to nothing and our button to the placeholder
         async def clear_image(e: ft.Event):
             ref_widget.set_thumnail("")
-            close_popovers()
     
             
 
         async def change_color(e: ft.Event[ft.Control]):
             color = e.control.data
             ref_widget.__setattr__("color", color)
-            close_popovers()
 
-        
-        
-
-        def toggle_color_popover(e=None):
-            set_show_color_popover(not show_color_popover)
-
-        
-        def close_popovers(e=None):
-            set_show_color_popover(False)
-
-        
+   
 
         def remove_widget_from_map(e=None):
             widget_id = ref_widget.data.get('id')
-            for id in widget.data.get('widgets', {}).keys():   # Remove the node from data
+            for id in widget.widgets.keys():   # Remove the node from data
                 if id == widget_id:
-                    del widget.data['widgets'][id]
+                    del widget.widgets[id]
                     break
             # Remove all connections involving the widget
             widget.sever_connections(widget_id)
-            widget.build_connection_map()
-            widget.update()
 
         def handle_rename(e=None):
 
             async def confirm_rename(e=None):
                 new_title = new_name.value
-                await ref_widget.submit_rename(new_name=new_title)
-                content = build_content()
-                #update()
-                #await ref_widget.update_data(**{'title': new_title})
+                ref_widget.__setattr__("title", new_title)
 
             new_name = shad.Input(
-                value=ref_widget.data.get('title', ''),
+                value=ref_widget.title,
                 autofocus=True, 
                 on_submit=confirm_rename,
             )
             ft.context.page.show_dialog(
                 shad.Dialog(
-                    title=f"Rename {ref_widget.data.get('title', '')}", 
+                    title=f"Rename {ref_widget.title}", 
                     content=new_name,
                     # Our two action buttons at the bottom of the dialog
                     actions=[
@@ -387,47 +371,31 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
                 )
             )
         
-        show_color_popover, set_show_color_popover = ft.use_state(False)
 
         # color, rename, sever connections, set image, remove from map
         return [
-            ft.Row([ft.Text(f"{ref_widget.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-            color_popover := shad.Popover(
-                shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, ref_widget.data.get('color', 'primary'), size=20),
-                    content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    trailing=ft.Icons.ARROW_RIGHT,
-                    on_click=toggle_color_popover,
-                    close_on_click=False,
-                ),
-                ft.Column([
-                    shad.MenuItem(
-                        content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                        on_click=change_color, close_on_click=True, data=color,
-                    ) for color in colors
-                ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-                on_dismiss=close_popovers
-            ), 
+            ft.Row([ft.Text(f"{ref_widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            ColorPopover(ref_widget),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             
             
             shad.MenuItem(
                 on_click=handle_rename,
                 content="Rename", 
-                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ref_widget.data.get('color', 'primary'), size=20),
+                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ref_widget.color, size=20),
             ),
             shad.MenuItem(
-                on_click=lambda: widget.sever_connections(ref_widget.data.get('id')),
+                on_click=lambda: widget.sever_connections(ref_widget.id),
                 content="Sever", 
-                leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ref_widget.data.get('color', 'primary'), size=20),
+                leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ref_widget.color, size=20),
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ref_widget.data.get('color', 'primary'), size=20),
+                leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ref_widget.color, size=20),
                 content="Upload Image",
                 on_click=upload_image,
             ),
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ref_widget.data.get('color', 'primary'), size=20),
+                leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ref_widget.color, size=20),
                 content="Clear Image",
                 on_click=clear_image,
             ),
@@ -439,50 +407,65 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
             )
         ]
 
-    # Used for building our content in case we need to add it temporarily when dragging from the widgetacter bank
-    def build_content() -> ft.Container:
+   
 
-        def get_icon() -> ft.Icon:
-            return widget_icons.get(ref_widget.data.get('tag', 'error'))
+    def get_icon() -> ft.Icon:
+        return widget_icons.get(ref_widget.tag)
+
+    highlighting, set_highlighting = ft.use_state(False)
             
 
-        drag_handle = ft.GestureDetector(     # GD for moving the node via pan events
-            ft.Text(
-                ref_widget.data.get('title'), 
-                style=ft.TextStyle(NODE_LABEL_HEIGHT, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
-                text_align=ft.TextAlign.CENTER,
-                max_width=NODE_SIZE,
-                overflow=ft.TextOverflow.ELLIPSIS
-            ),
-            #on_pan_start=_start_drag,
-            #on_pan_update=move_widget_node,
-            #on_pan_end=_drag_end,
-            mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
-            drag_interval=20,
-        )     
-        
-        highlight_container = ft.Container(
-            width=NODE_IMAGE_SIZE,  # Always be the image size + offset border
-            height=NODE_IMAGE_SIZE,
-            shape=ft.BoxShape.CIRCLE,
-            border=ft.Border.all(1, ref_widget.data.get('color')),
-            shadow=STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.data.get('color')),
-            bgcolor=ft.Colors.SURFACE,
-            content=ft.Image(
-                ref_widget.data.get('images', [])[0], 
-                expand=True, 
-                gapless_playback=True,
-                fit=ft.BoxFit.COVER,
-                border_radius=ft.BorderRadius.all(NODE_IMAGE_SIZE / 2)
-            ) if ref_widget.data.get('images', [])[0] else
-            ft.Icon(get_icon(), ref_widget.data.get('color'), size=ICON_SIZE), # Icon placeholder
-        )     
+    drag_handle = ft.GestureDetector(     # GD for moving the node via pan events
+        ft.Text(
+            ref_widget.title, 
+            style=ft.TextStyle(NODE_LABEL_HEIGHT, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
+            text_align=ft.TextAlign.CENTER,
+            max_width=NODE_SIZE,
+            overflow=ft.TextOverflow.ELLIPSIS
+        ),
+        #on_pan_start=_start_drag,
+        #on_pan_update=move_widget_node,
+        #on_pan_end=_drag_end,
+        mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
+        drag_interval=20,
+    )     
+    
+    highlight_container = ft.Container(
+        width=NODE_IMAGE_SIZE,  # Always be the image size + offset border
+        height=NODE_IMAGE_SIZE,
+        shape=ft.BoxShape.CIRCLE,
+        border=ft.Border.all(1, ref_widget.color),
+        shadow=STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.color) if highlighting else None,
+        bgcolor=ft.Colors.SURFACE,
+        content=ft.Image(
+            ref_widget.images[0], 
+            expand=True, 
+            gapless_playback=True,
+            fit=ft.BoxFit.COVER,
+            border_radius=ft.BorderRadius.all(NODE_IMAGE_SIZE / 2)
+        ) if ref_widget.images[0] else
+        ft.Icon(get_icon(), ref_widget.color, size=ICON_SIZE), # Icon placeholder
+    )     
 
-        content=build_content(),    
+    # Highlight our widgetacter node when we hover over it
+    async def highlight(e=None):
+        ''' When we hover over a widgetacter node, we want to highlight it and show its connections '''
+        if source_widget:
+            set_target_widget(e.control.data)
+        set_highlighting(True)
+
+    # Stop highlighting our widgetacter node when we stop hovering over it. Ignore if we're dragging
+    async def stop_highlight(e=None):
+        ''' When we stop hovering over a widgetacter node, we want to stop highlighting it '''
+        if is_dragging:
+            return
+        if target_widget:
+            set_target_widget(None)
+        set_highlighting(False)
 
     return ft.GestureDetector(
-        #on_enter=_highlight,
-        #on_exit=_stop_highlight,
+        on_enter=highlight,
+        on_exit=stop_highlight,
         #on_pan_start=start_new_connection,   # Show line to follow mouse
         #on_pan_update=_update_line,   # Update line to follow mouse
         #on_pan_end=_create_new_connection,  # Create the new connection when dragging ends (or remove it if it already exists)
@@ -502,8 +485,8 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
                 horizontal_alignment=ft.CrossAxisAlignment.CENTER,
                 spacing=0,
                 controls=[
-                    #drag_handle,
-                    #highlight_container     
+                    drag_handle,
+                    highlight_container     
                 ]
             ),
             get_widget_node_menu_items()
@@ -511,23 +494,7 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
     )
 
 
-    # Highlight our widgetacter node when we hover over it
-    async def _highlight(self, e=None):
-        ''' When we hover over a widgetacter node, we want to highlight it and show its connections '''
-        if widget.source_widget:
-            widget.target_widget = e.control.data
-        highlight_container.shadow = STACK_ITEM_HIGHLIGHT_SHADOW(ref_widget.data.get('color'))
-        update()
-
-    # Stop highlighting our widgetacter node when we stop hovering over it. Ignore if we're dragging
-    async def _stop_highlight(self, e=None):
-        ''' When we stop hovering over a widgetacter node, we want to stop highlighting it '''
-        if is_dragging:
-            return
-        if widget.target_widget:
-            widget.target_widget = None
-        highlight_container.shadow = STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.data.get('color'))
-        update()
+    
 
     async def _start_drag(self, e: ft.DragStartEvent):
         is_dragging = True
@@ -823,7 +790,7 @@ def ConnectionMapView(connection_map: ConnectionMap):
             return
 
         # Protect against widgets already on the map
-        if widget_id in connection_map.data['widgets']:
+        if widget_id in connection_map.widgets:
             ft.context.page.show_dialog(shad.Toast("Widget is already on the map.", duration=ft.Duration(seconds=8)))
             return
 
@@ -889,7 +856,14 @@ def ConnectionMapView(connection_map: ConnectionMap):
             connection_map.widgets.pop(widget_id, None)
             continue
 
-        connections_stack.controls.append(WidgetNode(widget_id, connection_map, ref_widget, position))
+        connections_stack.controls.append(
+            WidgetNode(
+                widget_id, connection_map, ref_widget, position,
+                source_widget, target_widget,
+                set_source_widget,
+                set_target_widget,
+            )
+        )
 
     # Drag target on top to allow new widgets to be dropped onto the map
     connections_stack.controls.append(
