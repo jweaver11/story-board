@@ -260,7 +260,7 @@ class Story:
             # Touch the observable by reassigning the list
             self.visible_widgets = remaining
 
-    async def move_widget(self, widget_id: str, new_directory: str="") -> bool:
+    async def move_widget(self, widget_id: str, new_directory: str) -> bool:
         '''Moves a widget to a new directory.'''
 
         # Grab the widget
@@ -269,8 +269,6 @@ class Story:
             return False
 
         # Set the new directory and sanitize it
-        if not new_directory:
-            new_directory = self.get_content_directory_path()
         new_directory = str(new_directory).strip()
         if not new_directory:
             return False
@@ -329,15 +327,33 @@ class Story:
         await self.save_file()
 
     # Called when moving a folder to a new location
-    async def move_folder(self, old_path: str, new_path: str) -> bool:
-        '''Moves a folder and updates its folder and widget paths.'''
+    async def move_folder(self, old_path: str, new_parent_path: str) -> bool:
+        '''Moves a folder into an existing parent and updates descendant paths.'''
         old_norm = os.path.normcase(os.path.abspath(old_path))
-        new_norm = os.path.normcase(os.path.abspath(new_path))
-        if old_norm == new_norm:
-            return False
-        if new_norm.startswith(old_norm + os.sep):
+        folder_path = next(
+            (path for path in self.folders if os.path.normcase(os.path.abspath(path)) == old_norm),
+            None,
+        )
+        if folder_path is None:
+            raise FileNotFoundError(f"Folder not found in story: {old_path}")
+
+        old_path = os.path.normpath(folder_path)
+        new_parent_path = os.path.normpath(new_parent_path)
+        parent_norm = os.path.normcase(os.path.abspath(new_parent_path))
+        if parent_norm == old_norm or parent_norm.startswith(old_norm + os.sep):
             raise ValueError("Cannot move a folder into itself or its subfolders")
-        if os.path.lexists(new_path):
+
+        new_path = os.path.join(new_parent_path, os.path.basename(old_path))
+        new_norm = os.path.normcase(os.path.abspath(new_path))
+        if new_norm == old_norm:
+            return False
+        if not os.path.isdir(new_parent_path):
+            raise NotADirectoryError(f"Destination folder does not exist: {new_parent_path}")
+        if os.path.lexists(new_path) or any(
+            os.path.normcase(os.path.abspath(path)) == new_norm
+            or os.path.normcase(os.path.abspath(path)).startswith(new_norm + os.sep)
+            for path in self.folders
+        ):
             raise FileExistsError(f"Destination already exists: {new_path}")
 
         def relocated_path(path: str):
@@ -353,26 +369,27 @@ class Story:
         except shutil.Error as exc:
             raise OSError(f"Could not move folder: {exc}") from exc
 
-        folders = self.data.get('folders', {})
-        folders_to_update = {}
-        for folder_path in list(folders):
-            updated_path = relocated_path(folder_path)
-            if updated_path is not None:
-                folders_to_update[updated_path] = folders.pop(folder_path)
-        folders.update(folders_to_update)
-        self.update_data(**{'folders': folders})
+        self.folders = {
+            relocated_path(path) or path: folder
+            for path, folder in self.folders.items()
+        }
 
         moved_widgets = []
         for widget in self.widgets.values():
-            widget_path = widget.data.get('directory_path')
+            widget_path = widget.directory_path
             updated_path = relocated_path(widget_path) if widget_path else None
             if updated_path is not None:
-                widget.update_data(**{'directory_path': updated_path})
+                widget.directory_path = updated_path
                 moved_widgets.append(widget)
 
+        failed_widgets = []
         for widget in moved_widgets:
-            await widget.save_file()
+            if await widget.save_file() is False:
+                failed_widgets.append(widget.title)
         await self.save_file()
+        self.notify()
+        if failed_widgets:
+            raise OSError(f"Folder moved, but could not save widgets: {', '.join(failed_widgets)}")
         return True
 
     async def rename_folder(self, old_path: str, new_path: str):

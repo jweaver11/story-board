@@ -34,33 +34,22 @@ def TreeViewRail():
     # Called when a widget is dragged and dropped into this directory
     async def accept_drag(e: ft.DragTargetEvent):
         ''' Accepts a rail file or folder to move into the base content directory '''
-        from view_components.desktop.rail_folder import RailFolder
 
         draggable = e.page.get_control(e.src_id)
+        identifier = draggable.data
         set_highlighting_rail(False)
 
-
-        # Helper method to move a folder to a new directory
-        async def _move_folder_to_directory(folder, new_directory: str):
-            ''' Moves a folder and all its contents to a new directory '''
-            new_folder_path = os.path.join(new_directory, os.path.basename(folder.full_path))
-            try:
-                if await story.move_folder(folder.full_path, new_folder_path):
-                    story.tree_view_rail.reload_rail()
-            except (OSError, ValueError) as ex:
-                page.show_dialog(shad.Toast(f"Error moving folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
-        
-        # If its a folder, run the move folder task
-        #if isinstance(draggable.data, RailFolder):
-            #print(draggable.data)
-            #return
-            # Handle folder movement
-            #page.run_task(_move_folder_to_directory, draggable.data, new_directory)
-            #return
-
         # Moving widgets
-        widget_id = draggable.data
-        await story.move_widget(widget_id)
+        if identifier in story.widgets:
+            await story.move_widget(identifier, story.get_content_directory_path())
+            return
+
+        # Otherwise it must be a folder
+        if identifier in story.folders:
+            try:
+                await story.move_folder(identifier, story.get_content_directory_path())
+            except (OSError, ValueError) as ex:
+                page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
 
     
 

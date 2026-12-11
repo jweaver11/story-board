@@ -328,36 +328,23 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         
 
     # Called when a widget is dragged and dropped into this directory
-    async def on_drag_accept(e: ft.DragTargetEvent):
+    async def accept_drag(e: ft.DragTargetEvent):
         ''' Moves our widgets or folders into this directory from wherever they were '''
         
         draggable = e.page.get_control(e.src_id)
+        identifier = draggable.data
 
-        # Check if the data is a RailFolder instance
-        if isinstance(draggable.data, RailFolder):
-            # Handle folder movement
-            await move_folder(draggable.data, folder_path)
+        # Moving widgets
+        if identifier in story.widgets:
+            await story.move_widget(identifier, folder_path)
             return
 
-        # Otherwise treat as a widget (RailFile) - data contains the widget ID
-        widget = story.get_widget_by_id(draggable.data)
-
-        if widget is None:
-            print("Error: Widget not found for drag accept")
-            return
-
-        # Call the move file using the new directory path
-        #await widget.move_file(new_directory=folder_path)
-
-    async def move_folder(new_parent_path: str):
-        ''' Moves a folder and all its contents to a new parent directory '''
-
-        new_folder_path = os.path.join(new_parent_path, os.path.basename(folder_path))
-        try:
-            await story.move_folder(folder_path, new_folder_path)
-        except (OSError, ValueError) as e:
-            print(f"Error moving folder: {e}")
-            return
+        # Otherwise it must be a folder
+        if identifier in story.folders:
+            try:
+                await story.move_folder(identifier, folder_path)
+            except (OSError, ValueError) as ex:
+                ft.context.page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
 
     async def toggle_open_notes(e=None):
         set_show_notes(not show_notes)
@@ -478,7 +465,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     # Wrap in all in a drag target so we can drag to move widgets into different folders
     drag_target = ft.DragTarget(
         group="widgets",
-        on_accept=on_drag_accept,
+        on_accept=accept_drag,
         expand=True,
         content=ft.Container(
             expand=True,
@@ -499,7 +486,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     draggable = ft.Draggable(
         group="widgets",
         content=drag_target,
-        data=folder,  # Store reference to this RailFolder for identification
+        data=folder_path,  # Store reference to this RailFolder for identification
         expand=True,
         content_feedback=ft.TextButton(
             ft.Row([
@@ -523,6 +510,3 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         content=draggable,
         expand=True,
     )
-
-# TODO: Move. 
-# Move from rail to folder. Folder to folder.
