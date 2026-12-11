@@ -99,22 +99,10 @@ class Widget:
         ft.context.page.show_dialog(shad.Toast(f"A {tag} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
         return False
     
-    
-       
-    # Called to hide the widget from the workspace
-    async def hide_widget(self, e=None):
-        ''' Hides this widget from the workspace but keeps it in the story and rail '''
-
-        # Remove us from the stories visible widgets list
-        if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-            self.story.data.get('visible_widgets', []).remove(self.data.get('id'))
-            
-            # Widgets that must be rendered on the page to save
-            if self.data.get('tag', '') == "manuscript":        # or self.data.get('tag', '') == "canvas" or self.data.get('tag', '') == "map" or self.data.get('tag', '') == "canvas_board":    
-                await self.save_file() 
-                #if self.data.get('tag', '') == "canvas_board":
-                    #self.canvases_list.clear()  # Remove stale canvas references
-            await self.story.workspace.remove_widget_from_workspace(self)
+    # Sets the first image that we use as a thumbnail as the passed in str
+    def set_thumnail(self, img: str):
+        self.images[0] = img
+        self.notify()
         
 
     async def handle_export(self) -> bytes:

@@ -275,7 +275,7 @@ def SettingsBody(app, settings: Settings, set_show: callable, story: Story=None)
                 padding=ft.Padding.only(left=10, top=6, bottom=6),
                 bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if settings.dlg_category == idx else None
             ) for idx, section in enumerate(sections)
-        ], spacing=16),
+        ], spacing=10),
     )
 
     return ft.Row(
