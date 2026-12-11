@@ -167,14 +167,14 @@ class Story:
         
 
         if path is None:
-            directory_path = self.get_content_directory_path()
+            path = self.get_content_directory_path()
 
         try:
             
             # Clean up names for folders created through the UI.
             name = name.rstrip()
             name = sanitize(name)
-            folder_path = os.path.join(directory_path, name)
+            folder_path = os.path.join(path, name)
 
             if folder_path in self.folders:
                 ft.context.page.show_dialog(shad.Toast("Folder already exists", variant=shad.ToastVariant.DESTRUCTIVE))
@@ -291,45 +291,42 @@ class Story:
         
 
         
-    # Called when deleting a folder/folder from our story
-    def delete_folder(self, full_path: str):
+    # Called when deleting a folder from our story
+    async def delete_folder(self, full_path: str):
         ''' Deletes a folder from our story structure '''
 
-        try:
-            # Normalize once for path-boundary prefix matching
-            full_norm = os.path.normcase(os.path.normpath(full_path))
+        full_norm = os.path.normcase(os.path.abspath(full_path))
 
-            # Delete the folder from storage
-            shutil.rmtree(full_path)
+        def is_inside(path: str) -> bool:
+            path_norm = os.path.normcase(os.path.abspath(path))
+            return path_norm == full_norm or path_norm.startswith(full_norm + os.sep)
 
+        shutil.rmtree(full_path)
 
-            # Delete any widgets that were in this folder or its sub-folders.
-            # Iterate a copy so removing items mid-loop doesn't skip entries.
-            for widget_id, widget in list(self.widgets.items()):
-                widget_dir = widget.directory_path
-                if not widget_dir:
-                    continue
-
-                widget_dir_norm = os.path.normcase(os.path.normpath(widget_dir))
-                if widget_dir_norm == full_norm or widget_dir_norm.startswith(full_norm + os.sep):
-                    ft.context.page.run_task(self.workspace.remove_widget_from_workspace, self.widgets.pop(widget_id, None)  )  # Remove the widget from the workspace if it was visible
-
-            # Remove this folder and every sub-folder from story data
-            for folder_path in list(self.data['folders'].keys()):
-                folder_norm = os.path.normcase(os.path.normpath(folder_path))
-                if folder_norm == full_norm or folder_norm.startswith(full_norm + os.sep):
-                    self.data['folders'].pop(folder_path, None)
-
-            # Save AFTER all data has been cleaned up so nothing orphaned persists
-            self.update_data(**{'folders': self.data['folders']})   
-
-            if self.data.get('selected_rail', "content") != "canvas":
-                self.tree_view_rail.reload_rail()
-           
-
-        # Handle errors
-        except Exception as e:
-            print(f"Error deleting folder: {e}")
+        removed_ids = {
+            widget_id for widget_id, widget in self.widgets.items()
+            if widget.directory_path and is_inside(widget.directory_path)
+        }
+        remaining_visible = [widget_id for widget_id in self.visible_widgets if widget_id not in removed_ids]
+        removed_before_selected = sum(
+            widget_id in removed_ids
+            for widget_id in self.visible_widgets[:self.workspace_selected_index]
+        )
+        self.workspace_selected_index = max(
+            0, min(self.workspace_selected_index - removed_before_selected, len(remaining_visible) - 1)
+        )
+        self.visible_widgets = remaining_visible
+        if self.workspace_selected_index >= len(self.visible_widgets):
+            self.workspace_selected_index = max(0, len(self.visible_widgets) - 1)
+        self.widgets = {
+            widget_id: widget for widget_id, widget in self.widgets.items()
+            if widget_id not in removed_ids
+        }
+        self.folders = {
+            folder_path: folder for folder_path, folder in self.folders.items()
+            if not is_inside(folder_path)
+        }
+        await self.save_file()
 
     # Called when moving a folder to a new location
     async def move_folder(self, old_path: str, new_path: str) -> bool:

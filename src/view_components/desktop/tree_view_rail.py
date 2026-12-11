@@ -23,7 +23,7 @@ RAIL_RESIZER_WIDTH = 8
 @ft.component
 def TreeViewRail():
 
-    print("TreeViewRail")
+    #print("TreeViewRail")
 
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)

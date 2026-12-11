@@ -49,6 +49,8 @@ def load_directory_controls(
     
     def _canon_path(p: str) -> str:
         return os.path.normcase(os.path.normpath(p))
+
+    print("Loading Directory Controls", "TreeViewRail" if in_base_directory else "RailFolder")
     
     try: 
 
@@ -80,6 +82,11 @@ def load_directory_controls(
             full_path = os.path.join(directory, directory_name)
             
             folder: Folder = story.folders.get(full_path)
+
+            if not folder:
+                print(f"Folder not found in story: {full_path}")
+                continue
+
             folder_view = RailFolder(folder, full_path, story, folder.color, load_directory_controls, sort_method)
             sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
             folder_view.data = sort_data

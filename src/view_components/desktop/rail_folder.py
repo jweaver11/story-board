@@ -165,7 +165,7 @@ def NewItemPopover(new_item_clicked: callable):
 @ft.component
 def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str, load_directory_controls: callable, sort_method: str="alphabetical"):
 
-    print("RailFolder")
+    #print("RailFolder")
 
     # A queued render can run after this folder has moved to a new path.
     if story.folders.get(folder_path) is not folder:
@@ -307,11 +307,15 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     async def _delete_clicked(e):
         ''' Deletes this file from the story '''
 
-        def _delete_confirmed(e=None):
-            ''' Deletes the widget after confirmation '''
+        async def _delete_confirmed(e=None):
+            ''' Deletes the folder after confirmation '''
 
+            try:
+                await story.delete_folder(folder_path)
+            except OSError as ex:
+                ft.context.page.show_dialog(shad.Toast(f"Could not delete folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
             ft.context.page.pop_dialog()
-            story.delete_folder(folder_path)
 
         # Append an overlay to confirm the deletion
         dlg = shad.Dialog(
@@ -476,7 +480,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented slightly
         expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
         shape=ft.RoundedRectangleBorder(radius=4),
-        on_change=lambda: folder.__setattr__('expanded', expansion_tile.expanded),
+        on_change=lambda: folder.__setattr__('expanded', folder.expanded),
         controls=[new_item_tf, *sub_folder_controls],
         animation_style=ft.AnimationStyle(
             ft.Duration(milliseconds=100), ft.Duration(milliseconds=100), 
@@ -488,7 +492,9 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     drag_target = ft.DragTarget(
         group="widgets",
         on_accept=on_drag_accept,
+        expand=True,
         content=ft.Container(
+            expand=True,
             content=expansion_tile,
             theme=ft.Theme(
                 hover_color=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
@@ -507,6 +513,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         group="widgets",
         content=drag_target,
         data=folder,  # Store reference to this RailFolder for identification
+        expand=True,
         content_feedback=ft.TextButton(
             ft.Row([
                 ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, expand=True), 
@@ -527,8 +534,10 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     # Set the content
     return ft.GestureDetector(
         content=draggable,
-        on_enter=lambda: set_show_cm(True),
-        on_exit=lambda: set_show_cm(False),
+        #on_enter=lambda: set_show_cm(True),
+        #on_exit=lambda: set_show_cm(False),
+        expand=True,
+        mouse_cursor=ft.MouseCursor.CLICK,
     )
 
 # TODO: Move, rename, delete folder all should be in story
