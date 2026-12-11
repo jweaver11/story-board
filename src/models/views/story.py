@@ -211,6 +211,19 @@ class Story:
             print("Error finding widget")
             return
 
+        # Delete google docs in cloud first
+        if widget.tag == "google_doc":
+
+            # make sure we're connected to google
+            if not self.app.is_cloud_authed():
+                ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
+
+            success, error = await self.run_google_doc_cloud_action(widget, "delete")
+            if not success:
+                ft.context.page.show_dialog(shad.Toast(f"Error deleting {widget.title} in the cloud: {error}"))
+                return
+
         # If we delete the file successfully, remove it from the story and visible widgets
         if await delete_file(widget.get_file_path()):
             self.widgets.pop(widget_id, None)
@@ -218,6 +231,8 @@ class Story:
                 self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
                 if self.workspace_selected_index >= len(self.visible_widgets):
                     self.workspace_selected_index = max(0, len(self.visible_widgets) - 1)
+
+            ft.context.page.show_dialog(shad.Toast(f"Deleted {widget.title}"))
 
     # Called to show the widget in the workspace
     async def show_widget(self, e: ft.Event[ft.Control]):
@@ -241,14 +256,9 @@ class Story:
         if not widget:
             return
 
-        # Check google doc widgets. They are special
+        # Opens the doc in the cloud, they never touch the workspace
         if widget.__getattribute__('tag') == 'google_doc':
-            #app = ft.use_context(AppContext)
-            #if not app.is_cloud_authed():
-                #ft.context.page.show_dialog(shad.Toast(f"Connect to the cloud first to open {widget.title} from StoryBoard"))
-                #return
 
-            ft.context.page.show_dialog(shad.Toast(f"Opening {widget.title} in your browser..."))
             result, error = await self.run_google_doc_cloud_action(widget, "show")
             if not result:
                 ft.context.page.show_dialog(shad.Toast(f"Error opening {widget.title} in the cloud: {error}"))
@@ -306,7 +316,7 @@ class Story:
             
             result, error = await self.run_google_doc_cloud_action(widget, 'move', new_directory=new_directory)
             if not result:
-                ft.context.page.pop_dialog()  # Close the moving dialog if there was an error
+                
                 ft.context.page.show_dialog(shad.Toast(f"Error moving {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
             
@@ -736,6 +746,7 @@ class Story:
                     return (False, google_drive.describe_error(error))
                 return (True, "")
             case 'delete':
+                ft.context.page.show_dialog(shad.Dialog(f"Deleting {widget.title} from Google Drive...", modal=True, variant=shad.DialogVariant.ALERT))
                 try:
                     await asyncio.to_thread(
                         google_drive.delete_doc,
@@ -743,9 +754,12 @@ class Story:
                     )
                 except (OSError, ValueError, google_drive.SecureStorageError,
                         RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    ft.context.page.pop_dialog()  # Close the deleting dialog if successful
                     return (False, google_drive.describe_error(error))
+                ft.context.page.pop_dialog()  # Close the deleting dialog if successful
                 return (True, "")
             case 'show':
+                ft.context.page.show_dialog(shad.Toast(f"Opening {widget.title} in your browser..."))
                 return (webbrowser.open(widget.web_link), "")
             case 'move':
                 # Check we are connected and can move cloud first, then do it locally
@@ -762,6 +776,7 @@ class Story:
                     )
                 except (OSError, ValueError, google_drive.SecureStorageError,
                         RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    ft.context.page.pop_dialog()  # Close the moving dialog if there was an error
                     return (False, google_drive.describe_error(error))
                 ft.context.page.pop_dialog()  # Close the moving dialog if successful
                 return (True, "")
