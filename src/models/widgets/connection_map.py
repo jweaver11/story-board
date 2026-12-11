@@ -225,10 +225,7 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
 
     
 
-    # Our displayed content when dragging from widget bank to stack to show as moving feedback
-    is_dragging, set_is_dragging = ft.use_state(False)
-
-    is_mac = ft.context.page.platform.is_apple()
+    
 
 
     # Start creating a new connection (edge) from this node
@@ -340,7 +337,7 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
    
 
         def remove_widget_from_map(e=None):
-            widget_id = ref_widget.data.get('id')
+            widget_id = ref_widget.id
             for id in widget.widgets.keys():   # Remove the node from data
                 if id == widget_id:
                     del widget.widgets[id]
@@ -412,41 +409,6 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
     def get_icon() -> ft.Icon:
         return widget_icons.get(ref_widget.tag)
 
-    highlighting, set_highlighting = ft.use_state(False)
-            
-
-    drag_handle = ft.GestureDetector(     # GD for moving the node via pan events
-        ft.Text(
-            ref_widget.title, 
-            style=ft.TextStyle(NODE_LABEL_HEIGHT, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
-            text_align=ft.TextAlign.CENTER,
-            max_width=NODE_SIZE,
-            overflow=ft.TextOverflow.ELLIPSIS
-        ),
-        #on_pan_start=_start_drag,
-        #on_pan_update=move_widget_node,
-        #on_pan_end=_drag_end,
-        mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
-        drag_interval=20,
-    )     
-    
-    highlight_container = ft.Container(
-        width=NODE_IMAGE_SIZE,  # Always be the image size + offset border
-        height=NODE_IMAGE_SIZE,
-        shape=ft.BoxShape.CIRCLE,
-        border=ft.Border.all(1, ref_widget.color),
-        shadow=STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.color) if highlighting else None,
-        bgcolor=ft.Colors.SURFACE,
-        content=ft.Image(
-            ref_widget.images[0], 
-            expand=True, 
-            gapless_playback=True,
-            fit=ft.BoxFit.COVER,
-            border_radius=ft.BorderRadius.all(NODE_IMAGE_SIZE / 2)
-        ) if ref_widget.images[0] else
-        ft.Icon(get_icon(), ref_widget.color, size=ICON_SIZE), # Icon placeholder
-    )     
-
     # Highlight our widgetacter node when we hover over it
     async def highlight(e=None):
         ''' When we hover over a widgetacter node, we want to highlight it and show its connections '''
@@ -463,50 +425,14 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
             set_target_widget(None)
         set_highlighting(False)
 
-    return ft.GestureDetector(
-        on_enter=highlight,
-        on_exit=stop_highlight,
-        #on_pan_start=start_new_connection,   # Show line to follow mouse
-        #on_pan_update=_update_line,   # Update line to follow mouse
-        #on_pan_end=_create_new_connection,  # Create the new connection when dragging ends (or remove it if it already exists)
-        left=position[0],
-        top=position[1],
-        animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
-        offset=ft.Offset(-0.5, -0.5),
-        width=NODE_SIZE, 
-        mouse_cursor=ft.MouseCursor.PRECISE,
-        #data={'id': widget_id, 'position': position, 'widget_id': widget_id},   
-        drag_interval=20,
-        content=shad.ContextMenu(
-            ft.Column(
-                width=NODE_SIZE,    # Pad for border radius
-                height=NODE_SIZE,   # Pad for border radius
-                tight=True,
-                horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                spacing=0,
-                controls=[
-                    drag_handle,
-                    highlight_container     
-                ]
-            ),
-            get_widget_node_menu_items()
-        )
-    )
-
-
-    
-
-    async def _start_drag(self, e: ft.DragStartEvent):
-        is_dragging = True
-        if is_mac == True:
-            drag_handle.mouse_cursor = ft.MouseCursor.GRABBING
-            drag_handle.update()
+    async def _start_drag(e: ft.DragStartEvent):
+        set_is_dragging(True)
         
     # Moves our widgetacter node or feedback on the stack
-    async def move_widget_node(self, e: ft.DragUpdateEvent):
-            
-        left += e.local_delta.x
-        top += e.local_delta.y
+    async def move_widget_node(e: ft.DragUpdateEvent):
+
+        left = position[0] + e.local_delta.x
+        top = position[1] + e.local_delta.y
 
         # Clamp
         if left < NODE_STACK_PADDING + STACK_CUSHION: 
@@ -517,35 +443,88 @@ def WidgetNode(widget_id: str, widget: 'ConnectionMap', ref_widget: Widget, posi
             top = NODE_STACK_PADDING + STACK_CUSHION
         elif top > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
             top = FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION
-        
-        update()
 
         # Update the data in real time, but don't call a save until done dragging
-        widget.data['widgets'][widget_id] = (left, top)
-        
-        # Update our controls on the stack
-        for ctrl in widget.connections_stack.controls:
-
-            # Redraw the edges
-            if isinstance(ctrl, widget.ConnectionEdge):
-                if (ctrl.source_widget_id == widget_id or ctrl.target_widget_id == widget_id):
-                    ctrl.draw_connection()
-                    ctrl.update()
-
-            # Update the icons positions
-            elif isinstance(ctrl, widget.ConnectionIcon):
-                if (ctrl.source_widget_id == widget_id or ctrl.target_widget_id == widget_id):
-                    ctrl.set_position()
+        widget.widgets[widget_id] = (left, top)
 
     # Handles when we stop dragging
-    async def _drag_end(self, e: ft.DragEndEvent[ft.GestureDetector]):
-        is_dragging = False
-        if is_mac == True:
-            e.control.mouse_cursor = ft.MouseCursor.GRAB
-            update()
-        
-        # Update our positional data
-        widget.update_data(**{'widgets': widget.data['widgets']})
+    async def _drag_end(e: ft.DragEndEvent[ft.GestureDetector]):
+        set_is_dragging(False)
+
+    # State variables
+    highlighting, set_highlighting = ft.use_state(False)
+    is_dragging, set_is_dragging = ft.use_state(False)
+    is_mac = ft.context.page.platform.is_apple()
+            
+
+    drag_handle = ft.GestureDetector(     # GD for moving the node via pan events
+        ft.Text(
+            ref_widget.title, 
+            style=ft.TextStyle(NODE_LABEL_HEIGHT, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
+            text_align=ft.TextAlign.CENTER,
+            max_width=NODE_SIZE,
+            overflow=ft.TextOverflow.ELLIPSIS
+        ),
+        on_pan_start=_start_drag,
+        on_pan_update=move_widget_node,
+        on_pan_end=_drag_end,
+        mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
+        drag_interval=20,
+    )     
+    
+    highlight_container = ft.Container(
+        width=NODE_IMAGE_SIZE,  # Always be the image size + offset border
+        height=NODE_IMAGE_SIZE,
+        shape=ft.BoxShape.CIRCLE,
+        border=ft.Border.all(1, ref_widget.color),
+        shadow=STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.color) if highlighting or is_dragging else None,
+        bgcolor=ft.Colors.SURFACE,
+        content=shad.ContextMenu(
+            items=get_widget_node_menu_items(),
+            content=ft.GestureDetector(
+                on_enter=highlight,
+                on_exit=stop_highlight,
+                #on_pan_start=start_new_connection,   # Show line to follow mouse
+                #on_pan_update=_update_line,   # Update line to follow mouse
+                #on_pan_end=_create_new_connection,  # Create the new connection when dragging ends (or remove it if it already exists)
+                
+                
+                
+                width=NODE_SIZE, 
+                mouse_cursor=ft.MouseCursor.PRECISE,
+                drag_interval=20,
+                content=ft.Image(
+                    ref_widget.images[0], 
+                    expand=True, 
+                    gapless_playback=True,
+                    fit=ft.BoxFit.COVER,
+                    border_radius=ft.BorderRadius.all(NODE_IMAGE_SIZE / 2)
+                ) if ref_widget.images[0] else
+                ft.Icon(get_icon(), ref_widget.color, size=ICON_SIZE), # Icon placeholder
+            )     
+        )
+    )
+
+    return ft.Column(
+        #width=NODE_SIZE,    # Pad for border radius
+        #height=NODE_SIZE,   # Pad for border radius
+        tight=True,
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=0,
+        left=position[0],
+        top=position[1],
+        offset=ft.Offset(-0.5, -0.5),
+        animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
+        controls=[
+            drag_handle,
+            highlight_container     
+        ]
+    )
+
+
+    
+
+    
                 
 
 # Just for drawing the connection on the canvas, and icon on the stack
@@ -715,7 +694,8 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
     notes_text = shad.Textarea(
         value=connection.notes, 
         on_blur=lambda: connection.__setattr__('notes', notes_text_ref.current.value), 
-        width=300, autofocus=True,
+        width=300, 
+        autofocus=True,
         label=ft.Row([
             ft.Text("Notes"), 
             shad.Button(
