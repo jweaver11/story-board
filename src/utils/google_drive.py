@@ -48,15 +48,13 @@ SETTINGS_FILE_NAME = "settings.json"
 STORIES_FOLDER_NAME = "stories"
 WARNING_FILE_NAME = "WARNING.txt"
 WARNING_TEXT = (
-    "DO NOT RENAME, MOVE, OR DELETE ANY FILES OR FOLDERS IN THIS 'StoryBoard' FOLDER.\n"
-    "\n"
+    "DO NOT RENAME, MOVE, OR DELETE ANY FILES OR FOLDERS IN THIS 'StoryBoard' FOLDER.\n\n"
+    "You can still open and edit any google docs from within this folder, but avoid renaming, moving, or deleting them directly.\n\n"
     "Everything in here belongs to the StoryBoard app and is found by its exact names and locations. "
-    "Changing anything directly in Google Drive can break syncing, hide your stories, or cause lost work.\n"
-    "\n"
+    "Changing anything directly in Google Drive can break syncing, hide your stories, or cause lost work.\n\n"
     "To rename, move, or delete a story, a widget, a folder, or a Google Doc, use the StoryBoard app. "
-    "It updates your local copy and this cloud copy together.\n"
-    "\n"
-    "This file is recreated automatically if it is removed.\n"
+    "It updates your local copy and this cloud copy together.\n\n"
+    "This file is recreated automatically if it is removed.\n\n"
 )
 
 TOKEN_FILE_NAME = "google_token.json"
@@ -74,6 +72,7 @@ class SecureStorageError(RuntimeError):
 
 
 _key_lock = threading.Lock()
+_credentials_lock = threading.RLock()
 
 
 def _keyring():
@@ -119,53 +118,56 @@ def _encryption_key(create: bool = False) -> bytes:
 
 
 def _read_credentials() -> Credentials | None:
-    if not os.path.exists(TOKEN_PATH):
-        return None
-    with open(TOKEN_PATH, "rb") as f:
-        data = f.read()
-    legacy = data.lstrip().startswith(b"{")
-    if not legacy:
-        try:
-            data = Fernet(_encryption_key()).decrypt(data)
-        except (InvalidToken, ValueError) as e:
-            raise SecureStorageError("Google credentials cannot be decrypted. Reconnect to Google Drive.") from e
-    creds = Credentials.from_authorized_user_info(json.loads(data), SCOPES)
-    if legacy:
-        _save_credentials(creds, allow_key_creation=True)
-    return creds
+    with _credentials_lock:
+        if not os.path.exists(TOKEN_PATH):
+            return None
+        with open(TOKEN_PATH, "rb") as f:
+            data = f.read()
+        legacy = data.lstrip().startswith(b"{")
+        if not legacy:
+            try:
+                data = Fernet(_encryption_key()).decrypt(data)
+            except (InvalidToken, ValueError) as e:
+                raise SecureStorageError("Google credentials cannot be decrypted. Reconnect to Google Drive.") from e
+        creds = Credentials.from_authorized_user_info(json.loads(data), SCOPES)
+        if legacy:
+            _save_credentials(creds, allow_key_creation=True)
+        return creds
 
 
 def _load_credentials() -> Credentials | None:
     ''' Loads saved credentials, refreshing them if expired. Returns None if unavailable/invalid '''
-    try:
-        creds = _read_credentials()
-    except ValueError as e:
-        print(f"Google credentials invalid: {e}")
-        return None
-    if creds is None:
-        return None
-    if creds.valid:
+    with _credentials_lock:
+        try:
+            creds = _read_credentials()
+        except ValueError as e:
+            print(f"Google credentials invalid: {e}")
+            return None
+        if creds is None:
+            return None
+        if creds.valid:
+            return creds
+        if not creds.refresh_token:
+            return None
+        creds.refresh(Request())
+        _save_credentials(creds)
         return creds
-    if not creds.refresh_token:
-        return None
-    creds.refresh(Request())
-    _save_credentials(creds)
-    return creds
 
 
 def _save_credentials(creds: Credentials, allow_key_creation: bool = False) -> None:
-    directory = os.path.dirname(TOKEN_PATH)
-    os.makedirs(directory, exist_ok=True)
-    create = allow_key_creation or not os.path.exists(TOKEN_PATH)
-    encrypted = Fernet(_encryption_key(create=create)).encrypt(creds.to_json().encode("utf-8"))
-    fd, temp_path = tempfile.mkstemp(prefix=".google-token-", dir=directory)
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(encrypted)
-        os.replace(temp_path, TOKEN_PATH)
-    finally:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+    with _credentials_lock:
+        directory = os.path.dirname(TOKEN_PATH)
+        os.makedirs(directory, exist_ok=True)
+        create = allow_key_creation or not os.path.exists(TOKEN_PATH)
+        encrypted = Fernet(_encryption_key(create=create)).encrypt(creds.to_json().encode("utf-8"))
+        fd, temp_path = tempfile.mkstemp(prefix=".google-token-", dir=directory)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(encrypted)
+            os.replace(temp_path, TOKEN_PATH)
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
 
 
 def is_authenticated() -> bool:
@@ -1020,16 +1022,20 @@ def delete_story(story_id: str) -> bool:
 
 def disconnect() -> None:
     ''' Forgets the saved Google credentials on this device '''
-    if os.path.exists(TOKEN_PATH):
-        os.remove(TOKEN_PATH)
-    try:
-        store = _keyring()
-        if store.get_password("StoryBoard Google Drive", _key_name()) is not None:
-            store.delete_password("StoryBoard Google Drive", _key_name())
-    except (keyring.errors.KeyringError, NativeStorageError, OSError, RuntimeError) as e:
-        if isinstance(e, SecureStorageError):
-            raise
-        raise SecureStorageError("The OS credential store is unavailable. Unlock or configure it and try again.") from e
+    with _credentials_lock:
+        try:
+            if os.path.exists(TOKEN_PATH):
+                os.remove(TOKEN_PATH)
+        except OSError as e:
+            raise SecureStorageError(f"Could not remove the saved Google credentials: {e}") from e
+        try:
+            store = _keyring()
+            if store.get_password("StoryBoard Google Drive", _key_name()) is not None:
+                store.delete_password("StoryBoard Google Drive", _key_name())
+        except (keyring.errors.KeyringError, NativeStorageError, OSError, RuntimeError) as e:
+            if isinstance(e, SecureStorageError):
+                raise
+            raise SecureStorageError("The OS credential store is unavailable. Unlock or configure it and try again.") from e
 
 
 def describe_error(ex: Exception) -> str:

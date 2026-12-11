@@ -241,6 +241,11 @@ class Story:
 
         # Check google doc widgets. They are special
         if widget.__getattribute__('tag') == 'google_doc':
+            #app = ft.use_context(AppContext)
+            #if not app.is_cloud_authed():
+                #ft.context.page.show_dialog(shad.Toast(f"Connect to the cloud first to open {widget.title} from StoryBoard"))
+                #return
+
             ft.context.page.show_dialog(shad.Toast(f"Opening {widget.title} in your browser..."))
             result, error = await self.run_google_doc_cloud_action(widget, "show")
             if not result:
@@ -643,7 +648,7 @@ class Story:
             # Save and add to widgets like normal
             await widget.save_file()
             self.widgets[widget.id] = widget
-            
+
             # Notify the user that the Google Doc was created successfully in the cloud and open it
             ft.context.page.show_dialog(shad.Toast(f"Google Doc {title} created successfully in the cloud."))
             await self.run_google_doc_cloud_action(widget, 'show')    # Show the widget in the cloud
@@ -705,6 +710,7 @@ class Story:
                 widget.__setattr__('drive_file_id', document['id'])
                 widget.__setattr__('link', link)
                 widget.__setattr__('web_link', link)
+                await widget.save_file()
                 return (True, "")
             case 'rename':
                 try:

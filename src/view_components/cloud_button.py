@@ -23,8 +23,9 @@ def CloudButton(app):
         try:
             #set_is_authing(True)    # Update loading state
             ft.context.page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
-            await asyncio.to_thread(google_drive.authenticate)   
-            
+            await asyncio.to_thread(google_drive.authenticate)
+            app.cloud_authed = True
+
             ft.context.page.show_dialog(shad.Toast("Google account connected."))
         except Exception as ex:
             ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE)) # Show error if authentication fails
