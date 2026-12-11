@@ -1,7 +1,6 @@
 import flet as ft
 from models.views.story import Story
 from styles.colors import colors, theme_colors
-#from contexts.settings_template import TemplateView
 import asyncio
 import base64
 import flet_shadcn_ui as shad
@@ -19,7 +18,7 @@ from contexts.constants import APP_DATA_PATH, SETTINGS_FILE_PATH
 import os
 import json
 import math
-
+from styles.highlight_button import HighlightButton
 import flet as ft
 import flet_shadcn_ui as shad
 
@@ -199,85 +198,84 @@ def SettingsTitle(dlg_category: str, set_show: callable):
     settings_description = ft.Text("Settings to change the interface visibility and comfort", theme_style=ft.TextThemeStyle.BODY_MEDIUM, weight=ft.FontWeight.W_500, color=ft.Colors.ON_SURFACE_VARIANT)
 
     if dlg_category == 0:
-        settings_title.value = "Appearance Settings"
+        settings_title.value = "Appearance"
         settings_description.value = "Settings to change the interface visibility and comfort"
     elif dlg_category == 1:
-        settings_title.value = "Widget Settings"
-        settings_description.value = "Default Settings for new widgets across all your stories."
+        settings_title.value = "Widget"
+        settings_description.value = "Default Settings for new widgets across all your stories"
     elif dlg_category == 2:
-        settings_title.value = "Template Settings"
+        settings_title.value = "Template"
         settings_description.value = "Edit your your templates here for new widgets"
     elif dlg_category == 3:
-        settings_title.value = "Resource Settings"
+        settings_title.value = "Resource"
         settings_description.value = "Resources about StoryBoard and access to our Discord server"
     elif dlg_category == 4:
-        settings_title.value = "Cloud Settings"
+        settings_title.value = "Cloud"
         settings_description.value = "Manage your cloud connection to Google Drive"
     else:
-        settings_title.value = "Appearance Settings"
+        settings_title.value = "Appearance"
         settings_description.value = "Settings to change the interface visibility and comfort"
 
-    return ft.Column([
-        ft.Row([
-            settings_title,
-            ft.IconButton(
-                ft.Icons.CLOSE_OUTLINED, on_click=lambda: set_show(False), 
-                scale=1.5, icon_color=ft.Colors.ON_SURFACE_VARIANT,
-                mouse_cursor="click", tooltip="Close Settings"
-            )
-        ]),
-        settings_description,
-        ft.Divider(thickness=2, height=22),
-    ], tight=True,)
-
-@ft.component
-def SettingsBody(app, settings: Settings, story: Story=None):
-
-    # Set the rail we use for different settings categories
-    nav_rail = ft.NavigationRail(
-        selected_index=settings.dlg_category,
-        bgcolor="transparent",
-        on_change=lambda e: settings.__setattr__("dlg_category", int(e.control.selected_index)),
-        label_type=ft.NavigationRailLabelType.ALL,
-        destinations=[
-            ft.NavigationRailDestination(
-                icon=ft.Icons.COLOR_LENS_OUTLINED,
-                selected_icon=ft.Icon(ft.Icons.COLOR_LENS_ROUNDED, color=ft.Colors.PRIMARY),
-                label=ft.Container(ft.Text("Appearance", no_wrap=True, theme_style=ft.TextThemeStyle.LABEL_LARGE)),
-                padding=ft.Padding.only(top=20)
-            ),
-            ft.NavigationRailDestination(
-                icon=ft.Icons.NOW_WIDGETS_OUTLINED,
-                selected_icon=ft.Icon(ft.Icons.NOW_WIDGETS_ROUNDED, color=ft.Colors.PRIMARY),
-                label=ft.Container(ft.Text("Widgets", no_wrap=True, theme_style=ft.TextThemeStyle.LABEL_LARGE)),
-                padding=ft.Padding.only(top=20)
-            ),
-            ft.NavigationRailDestination(
-                icon=ft.Icons.FILE_PRESENT_OUTLINED,
-                selected_icon=ft.Icon(ft.Icons.FILE_PRESENT, color=ft.Colors.PRIMARY),
-                label=ft.Container(ft.Text("Templates", no_wrap=True, theme_style=ft.TextThemeStyle.LABEL_LARGE)),
-                padding=ft.Padding.only(top=20)
-            ),
-            ft.NavigationRailDestination(
-                icon=ft.Icons.INFO_OUTLINED,
-                selected_icon=ft.Icon(ft.Icons.INFO_ROUNDED, color=ft.Colors.PRIMARY),
-                label=ft.Container(ft.Text("Resources", no_wrap=True, theme_style=ft.TextThemeStyle.LABEL_LARGE)),
-                padding=ft.Padding.only(top=20)
-            ),
-            ft.NavigationRailDestination(
-                icon=ft.Icons.CLOUD_OUTLINED,
-                selected_icon=ft.Icon(ft.Icons.CLOUD_ROUNDED, color=ft.Colors.PRIMARY),
-                label=ft.Container(ft.Text("Cloud", no_wrap=True, theme_style=ft.TextThemeStyle.LABEL_LARGE)),
-                padding=ft.Padding.only(top=20)
-            ),
-        ],
+    return ft.Container(
+        padding=20,
+        content=ft.Column([
+            ft.Row([
+                settings_title,
+                ft.IconButton(
+                    ft.Icons.CLOSE_OUTLINED, on_click=lambda: set_show(False), 
+                    icon_size=36, icon_color=ft.Colors.ON_SURFACE_VARIANT,
+                    mouse_cursor="click", tooltip="Close Settings"
+                )
+            ]),
+            settings_description,
+            #ft.Divider(thickness=2, height=22),
+        ], tight=True, spacing=0)
     )
 
-    nav_rail_container = ft.Container(
-        bgcolor=ft.Colors.SURFACE,
-        padding=ft.Padding.all(10),
-        border_radius=ft.BorderRadius.only(top_right=10, bottom_right=10),
-        content=nav_rail,
+@ft.component
+def SettingsBody(app, settings: Settings, set_show: callable, story: Story=None):
+
+
+    sections = ("Appearance", "Widgets", "Templates", "Resources", "Cloud")
+    section_icons = (
+        ft.Icons.COLOR_LENS_OUTLINED,
+        ft.Icons.NOW_WIDGETS_OUTLINED,
+        ft.Icons.FILE_PRESENT_OUTLINED,
+        ft.Icons.INFO_OUTLINED,
+        ft.Icons.CLOUD_OUTLINED,
+    )
+    selected_section_icons = (
+        ft.Icons.COLOR_LENS_ROUNDED,
+        ft.Icons.NOW_WIDGETS_ROUNDED,
+        ft.Icons.FILE_PRESENT_ROUNDED,
+        ft.Icons.INFO_ROUNDED,
+        ft.Icons.CLOUD_ROUNDED,
+    )
+
+    nav_rail = ft.Container(
+        bgcolor=ft.Colors.SURFACE_CONTAINER,
+        border_radius=ft.BorderRadius.only(top_left=10, bottom_left=10),
+        padding=20,
+        content=ft.Column([
+            ft.Text("Settings", no_wrap=True, size=24, theme_style=ft.TextThemeStyle.LABEL_LARGE, margin=ft.Margin.only(bottom=20)),
+        ] + [
+            ft.Container(
+                ft.Row([
+                    ft.Icon(
+                        section_icons[idx] if settings.dlg_category != idx else selected_section_icons[idx],
+                        color=ft.Colors.PRIMARY if settings.dlg_category == idx else ft.Colors.ON_SURFACE,
+                    ),
+                    ft.Text(section, no_wrap=True, size=20, theme_style=ft.TextThemeStyle.LABEL_LARGE, expand=True),
+                ], spacing=20, expand=True),
+                border_radius=6,
+                ink=True,
+                data=idx,
+                width=240,
+                on_click=lambda e: settings.__setattr__("dlg_category", e.control.data),
+                padding=ft.Padding.only(left=10, top=6, bottom=6),
+                bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if settings.dlg_category == idx else None
+            ) for idx, section in enumerate(sections)
+        ], spacing=16),
     )
 
     return ft.Row(
@@ -285,13 +283,20 @@ def SettingsBody(app, settings: Settings, story: Story=None):
         expand=True,
         width=ft.context.page.width * 0.8,
         controls=[
-            nav_rail_container,
+        
+            nav_rail,
+            ft.VerticalDivider(width=2, thickness=2),
+            ft.Column([
+                SettingsTitle(settings.dlg_category, set_show),
+                ft.Divider(thickness=2, height=2),
+                # Body that switches view based on the selected settings category
+                ft.Container(
+                    expand=True,
+                    content=SETTINGS_VIEWS[settings.dlg_category](app, settings, story)        # Default to appearance settings when settings are first opened
+                )
+            ], expand=True, spacing=0)
 
-            # Body that switches view based on the selected settings category
-            ft.Container(
-                expand=True,
-                content=SETTINGS_VIEWS[settings.dlg_category](app, settings, story)        # Default to appearance settings when settings are first opened
-            )
+            
         ],
     )
 # The dialog for settings
@@ -300,13 +305,15 @@ def settings_dlg(app, settings: Settings, set_show: callable, story: Story=None)
 
     return ft.AlertDialog(
         
-        title=SettingsTitle(settings.dlg_category, set_show),
-        content=SettingsBody(app, settings, story),
-        actions=[ft.Text(" ", opacity=0, height=0)], # Must have a fixed title, content, or action. Empty control here
+        #title=SettingsTitle(settings.dlg_category, set_show),
+        title=ft.Text(" ", size=1, height=0),
+        content=SettingsBody(app, settings, set_show, story),
+         
         
-        #bgcolor=ft.Colors.SURFACE,
-        #content_padding=0,
-        #title_padding=0,
+        #bgcolor=ft.Colors.SURFACE_CONTAINER,
+        content_padding=0,
+        title_padding=0,
+        actions_padding=0,
         on_dismiss=lambda: set_show(False),
         expand=True,
         shape=ft.RoundedRectangleBorder(radius=10),
@@ -380,7 +387,7 @@ def AppearanceView(app, settings: Settings, story: Story=None) -> ft.Control:
     # Sets our widgets content. May need a 'reload_widget' method later, but for now this works
     return ft.Container(
         expand=True,
-        padding=ft.Padding.only(left=20, right=20),
+        padding=ft.Padding.only(left=20, right=20, top=20),
         content=ft.Column([
 
             ft.Text("Theme Mode", theme_style=ft.TextThemeStyle.HEADLINE_SMALL),     # Theme headline
@@ -515,7 +522,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
     # Sets our widgets content. May need a 'reload_widget' method later, but for now this works
     return ft.Container(
         expand=True,
-        padding=ft.Padding.only(left=20, right=20),
+        padding=ft.Padding.only(left=20, right=20, top=20),
         content=ft.Column(
             expand=True,
             scroll=ft.ScrollMode.AUTO, 
@@ -720,12 +727,36 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
 def TemplateView(app, settings, story=None):
     page = ft.context.page
     types = ("character", "world", "weapon", "armor", "item", "macguffin")
+    selected_icons = {
+        "character": ft.Icons.PERSON_ROUNDED,
+        "world": ft.Icons.PUBLIC_ROUNDED,
+        "weapon": ft.Icons.GAVEL_ROUNDED,
+        "armor": ft.Icons.SHIELD_ROUNDED,
+        "item": ft.Icons.DIAMOND_ROUNDED,
+        "macguffin": ft.Icons.STAR_ROUNDED,
+    }
     type_index, set_type_index = ft.use_state(0)
     section_index, set_section_index = ft.use_state(0)
+    adding_section, set_adding_section = ft.use_state(False)
+    adding_field, set_adding_field = ft.use_state(None)
+    section_input_ref = ft.use_ref(lambda: ft.Ref[ft.TextField]())
+    field_input_ref = ft.use_ref(lambda: ft.Ref[ft.TextField]())
+    header_ref = ft.use_ref(lambda: ft.Ref[ft.Row]())
     widget_type = types[type_index]
     template = settings.templates.get(widget_type, {})
     section_names = list(template)
     selected_index = min(section_index, max(len(section_names) - 1, 0))
+
+    async def focus_new_input():
+        if adding_section:
+            if header_ref.current.current:
+                await header_ref.current.current.scroll_to(offset=-1, duration=ft.Duration(milliseconds=200))
+            if section_input_ref.current.current:
+                await section_input_ref.current.current.focus()
+        elif adding_field is not None and field_input_ref.current.current:
+            await field_input_ref.current.current.focus()
+
+    ft.use_effect(focus_new_input, dependencies=[adding_section, adding_field])
 
     def save(updated):
         settings.set_template(widget_type, updated)
@@ -740,6 +771,20 @@ def TemplateView(app, settings, story=None):
             return
         save({**template, name: {}})
         set_section_index(len(section_names))
+        set_adding_section(False)
+        set_adding_field(None)
+
+    def select_section(index):
+        set_adding_field(None)
+        set_section_index(index)
+
+    def show_section_input():
+        set_adding_field(None)
+        set_adding_section(True)
+
+    def show_field_input(name):
+        set_adding_section(False)
+        set_adding_field(name)
 
     def rename_section(name):
         def confirm(e=None):
@@ -770,26 +815,25 @@ def TemplateView(app, settings, story=None):
     def delete_section(name):
         if len(template) <= 2:
             return
+        deleted_index = section_names.index(name)
         save({key: value for key, value in template.items() if key != name})
-        set_section_index(min(selected_index, len(template) - 2))
+        set_section_index(min(selected_index - (deleted_index < selected_index), len(template) - 2))
 
     def section_tab(index, name):
         return shad.ContextMenu(
             content=ft.GestureDetector(
-                ft.Container(ft.Text(name), padding=10,
-                             bgcolor=ft.Colors.SURFACE if index == selected_index else None,
-                             border_radius=8),
-                on_tap=lambda e: set_section_index(index),
+                ft.Row([ft.Text(name)], alignment=ft.MainAxisAlignment.CENTER),
+                on_tap=lambda e: select_section(index),
             ),
             items=[
-                shad.MenuItem("Rename", ft.Icon(ft.Icons.EDIT_OUTLINED), on_click=lambda e: rename_section(name)),
-                shad.MenuItem("Move Left", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, rotate=math.pi),
-                              on_click=lambda e: move_section(index, -1), disabled=index == 0),
-                shad.MenuItem("Move Right", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED),
-                              on_click=lambda e: move_section(index, 1), disabled=index == len(section_names) - 1),
+                shad.MenuItem("Rename", ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY, 20), on_click=lambda: rename_section(name)),
+                shad.MenuItem("Move Left", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20, rotate=math.pi),
+                              on_click=lambda: move_section(index, -1), disabled=index == 0),
+                shad.MenuItem("Move Right", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20),
+                              on_click=lambda: move_section(index, 1), disabled=index == len(section_names) - 1),
                 shad.Separator(ft.Margin.symmetric(vertical=4)),
-                shad.MenuItem("Delete Section", ft.Icon(ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR),
-                              on_click=lambda e: delete_section(name), disabled=len(section_names) <= 2),
+                shad.MenuItem("Delete Section", ft.Icon(ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 20),
+                              on_click=lambda: delete_section(name), disabled=len(section_names) <= 2),
             ],
         )
 
@@ -808,6 +852,7 @@ def TemplateView(app, settings, story=None):
                 error("Field name is empty or already exists.")
                 return
             save_field(field, "")
+            set_adding_field(None)
 
         def reorder(e):
             items = list(section.items())
@@ -827,23 +872,107 @@ def TemplateView(app, settings, story=None):
                 )
                 for field, value in section.items()
             ],
-            footer=ft.TextField(label="New Field Name", on_submit=add_field, dense=True),
+            footer=ft.Row([
+                ft.TextButton(
+                    "New Field", ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY),
+                    style=ft.ButtonStyle(
+                        bgcolor=ft.Colors.SURFACE,
+                        shape=ft.RoundedRectangleBorder(radius=8),
+                        mouse_cursor=ft.MouseCursor.CLICK,
+                    ),
+                    on_click=lambda: show_field_input(name),
+                    visible=adding_field != name,
+                ),
+                ft.TextField(
+                    label="New Field Name", capitalization=ft.TextCapitalization.SENTENCES,
+                    visible=adding_field == name, on_submit=add_field,
+                    on_blur=lambda: set_adding_field(None),
+                    dense=True, bgcolor=ft.Colors.SURFACE, data=name,
+                    ref=field_input_ref.current if adding_field == name else None,
+                ),
+            ], margin=ft.Margin.only(top=10), tight=True),
         )
 
     def change_type(e):
         set_type_index(e.control.selected_index)
         set_section_index(0)
+        set_adding_section(False)
+        set_adding_field(None)
 
     def reset(e):
         save(TEMPLATE_DEFAULTS[widget_type]())
         set_section_index(0)
+        set_adding_section(False)
+        set_adding_field(None)
+
+    tab_buttons = [section_tab(i, name) for i, name in enumerate(section_names)]
+    if len(tab_buttons) >= 2:
+        section_selector = ft.CupertinoSlidingSegmentedButton(
+            controls=tab_buttons,
+            thumb_color=ft.Colors.SURFACE,
+            selected_index=selected_index,
+            on_change=lambda e: select_section(e.control.selected_index),
+        )
+    elif tab_buttons:
+        section_selector = ft.Container(
+            tab_buttons[0], bgcolor=ft.Colors.SURFACE, border_radius=8, padding=10
+        )
+    else:
+        section_selector = ft.Container()
+
+    section_header = ft.Row([
+        ft.Row([
+            section_selector,
+            ft.IconButton(
+                ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, 22,
+                bgcolor=ft.Colors.SURFACE, height=32, width=40,
+                on_click=show_section_input,
+                visible=not adding_section,
+                style=ft.ButtonStyle(
+                    shape=ft.RoundedRectangleBorder(radius=8), mouse_cursor=ft.MouseCursor.CLICK,
+                    padding=ft.Padding.symmetric(vertical=5, horizontal=9),
+                ),
+            ),
+            ft.TextField(
+                autofocus=True, label="Section Name", capitalization=ft.TextCapitalization.SENTENCES,
+                on_submit=add_section, on_blur=lambda: set_adding_section(False),
+                dense=True, bgcolor=ft.Colors.SURFACE,
+                content_padding=ft.Padding.symmetric(vertical=8, horizontal=10),
+                visible=adding_section, ref=section_input_ref.current,
+            ),
+        ], margin=ft.Margin.only(bottom=10, top=10)),
+    ], scroll=ft.ScrollMode.AUTO, ref=header_ref.current)
+
+    if section_names:
+        section_content = ft.Tabs(
+            length=len(section_names),
+            selected_index=selected_index,
+            on_change=lambda e: select_section(e.control.selected_index),
+            expand=True,
+            content=ft.Column([
+                section_header,
+                ft.TabBarView(
+                    controls=[section_view(name) for name in section_names],
+                    expand=True,
+                ),
+            ], expand=True, spacing=0),
+        )
+    else:
+        section_content = ft.Column([
+            section_header,
+            ft.Text("Add a section to begin."),
+        ], expand=True)
 
     return ft.Row([
         ft.NavigationRail(
             selected_index=type_index, on_change=change_type,
             label_type=ft.NavigationRailLabelType.ALL, bgcolor=ft.Colors.TRANSPARENT,
             destinations=[
-                ft.NavigationRailDestination(icon=widget_icons.get(tag, ft.Icons.ERROR), label=tag.title(), padding=ft.Padding.only(top=10))
+                ft.NavigationRailDestination(
+                    icon=widget_icons[tag],
+                    selected_icon=ft.Icon(selected_icons[tag], color=ft.Colors.PRIMARY),
+                    label=tag.title(), padding=ft.Padding.only(top=20),
+                )
                 for tag in types
             ],
         ),
@@ -854,11 +983,8 @@ def TemplateView(app, settings, story=None):
                 ft.TextButton("Reset to Defaults", on_click=reset),
             ]),
             ft.Divider(),
-            ft.Row([*(section_tab(i, name) for i, name in enumerate(section_names)),
-                    ft.TextField(label="New Section Name", on_submit=add_section, dense=True, width=180)],
-                   scroll=ft.ScrollMode.AUTO),
-            section_view(section_names[selected_index]) if section_names else ft.Text("Add a section to begin."),
-        ], expand=True, margin=ft.Margin.symmetric(horizontal=10)),
+            section_content,
+        ], expand=True, margin=10),
     ], expand=True, spacing=0)
 
 
@@ -877,7 +1003,7 @@ def ResourcesView(app, settings: Settings, story: Story=None):
     
     return ft.Container(
         expand=True,
-        padding=ft.Padding.only(left=20, right=20),
+        padding=ft.Padding.only(left=20, right=20, top=20),
         content=ft.Column([
         
             ft.Row([
@@ -1108,7 +1234,7 @@ def CloudView(app, settings: Settings, story: Story=None):
 
     return ft.Container(
         expand=True,
-        padding=ft.Padding.only(left=20, right=20),
+        padding=ft.Padding.only(left=20, right=20, top=20),
         content=ft.Column([
         
             ft.Row([

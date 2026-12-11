@@ -671,7 +671,7 @@ class Story:
                 return Template
         
     # Called to create a new widget based on tag (document, note, character, etc)
-    async def create_widget(self, title: str, tag: str, directory_path: str=None, data: dict={}, update: bool=True) -> ft.Control:
+    async def create_widget(self, title: str, tag: str, directory_path: str=None, color: str="primary", update: bool=True) -> ft.Control:
         ''' Creates our new widget based on the tag passed in and directory_path passed in'''
         from utils.check_unique import check_widget_unique
 

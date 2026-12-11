@@ -116,11 +116,14 @@ def TreeViewRail():
             return
         
         tag = new_item_tf.data
+        
             
         if tag == "folder":
+            color = settings.default_folder_color
             await story.create_folder(name=title, color=settings.default_folder_color)
         else:
-            await story.create_widget(title, tag)
+            color = settings.widget_defaults.get('tag').get('color', "primary")
+            await story.create_widget(title, tag, color=color)
 
     async def change_sort_method(e: ft.Event[ft.MenuItemButton]):
         sort_method = e.control.data
