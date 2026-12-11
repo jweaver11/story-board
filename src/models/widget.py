@@ -37,7 +37,7 @@ class Widget:
     color: str = "primary"                  
     sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data
     notes: list = field(default_factory=list)                # Several widgets have notes{'label': str(), 'value': str()}
-    images: list = field(default_factory=lambda: ["", "", "", "", ""])     # images of this widget. Only template uses it, but Connection Maps view them as well
+    images: list[str] = field(default_factory=lambda: ["", "", "", "", ""])     # images of this widget. Only template uses it, but Connection Maps view them as well
     created_at: float = field(default_factory=lambda: time.time())
     has_shown_new_widget_toast: bool = False     # Certain widgets have info toasts to show when first created
     

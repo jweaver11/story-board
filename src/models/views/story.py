@@ -247,6 +247,7 @@ class Story:
             removed_index = self.visible_widgets.index(widget_id)
             remaining = [w for w in self.visible_widgets if w != widget_id]
 
+            # Adjust so we maintain tab position if removed widget was lower idx than current one
             if removed_index < self.workspace_selected_index:
                 self.workspace_selected_index = max(0, self.workspace_selected_index - 1)
 

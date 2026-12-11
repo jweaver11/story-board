@@ -63,7 +63,11 @@ class Template(Widget):
             data.pop(index)
             self.sections = dict(data)
             if self.selected_index > len(self.sections):
-                self.selected_index = max(0, len(self.sections))    # Offset overview tab
+                self.selected_index = max(0, len(self.sections - 1))    # Offset overview tab
+
+            # Adjust the selected index if the removed section was before the current selection
+            if index < self.selected_index:
+                self.selected_index = max(0, self.selected_index - 1)
 
     def rename_section(self, section_name: str, new_section_name: str):
         new_section_title = sanitize(new_section_name)
@@ -76,9 +80,7 @@ class Template(Widget):
             ft.context.page.pop_dialog()
         else:
             ft.context.page.pop_dialog()
-            ft.context.page.show_dialog(
-                shad.Toast("Section name already exists or is invalid", variant=shad.ToastVariant.DESTRUCTIVE)
-            )
+            ft.context.page.show_dialog(shad.Toast("Section name already exists or is invalid", variant=shad.ToastVariant.DESTRUCTIVE))
 
     def move_section(self, old_index: int, new_index: int):
         if 0 <= old_index < len(self.sections) and 0 <= new_index < len(self.sections):
@@ -117,25 +119,30 @@ class Template(Widget):
         if section_name not in self.sections:
             self.sections[section_name] = {}
         if field_name in self.sections[section_name]:
-            return
+            return ft.context.page.show_dialog(shad.Toast("Field name already exists", variant=shad.ToastVariant.DESTRUCTIVE))
         self.sections[section_name][field_name] = value
+        self.notify()
 
     def delete_field(self, section_name: str, field_name: str):
         if section_name in self.sections and field_name in self.sections[section_name]:
             del self.sections[section_name][field_name]
-            self.sections[section_name] = {k: v for k, v in self.sections[section_name].items() if k != field_name} # Reset that section to trigger update
+            self.notify()
 
     def update_field(self, section_name: str, field_name: str, value: str):
         if section_name in self.sections and field_name in self.sections[section_name]:
             self.sections[section_name][field_name] = value
-            #self.sections[section_name] = {k: v for k, v in self.sections[section_name].items() if k != field_name or v != value} # Reset that section to trigger update
+            self.notify()
 
     # Resets our image in data and refreshes the images
     def clear_image(self, idx: int):
-        self.images[idx]     = ""
+        self.images[idx] = ""
+        #self.images = [img for img in self.images]
+        self.notify()
 
     def set_image(self, idx: int, value: str):
         self.images[idx] = value
+        #self.images = [img for img in self.images]
+        self.notify()
 
 # Returns a control for an image in the gallery
 @ft.component
@@ -584,7 +591,7 @@ def TemplateView(template: Template):
         lambda: [overview_view] + [
             Section(template, section_name, section_data) for section_name, section_data in template.sections.items()
         ],
-        dependencies=[template.sections.keys()]
+        dependencies=[template.sections.keys(), template.images]
     )
 
     # Our tab views
