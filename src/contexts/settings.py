@@ -1219,7 +1219,7 @@ def CloudView(app, settings: Settings, story: Story=None):
                     color=ft.Colors.ON_SURFACE_VARIANT,
                 ),
                 ft.Container(connect_button, border=ft.Border.all(2, ft.Colors.OUTLINE_VARIANT), border_radius=4),
-            ]),
+            ], wrap=True),
             
             #ft.Container(height=10),    # Spacer
             ft.Divider(),

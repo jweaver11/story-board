@@ -214,14 +214,9 @@ class Story:
         # Delete google docs in cloud first
         if widget.tag == "google_doc":
 
-            # make sure we're connected to google
-            if not self.app.is_cloud_authed():
-                ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
-
             success, error = await self.run_google_doc_cloud_action(widget, "delete")
             if not success:
-                ft.context.page.show_dialog(shad.Toast(f"Error deleting {widget.title} in the cloud: {error}"))
+                ft.context.page.show_dialog(shad.Toast(f"Error deleting {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
 
         # If we delete the file successfully, remove it from the story and visible widgets
@@ -262,7 +257,7 @@ class Story:
             result, error = await self.run_google_doc_cloud_action(widget, "show")
             if not result:
                 ft.context.page.show_dialog(shad.Toast(f"Error opening {widget.title} in the cloud: {error}"))
-            return
+            return  # Docs never touch workspace no matter what
 
         # Add the new widget id to the list and focus it
         # Reassign (not mutate) so the observable Story notifies and re-renders
@@ -316,7 +311,6 @@ class Story:
             
             result, error = await self.run_google_doc_cloud_action(widget, 'move', new_directory=new_directory)
             if not result:
-                
                 ft.context.page.show_dialog(shad.Toast(f"Error moving {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
             
@@ -658,8 +652,6 @@ class Story:
         # For google doc, make sure creates in cloud before proceeding. 
         if widget and widget.tag == 'google_doc':
             
-            # Run the cloud action for creating
-            ft.context.page.show_dialog(shad.Toast(f"Creating Google Doc {title} in the cloud..."))
             success, error = await self.run_google_doc_cloud_action(widget, 'create')
 
             # Handle errors
@@ -672,7 +664,7 @@ class Story:
             self.widgets[widget.id] = widget
 
             # Notify the user that the Google Doc was created successfully in the cloud and open it
-            ft.context.page.show_dialog(shad.Toast(f"Google Doc {title} created successfully in the cloud."))
+            
             await self.run_google_doc_cloud_action(widget, 'show')    # Show the widget in the cloud
             return widget
 
@@ -697,6 +689,12 @@ class Story:
             ft.context.page.show_dialog(shad.Toast(f"Title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
             return False
 
+        if widget.tag == "google_doc":
+            result, error = await self.run_google_doc_cloud_action(widget, 'rename', title=new_title)
+            if not result:
+                ft.context.page.show_dialog(shad.Toast(f"Error renaming Google Doc: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
+
         # Check if any widgets exist in that directory with matching tab and title
         for w in self.widgets.values():
             # Check no widget exists with same title in the new directory
@@ -715,6 +713,12 @@ class Story:
 
         match action:
             case 'create':
+
+                if not self.app.is_cloud_authed():
+                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to create {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return (False, "Not authenticated")
+                # Run the cloud action for creating
+                ft.context.page.show_dialog(shad.Dialog(f"Creating Google Doc {widget.title} in the cloud...", modal=True, variant=shad.DialogVariant.ALERT))
                 # Docs share the widget's safe name, so the Drive name matches "<title>" next to "Google doc <title>.json"
                 safe_title = sanitize(widget.title)
                 try:
@@ -726,6 +730,7 @@ class Story:
                     )
                 except (OSError, ValueError, google_drive.SecureStorageError,
                         RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    ft.context.page.pop_dialog()  # Close the creating dialog if there was an error
                     return (False, google_drive.describe_error(error))
                 link = document.get('webViewLink') or f"https://drive.google.com/file/d/{document['id']}/view"
                 widget.__setattr__('title', safe_title)
@@ -733,8 +738,14 @@ class Story:
                 widget.__setattr__('link', link)
                 widget.__setattr__('web_link', link)
                 await widget.save_file()    # Makes sure we save with updated web link
+                ft.context.page.pop_dialog()  # Close the creating dialog if successful
+                ft.context.page.show_dialog(shad.Toast(f"Google Doc {title} created successfully in the cloud."))
                 return (True, "")
             case 'rename':
+                if not self.app.is_cloud_authed():
+                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to rename {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return (False, "Not authenticated")
+                ft.context.page.show_dialog(shad.Dialog(f"Renaming {widget.title} in Google Drive...", modal=True, variant=shad.DialogVariant.ALERT))
                 try:
                     await asyncio.to_thread(
                         google_drive.rename_doc,
@@ -743,9 +754,15 @@ class Story:
                     )
                 except (OSError, ValueError, google_drive.SecureStorageError,
                         RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    ft.context.page.pop_dialog()  # Close the renaming dialog if there was an error
                     return (False, google_drive.describe_error(error))
+                ft.context.page.pop_dialog()  # Close the renaming dialog if successful
                 return (True, "")
             case 'delete':
+                # make sure we're connected to google
+                if not self.app.is_cloud_authed():
+                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return (False, "Not authenticated to Google Drive")
                 ft.context.page.show_dialog(shad.Dialog(f"Deleting {widget.title} from Google Drive...", modal=True, variant=shad.DialogVariant.ALERT))
                 try:
                     await asyncio.to_thread(
