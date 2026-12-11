@@ -1130,12 +1130,10 @@ def CloudView(app, settings: Settings, story: Story=None):
         try:
             if authed:
                 await asyncio.to_thread(google_drive.disconnect)
-                app.cloud_auth_changed()
                 page.show_dialog(shad.Toast("Disconnected from Google Drive."))
             else:
                 page.show_dialog(shad.Toast("Opening browser to connect your Google account..."))
                 await asyncio.to_thread(google_drive.authenticate)
-                app.cloud_auth_changed()
                 page.show_dialog(shad.Toast("Google account connected."))
         except Exception as ex:
             page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))

@@ -22,7 +22,14 @@ from contexts.contexts import AppContext, SettingsContext
 from utils.delete_file import delete_file
 from utils.check_unique import get_filename
 from utils.sanitize import sanitize
+import webbrowser
+from utils import google_drive
+from google.auth.exceptions import RefreshError, TransportError
+from googleapiclient.errors import HttpError
+import webbrowser
+import httplib2
 
+# Folders that sit inside the story
 @ft.observable
 @dataclass
 class Folder:
@@ -32,6 +39,7 @@ class Folder:
     created_at: float = field(default_factory=lambda: time.time())
     notes: str = ""
 
+# Story class that contains all data and methods for a story
 @ft.observable
 @dataclass
 class Story:   
@@ -224,6 +232,19 @@ class Story:
                 if w_id == widget_id:
                     self.workspace_selected_index = i
                     return
+            return
+
+        # Check widget is valid
+        widget = self.get_widget_by_id(widget_id)
+        if not widget:
+            return
+
+        # Check google doc widgets. They are special
+        if widget.__getattribute__('tag') == 'google_doc':
+            ft.context.page.show_dialog(shad.Toast(f"Opening {widget.title} in your browser..."))
+            result, error = await self.run_google_doc_cloud_action(widget, "show")
+            if not result:
+                ft.context.page.show_dialog(shad.Toast(f"Error opening {widget.title} in the cloud: {error}"))
             return
 
         # Add the new widget id to the list and focus it
@@ -605,18 +626,29 @@ class Story:
         )
 
         if not widget:
-            print("Error creating widget")
             return None
 
         # For google doc, make sure creates in cloud before proceeding. 
         if widget and widget.tag == 'google_doc':
+            
+            # Run the cloud action for creating
             ft.context.page.show_dialog(shad.Toast(f"Creating Google Doc {title} in the cloud..."))
-            success, error = await widget.run_cloud_action('create')
+            success, error = await self.run_google_doc_cloud_action(widget, 'create')
+
+            # Handle errors
             if not success:
                 ft.context.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return widget
+                return None
 
-        
+            # Save and add to widgets like normal
+            await widget.save_file()
+            self.widgets[widget.id] = widget
+            
+            # Notify the user that the Google Doc was created successfully in the cloud and open it
+            ft.context.page.show_dialog(shad.Toast(f"Google Doc {title} created successfully in the cloud."))
+            await self.run_google_doc_cloud_action(widget, 'show')    # Show the widget in the cloud
+            return widget
+
         # Save our widget to our widgets list
         if await widget.save_file():
             self.widgets[widget.id] = widget       
@@ -624,15 +656,7 @@ class Story:
                 self.visible_widgets = [*self.visible_widgets, widget.id]
                 self.workspace_selected_index = len(self.visible_widgets) - 1
             return widget
-        return None
-
-        if update:
-            if widget.tag == 'google_doc':  # Google docs are special, and get opened in a new tab rather than the workspace
-                await widget.show_widget()
-            else:   # All other widgets are added to the workspace
-                await self.workspace.add_widget_to_workspace(widget)  
-
-        return widget
+        return None 
 
     async def rename_widget(self, widget_id: str, new_title: str) -> bool:
         widget = self.widgets.get(widget_id)
@@ -658,6 +682,67 @@ class Story:
         widget.title = new_title
         await widget.save_file()
         return True
+
+    async def run_google_doc_cloud_action(self, widget, action: str, title: str="Invalid Name", new_directory: str="") -> (bool | str):
+        ''' Runs a cloud action for this Google Doc widget, returning a bool of the cloud actions success '''
+
+        match action:
+            case 'create':
+                # Docs share the widget's safe name, so the Drive name matches "<title>" next to "Google doc <title>.json"
+                safe_title = sanitize(widget.title)
+                try:
+                    document = await asyncio.to_thread(
+                        google_drive.create_doc,
+                        self.get_directory_path(),
+                        safe_title,
+                        widget.directory_path,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    return (False, google_drive.describe_error(error))
+                link = document.get('webViewLink') or f"https://drive.google.com/file/d/{document['id']}/view"
+                widget.__setattr__('title', safe_title)
+                widget.__setattr__('drive_file_id', document['id'])
+                widget.__setattr__('link', link)
+                widget.__setattr__('web_link', link)
+                return (True, "")
+            case 'rename':
+                try:
+                    await asyncio.to_thread(
+                        google_drive.rename_doc,
+                        widget.drive_file_id,
+                        title,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    return (False, google_drive.describe_error(error))
+                return (True, "")
+            case 'delete':
+                try:
+                    await asyncio.to_thread(
+                        google_drive.delete_doc,
+                        widget.drive_file_id,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    return (False, google_drive.describe_error(error))
+                return (True, "")
+            case 'show':
+                return (webbrowser.open(widget.web_link), "")
+            case 'move':
+                try:
+                    await asyncio.to_thread(
+                        google_drive.move_doc,
+                        self.get_directory_path(),
+                        widget.drive_file_id,
+                        new_directory,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    return (False, google_drive.describe_error(error))
+                return (True, "")
+            case _:
+                return (False, "Invalid action")
         
 
 @ft.component

@@ -27,7 +27,7 @@ from models.widgets.connection_map import ConnectionMapView
 
 # Return the appropriate view for a given widget based on its tag
 def get_widget_view(widget: Widget, story: Story):
-    tag = widget.tag
+    tag = widget.tag if widget else None
     match tag:
         case "manuscript":
             return ManuscriptView(widget)
@@ -109,8 +109,15 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         ''' Set our new '''
         story.workspace_selected_index = int(e.data)
 
-    #story: Story = ft.use_context(StoryContext)
-    #visible_widgets = story.visible_widgets
+    # Sanitize the widgets if deleted, renamed, stale files
+    for w_id in story.visible_widgets.copy():
+        if not story.get_widget_by_id(w_id):
+            story.visible_widgets.remove(w_id)
+            story.notify()
+
+    # Clamp select index
+    if selected_idx >= len(story.visible_widgets):
+        selected_idx = max(0, len(story.visible_widgets) - 1)
 
     # Grab only the visible widgets and sort them by their index
     widget_identities = tuple(id(story.get_widget_by_id(w_id)) for w_id in story.visible_widgets)
@@ -118,6 +125,9 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         lambda: [story.get_widget_by_id(w_id) for w_id in story.visible_widgets],
         [story.visible_widgets, widget_identities],
     )
+    
+
+            
         
     # Build at tab bar with tabs for each widget
     active_widget = workspace_widgets[selected_idx] if workspace_widgets and len(workspace_widgets) > selected_idx else None
