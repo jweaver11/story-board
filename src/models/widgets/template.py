@@ -606,6 +606,7 @@ def TemplateView(template: Template):
         length=max(0, len(template.sections) + 1),  # Add 1 for overview section
         selected_index=template.selected_index, 
         expand=True,
+        on_change=lambda e: change_tab(template, e),
         content=ft.Column(
             expand=True,
             spacing=20,
