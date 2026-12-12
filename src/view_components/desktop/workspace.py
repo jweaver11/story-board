@@ -24,6 +24,7 @@ from models.widgets.manuscript import ManuscriptView
 from models.widgets.template import TemplateView
 from models.widgets.bar_chart import BarChartView
 from models.widgets.connection_map import ConnectionMapView
+from models.widgets.kanban import KanbanView
 
 # Return the appropriate view for a given widget based on its tag
 def get_widget_view(widget: Widget, story: Story):
@@ -37,6 +38,8 @@ def get_widget_view(widget: Widget, story: Story):
             return BarChartView(widget)
         case "connection_map":
             return ConnectionMapView(widget, story)
+        case "kanban":
+            return KanbanView(widget)
         case _:
             return TemplateView(widget)
       

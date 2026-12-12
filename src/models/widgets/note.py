@@ -161,6 +161,7 @@ def NoteView(note: Note):
     # Create the new card and scroll to it
     async def handle_create_card(e=None):
         note.create_card()
+        yield
         await asyncio.sleep(0.05)
         await column_ref.current.scroll_to(offset=-1, duration=200)
         
