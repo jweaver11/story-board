@@ -262,9 +262,7 @@ class Story:
         # Add the new widget id to the list and focus it
         # Reassign (not mutate) so the observable Story notifies and re-renders
         self.visible_widgets = [*self.visible_widgets, widget_id]
-        # Wait for the update
-        yield
-        #await asyncio.sleep(0.1)
+        yield   # Wait for the update
         self.workspace_selected_index = len(self.visible_widgets) - 1
 
     # Called to hide the widget from the workspace
@@ -284,6 +282,7 @@ class Story:
             # Adjust so we maintain tab position if removed widget was lower idx than current one
             if removed_index < self.workspace_selected_index:
                 self.workspace_selected_index = max(0, self.workspace_selected_index - 1)
+                yield
 
             # Clamp the workspace_selected_index to the remaining widgets
             if self.workspace_selected_index > len(remaining) - 1:

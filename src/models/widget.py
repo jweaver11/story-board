@@ -285,6 +285,7 @@ def Description(widget: Widget, **kwargs):
 def WidgetView(widget: Widget, content: ft.Control, **kwargs):
     return ft.Container(
         content=content,
+        expand=True,
         **kwargs
     )
 

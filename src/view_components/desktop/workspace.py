@@ -109,6 +109,22 @@ def WorkspaceTabBar(active_widget: Widget | None, workspace_widgets: list[Widget
         label_padding=ft.Padding.only(left=6),
     )
 
+def build_views_list(workspace_widgets: list[Widget], story: Story) -> list[ft.Control]:
+    ''' Returns an empty container for each widget except the visible one, which it returns the widget view for'''
+
+    views = []
+
+    for i, widget in enumerate(workspace_widgets):
+        if i != story.workspace_selected_index:
+            views.append(ft.Container(ft.ProgressRing(width=50, height=50), expand=True, alignment=ft.Alignment.CENTER))  # Empty container for non-visible widgets
+        else:
+            views.append(get_widget_view(widget, story))
+
+    if not views:
+        views.append(create_placeholder_tab_view())
+
+    return views
+
 # Our workspace object that is stored in our story object
 @ft.component
 def Workspace(story: Story, selected_idx: int, hide_widget: callable):
@@ -143,8 +159,9 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
     tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, hide_widget)
 
     widget_views = ft.use_memo(
-        lambda: [get_widget_view(widget, story) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()], 
-        dependencies=[story.visible_widgets, widget_identities]
+        #lambda: build_views_list(workspace_widgets, story),    # More performative builds
+        lambda: [get_widget_view(widget, story) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()],
+        dependencies=[story.visible_widgets, widget_identities, story.workspace_selected_index]
     )
 
     # Build our tab view that holds each widget
@@ -152,6 +169,8 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         controls=widget_views,     # Adds each widget
         expand=True
     )
+
+
 
     # Build our tabs control
     tabs = ft.Tabs(
