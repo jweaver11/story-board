@@ -735,7 +735,8 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
                     set_target_widget,
                     
                     set_feedback_start_position,
-                    set_feedback_end_position
+                    set_feedback_end_position,
+                    key=f"node:{widget_id}",  # pyright: ignore[reportCallIssue]
                 )
             )
         return ctrls
@@ -762,8 +763,15 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
                 continue
 
             # Add the edge (line) between widgets and icon to represent the connection
-            ctrls.append(ConnectionEdge(connection_map, connection))
-            ctrls.append(ConnectionIcon(connection_map, connection, start_position, end_position))
+            ctrls.append(
+                ConnectionEdge(connection_map, connection, key=f"edge:{id(connection)}")  # pyright: ignore[reportCallIssue]
+            )
+            ctrls.append(
+                ConnectionIcon(
+                    connection_map, connection, start_position, end_position,
+                    key=f"icon:{id(connection)}",  # pyright: ignore[reportCallIssue]
+                )
+            )
         return ctrls
 
         
