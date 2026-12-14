@@ -48,6 +48,8 @@ class Connection:
 @dataclass
 class ConnectionMap(Widget):
 
+    tag: str = "connection_map"
+
     widgets: dict[str, tuple] = field(default_factory=dict) # Widgets on the map, stored as {widget_id: (position_x, position_y)}
     connections: list[Connection] = field(default_factory=list) # Connections between widgets on the map
 
@@ -420,7 +422,7 @@ def WidgetNode(
     print("WidgetNode")
 
     # Start creating a new connection (edge) from this node
-    async def start_new_connection(e: ft.DragStartEvent):
+    def start_new_connection(e: ft.DragStartEvent):
         # Set the source widget to this widget id
         set_source_widget(ref_widget.id)        
 
@@ -430,12 +432,12 @@ def WidgetNode(
         set_feedback_start_position((fsp.current[0], fsp.current[1]))
 
     # Update the visual feedback to follow our mouse as we drag to create a new edge
-    async def update_feedback(e: ft.DragUpdateEvent):
+    def update_feedback(e: ft.DragUpdateEvent):
         fep.current = (fep.current[0] + e.local_delta.x, fep.current[1] + e.local_delta.y)
         set_feedback_end_position((fep.current[0], fep.current[1]))
 
     # Creates our new edge (link) between nodes
-    async def create_connection(e=None):
+    def create_connection(e=None):
 
         # Remove the feedback
         set_feedback_start_position(None)
@@ -489,7 +491,7 @@ def WidgetNode(
                     pass 
 
         # Resets our image to nothing and our button to the placeholder
-        async def clear_image(e: ft.Event):
+        def clear_image(e: ft.Event):
             ref_widget.set_thumnail("")
     
 

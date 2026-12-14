@@ -7,7 +7,7 @@ import json
 import os
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget
+from models.widget import Widget, WidgetView, Sidebar
 from models.mini_widgets.plotline_plot_point import PlotlinePlotPoint
 import flet.canvas as cv
 import asyncio 
@@ -17,492 +17,78 @@ from styles.colors import colors
 from styles.text_fields import TextField, SingleLineTextField
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
+from dataclasses import dataclass, field
+from styles.popovers import ColorPopover
 
 
+@ft.observable
+@dataclass
+class Marker:
+    left: int   # Our horizontal position on the plotline
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    title: str = "New Marker"  
+    color: str = "primary"
+
+    def set_color(self, color: str):
+        self.color = color
+    
+
+@ft.observable
+@dataclass
 class Plotline(Widget):
 
-    # Constructor
-    def __init__(self, title: str, directory_path: str, story: Story, data: dict={}, is_new: bool = False):
-        
-        # Parent constructor
-        super().__init__(
-            title = title,  
-            directory_path = directory_path, 
-            story = story,     
-            data = data,  
-            is_new = is_new
-        ) 
+    tag: str = "plotline"
 
-
-        # If we're new, give default values for our data 
-        if self.is_new == True:
-            self.data.update({
-                # Widget Data
-                'tag': "plotline",
-                #'color': app.settings.get('widget_defaults', {}).get('plotline', {}).get('color'),
-                
-                'show_sidebar': True,   # Whether to show the info column on the side of our plotline 
-
-                # Data in our info_display
-                'time_label': "Years",                          # Label for the time axis (any str they want)
-                'start_label': "0",                              # Start label
-                'end_label': "10",                            # Start and end date of the branch, for plotline view
-
-                # List of divisions for our plotline. Default to 4 divisions
-                #'show_division_labels': app.settings.get('widget_defaults', {}).get('plotline', {}).get('show_division_labels', True),  # Whether to hide the labels for our divisions
-                #'divisions': [str(i) for i in range(1, app.settings.get('widget_defaults', {}).get('plotline', {}).get('starting_division_count', 9) + 1)],   
-              
-                'relevant_characters': dict(),  # keys and name to relevant characters. {'id': {'id': "id_val", 'name': "name_val"}...}
-                'markers': dict(),  # 'id': {data}
-                
-                # Holds our data for plot points
-                'mini_widgets_data': {     
-                    #'id': {data}
-                }
-            },
-        ) 
-                
-        # State elements
-        self.showing_info: bool = True      # If we are currently showing our info
-        self.position = (0, None)  # Position for opening the menu when right clicking. We only care about x position, y is always middle of plotline
-
-        # Visual elements
-        self.plotline_canvas: cv.Canvas     # Canvas used to just draw our plotline line and markers
-        self.plotline_highlight_container: ft.Container   # Container that shows a highlight when hovering over the plotline
-        self.marker_stack: ft.Stack # Stack that holds all our markers on the plotline
-        self.plot_point_stack: ft.Stack     # Stack that holds all our plot points on the plotline
-        self.divisions_stack: ft.Stack   # Stack that holds all our divisions on the plotline
-
-
-    class PlotlineMarker(ft.Column):
-
-        # Constructor. Requires title, widget widget, page reference, and optional data dictionary
-        def __init__(
-            self, 
-            widget: 'Plotline',  
-            data: dict = None,
-            is_new: bool=False       
-        ):
-            self.widget = widget
-            # Set our variables
-            super().__init__(
-                data=data, horizontal_alignment=ft.CrossAxisAlignment.CENTER, offset=ft.Offset(-0.5, 0),
-                animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
-            ) # Sets our data to the passed in data
-
-            # If we're new, give default values for our data 
-            if is_new:
-                self.data = {
-                    'id': str(uuid.uuid4()),
-                    'tag': "marker",    # Since nothing shown in sidebar, just give it a tag of marker
-                    'title': "New Marker",  # Title for our marker
-                    'color': "primary",
-                    'position': self.widget.position
-                }
-
-            self.is_dragging: bool = False
-
-        def update_data(self, **kwargs):
-            # Allow Updates our data
-            def _merge_data(target: dict, updates: dict):
-                for key, value in updates.items():
-                    current_value = target.get(key)
-                    if isinstance(current_value, dict) and isinstance(value, dict):
-                        _merge_data(current_value, value)
-                    else:
-                        target[key] = value
+    # Plotline labels and divisions
+    time_label: str = "Years"
+    start_label: str = "0"
+    end_label: str = "10"
+    show_division_labels: bool = True
+    divisions: list[str] = field(default_factory=lambda: [str(i) for i in range(1, 10)])
     
-            # Merge our data then have the widget match
-            _merge_data(self.data, kwargs)  
-            self.widget.update_data(**{'markers': {self.data.get('id', ''): self.data}})  # Update our widget's data with our new data
-            
+    # Plot points and markers on the plotline
+    plot_points: dict = field(default_factory=dict)  
+    markers: dict = field(default_factory=dict)  
 
-        # Move our marker when dragging it
-        async def move_marker(self, e: ft.DragUpdateEvent):
-            # Calculate new left and clamp. Apply updates
-            new_left = self.left + e.local_delta.x
-            if new_left < PLOTLINE_PADDING:       
-                new_left = PLOTLINE_PADDING
-            elif new_left > PLOTLINE_WIDTH - PLOTLINE_PADDING: 
-                new_left = PLOTLINE_WIDTH - PLOTLINE_PADDING
-            self.left = new_left
-            self.update()
-        
+    # ID of the currently visible plot point in the sidebar, if any
+    visible_plot_point: str = ""    
 
-        # Called from reload_mini_widget
-        def build(self):
-            """ Rebuilds our plotline control that holds our plot point and slider """
+    # ID's of relevant characters
+    relevant_characters: dict = field(default_factory=dict)  
 
-            async def start_drag(e=None):
-                self.is_dragging = True
+    def __post_init__(self):
+        self.markers = {
+            marker_id: Marker(**marker_data) if isinstance(marker_data, dict) else marker_data
+            for marker_id, marker_data in self.markers.items()
+        }
+        #self.plot_points = {
+            #plot_point_id: PlotlinePlotPoint(**plot_point_data) if isinstance(plot_point_data, dict) else plot_point_data
+            #for plot_point_id, plot_point_data in self.plot_points.items()
+        #}
 
-            def highlight(e=None):
-                shadow = ft.BoxShadow(0, 30, self.data.get('color'))
-                #highlight_container1.shadow = shadow
-                highlight_container2.shadow = shadow
-                self.update()
-                
+    # Update the text value of one of our three labels
+    def update_label(self, label_type: str, value: str):
+        if label_type == "time_label":
+            self.time_label = value
+        elif label_type == "start_label":
+            self.start_label = value
+        elif label_type == "end_label":
+            self.end_label = value
 
-            # Called when we stop hovering over our marker
-            def stop_highlight(e=None):
-                if self.is_dragging == True:
-                    return
-                #highlight_container1.shadow = None
-                highlight_container2.shadow = None
-                self.update()
-
-            def save_position(e=None):
-                self.update_data(**{'position': (self.left, None)})
-                self.is_dragging = False
-                stop_highlight()
-                
-                
-
-            def get_menu_options() -> list[shad.MenuItem]:
-
-                # Called when rename button is clicked
-                async def handle_rename(e: ft.Event):
-                    close_popovers()
-                    await title_tf.focus()
-            
-                # Changes our color in data and the UI to reflect
-                def handle_color_change(e: ft.Event[ft.MenuItemButton]):
-                    close_popovers()
-                    self.update_data(**{'color': e.control.data})
-                    for shape in canvas.shapes:
-                        shape.paint.color = e.control.data
-                    canvas.content.content.items = get_menu_options()
-                    self.update()
-
-                # Delete the marker from data and UI
-                def delete_marker(e=None):
-                    self.widget.data.get('markers', {}).pop(self.data.get('id', ''), None)
-                    self.widget.update_data(**{'markers': self.widget.data.get('markers', {})})
-                    self.widget.marker_stack.controls.remove(self)
-                    self.widget.marker_stack.update()
-
-                def toggle_color_popover(e=None):
-                    color_popover.open = not color_popover.open
-                    color_popover.update()
-                
-                def close_popovers(e=None):
-                    color_popover.open = False
-                    color_popover.update()
-                    
-                    
-                return [
-                    ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-                    
-                    shad.MenuItem(
-                        on_click=handle_rename,
-                        content="Rename", 
-                        leading=ft.Icon(ft.Icons.EDIT_OUTLINED, self.data.get('color', "primary"), size=20),
-                        data=self.data.get('id', ''),
-                    ),
-                    shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                    color_popover := shad.Popover(
-                        shad.MenuItem(
-                            leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('color', "primary"), size=20),
-                            content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                            trailing=ft.Icons.ARROW_RIGHT,
-                            on_click=toggle_color_popover,
-                            close_on_click=False,
-                        ),
-                        ft.Column([
-                            shad.MenuItem(
-                                content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                                on_click=handle_color_change, data=color,
-                                expand=True
-                            ) for color in colors
-                        ], tight=True, spacing=0, width=100, scroll=ft.ScrollMode.AUTO, height=min(375, ft.context.page.height * 0.45)),
-                        on_dismiss=close_popovers
-                    ), 
-                    shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                    
-                    shad.MenuItem(
-                        on_click=delete_marker,
-                        content=f"Delete",
-                        leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
-                    ),
-                ]
-                
-
-            # Set our size
-            self.height = PLOTLINE_HEIGHT / 2
-            self.left = self.data.get('position', (PLOTLINE_WIDTH // 2, 1000))[0]  # Get our left position from our data, or default to middle of plotline
-
-            # Our container that is our plot point on the plotline, and contains our gesture detector for hovering and right clicking
-            self.controls = [
-                highlight_container1 := ft.Container(
-                    title_tf := ft.TextField(
-                        self.data.get('title'), color=self.data.get('label_color', None), 
-                        text_style=ft.TextStyle(
-                            weight=ft.FontWeight.BOLD, 
-                            overflow=ft.TextOverflow.ELLIPSIS, 
-                        ),
-                        expand=True, text_align=ft.TextAlign.CENTER,
-                        content_padding=ft.Padding.all(0),
-                        on_blur=lambda e: self.update_data(**{'title': e.control.value}), 
-                        dense=True, capitalization=ft.TextCapitalization.SENTENCES, 
-                        bgcolor=ft.Colors.TRANSPARENT, 
-                        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-                        multiline=True,
-                    ), width=PLOTLINE_PADDING * 2
-                ),
-                highlight_container2 := ft.Container(
-                    canvas := cv.Canvas(
-                        width=10, opacity=.7,
-                        expand=True,   
-                        content=ft.GestureDetector(
-                            on_enter=highlight,
-                            on_exit=stop_highlight,
-                            on_pan_start=start_drag,
-                            on_pan_end=save_position,
-                            on_pan_update=self.move_marker,
-                            expand=True, drag_interval=20,
-                            mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,
-                            content=shad.ContextMenu(ft.Container(expand=True), get_menu_options()),
-                        ),
-                        shapes=[
-                            cv.Line(
-                                4, 0, 4, self.height, 
-                                paint=ft.Paint(
-                                    self.data.get('color', ft.Colors.PRIMARY),
-                                    stroke_dash_pattern=[10, 10],
-                                    stroke_width=3
-                                ) 
-                            ),
-                        ]
-                    ),
-                    width=10, expand=True
-                )
-            ]        
-
-    async def hide_sidebar(self, e=None): 
-        self.showing_info = False
-        self.visible_mw_id = ""     # Reset our state for tracking visible mw
-        await super().hide_sidebar(e)
-
-        
-
-    # Called when right clicking our controls for either plotline or an arc
-    def get_new_event_menu_options(self) -> list[ft.Control]:
-
-        def edit_division_count(e: ft.Event[ft.MenuItemButton]):
-            func = e.control.data
-            if func == "add":
-                if len(self.data.get('divisions', [])) < 30:
-                    self.data.get('divisions', []).append(str(len(self.data.get('divisions', [])) + 1))
-                else:
-                    #self.page.show_dialog(SnackBar("The maximum number of divisions is 30"))
-                    return
-            else:
-                if len(self.data.get('divisions', [])) > 0:
-                    self.data.get('divisions', []).pop(-1)
-            self.update_data(**{'divisions': self.data.get('divisions', [])})
-            self.redraw_plotline_canvas()
-            self.plotline_canvas.update()
-            self.divisions_stack.update()
-
-        def show_division_labels(e: ft.Event[ft.MenuItemButton]):
-            self.update_data(**{'show_division_labels': not self.data.get('show_division_labels', True)})
-            self.redraw_plotline_canvas()
-            self.start_label.visible = self.data.get('show_division_labels', True)
-            self.end_label.visible = self.data.get('show_division_labels', True)
-            self.time_label.visible = self.data.get('show_division_labels', True)
-            self.update()
-
-        # Called when a color option is clicked on popup menu to change icon color
-        def get_color_options():
-            async def _change_icon_color(e: ft.Event[ft.Control]):
-                ''' Passes in our kwargs to the widget, and applies the updates '''
-                
-                color = e.control.data
-
-                # Update the data
-                self.update_data(**{'color': color})
-                await self.save_file()  # Force a file save to persist the color change
-                
-                if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-                    await self.story.workspace.update_widget_tab_color(self.data.get('id'), self.data.get('color'))  # Update the color of the tab in the workspace if we're visible
-                    
-                self.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the color change
-                close_popovers()
-                self.redraw_plotline_canvas()
-                self.plotline_canvas.update()
-
-            # List for our colors when formatted
-            color_controls = [] 
-
-            # Create our controls for our color options
-            for color in colors:
-                color_controls.append(
-                    shad.MenuItem(
-                        content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                        on_click=_change_icon_color, close_on_click=True, data=color,
-                    )
-                )
-
-            return color_controls
-
-        def toggle_new_popover(e=None):
-            new_popover.open = not new_popover.open
-            new_popover.update()
-        def toggle_color_popover(e=None):
-            color_popover.open = not color_popover.open
-            color_popover.update()
-        def close_popovers(e=None):
-            self.cm.items = self.get_new_event_menu_options()
-            self.cm.update()
-            return
-            new_popover.open = False
-            color_popover.open = False
-            color_popover.update()
-            new_popover.update()
-
-        
-
-        return [
-            ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-
-            new_popover := shad.Popover(
-                shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    content=ft.Row([ft.Text("New"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    on_click=toggle_new_popover,
-                    close_on_click=False,
-                ),
-                ft.Column([
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.CIRCLE_OUTLINED, ft.Colors.PRIMARY, size=20), content="Plot Point",
-                        on_click=self.create_plot_point, 
-                        close_on_click=True,
-                        tooltip="Mark important, short term events as plot points in your story",
-                    ),
-                    shad.MenuItem(
-                        leading=ft.Icon(ft.Icons.FLAG_OUTLINED, ft.Colors.PRIMARY, size=20),
-                        content="Marker",
-                        on_click=self.create_marker, 
-                        close_on_click=True,
-                        tooltip="Create simple markers on the plotline for events or notes to help visualize the flow of your story",
-                    ),
-                ], tight=True, spacing=0, width=120),
-                on_dismiss=close_popovers,
-                visible=False
-            ),
-            #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            #ft.Row([ft.Text(f"Create", italic=True)], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.CIRCLE_OUTLINED, ft.Colors.PRIMARY, size=20), content="New Plot Point",
-                on_click=self.create_plot_point, 
-                close_on_click=True,
-                tooltip="Mark important, short term events as plot points in your story",
-            ),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.FLAG_OUTLINED, ft.Colors.PRIMARY, size=20),
-                content="New Marker",
-                on_click=self.create_marker, 
-                close_on_click=True,
-                tooltip="Create simple markers on the plotline for events or notes to help visualize the flow of your story",
-            ),
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                "Show Info",
-                leading=ft.Icon(ft.Icons.INFO_OUTLINE, ft.Colors.PRIMARY, size=20),
-                on_click=self.show_info,
-                close_on_click=True,
-                tooltip="Show this map's info in the sidebar"
-            ),
-            shad.MenuItem(
-                "Show Labels",
-                leading=ft.Icon(ft.Icons.FORMAT_SIZE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                on_click=show_division_labels,
-                tooltip="Whether to show each divisions label or not"
-            ),
-            shad.MenuItem(
-                "Division",
-                leading=ft.Icon(ft.Icons.REMOVE_OUTLINED, ft.Colors.ERROR, size=20),
-                close_on_click=False,
-                on_click=edit_division_count, data="remove",
-            ),
-            shad.MenuItem(
-                "Division",
-                leading=ft.Icon(ft.Icons.ADD_OUTLINED, ft.Colors.PRIMARY, size=20),
-                close_on_click=False,
-                on_click=edit_division_count, data="add",
-            ),
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            color_popover := shad.Popover(
-                shad.MenuItem(
-                    leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('color', 'primary'), size=20),
-                    content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                    trailing=ft.Icons.ARROW_RIGHT,
-                    on_click=toggle_color_popover,
-                    close_on_click=False,
-                ),
-                ft.Column(get_color_options(), tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-            ), 
-        ]
-
-    # Simple highlight and stop highlight functions
-    def highlight_plotline_canvas(self):
-        self.plotline_highlight_container.shadow = ft.BoxShadow(20, 40, ft.Colors.with_opacity(0.15, self.data.get('color', ft.Colors.PRIMARY)))
-        self.plotline_canvas.content.mouse_cursor = ft.MouseCursor.CLICK
-        self.plotline_highlight_container.update()
-        self.plotline_canvas.update()
-    def stop_highlight_plotline_canvas(self):
-        self.plotline_highlight_container.shadow = None
-        self.plotline_canvas.content.mouse_cursor = None
-        self.plotline_highlight_container.update()
-        self.plotline_canvas.update()
-
-    # Called when hovering over our plotline on the canvas
-    async def hover_plotline_canvas(self, e: ft.PointerEvent):
-        ''' Sets our coordinated for opening the menu when right clicking and updates our alignment we want to pass in '''
-
-        # Determine if centered over plotline to highlight and open menus
-        def mouse_centered_vertically(e: ft.PointerEvent) -> bool:
-            if abs(e.local_position.y - (PLOTLINE_HEIGHT / 2)) <= 25:
-                return True
-            return False
-        def mouse_centered_horizontally(e: ft.PointerEvent) -> bool:
-            if PLOTLINE_WIDTH - e.local_position.x >= PLOTLINE_PADDING and e.local_position.x >= PLOTLINE_PADDING:
-                return True
-            return False
-            
-        super().set_mouse_coords(e) # Set coords for menus
-
-        self.position = (e.local_position.x, None)  # Save our position for opening the menu when right clicking
-
-        # Check if we're over the plotline line itself and give visual feedback and allow us to right click 
-        if mouse_centered_vertically(e) and mouse_centered_horizontally(e):
-            self.highlight_plotline_canvas()
-            self.can_open_menu = True
-        # If not, disable right clicking and remove visual feedback
+    # Add or remove divisions on the plotline
+    def update_division_count(self, offset: int):
+        # Adding
+        if offset > 0:
+            if len(self.divisions) < 30:
+                self.divisions.append(str(len(self.divisions) + 1))
+        # Removing
         else:
-            self.stop_highlight_plotline_canvas()
-            self.can_open_menu = False
-
-    # Called when clicking to show our info in the sidebar
-    async def show_info(self, e=None):
-        
-        # Re-build header, body, and footer
-        self.sidebar_header.controls = self.create_sidebar_header_ctrls()
-        self.sidebar_body.controls = self.create_sidebar_body_ctrls()  
-        self.sidebar_footer.controls = [self.description_tf]
-        self.visible_mw_id = ""     # Reset our state for tracking visible mw
-
-        # Applies the update
-        if not await self.show_sidebar():   # If already showing, just update the sidebar
-            self.sidebar.update()
-        self.showing_info = True
-        # Stop all highlights if there were any previous
-        for pp in self.plot_point_stack.controls:
-            pp.stop_highlight()
-
+            if len(self.divisions) > 0:
+                self.divisions.pop()
 
     async def create_plot_point(self, e: ft.Event=None):
         ''' Creates plot point in data, control and control on event stack'''
+        return
         new_plot_point = PlotlinePlotPoint(
             widget=self, 
             is_new=True, 
@@ -515,17 +101,20 @@ class Plotline(Widget):
         self.plot_point_stack.controls.append(new_plot_point)
         self.plot_point_stack.update()
         await new_plot_point.show_mini_widget()   # Show in sidebar
-        self.cm.items = self.get_new_event_menu_options()
 
     # Creates a marker in data and a control on the event stack. Has no info for sidebar
-    async def create_marker(self):
-        new_marker = self.PlotlineMarker(widget=self, is_new=True)
+    def create_marker(self, left: int):
+        new_marker = Marker(left=left)
+        self.markers[new_marker.id] = new_marker
 
-        # Update our data, add it to the events stack, and show it in the sidebar
-        self.update_data(**{'markers': {new_marker.data.get('id', ''): new_marker.data}})
-        self.marker_stack.controls.append(new_marker)
-        self.marker_stack.update()
-        self.cm.items = self.get_new_event_menu_options()
+    def delete_plot_point(self, plot_point_id: str):
+        return
+        if plot_point_id in self.plot_points:
+            self.plot_points.pop(plot_point_id)
+
+    def delete_marker(self, marker_id: str):
+        if marker_id in self.markers:
+            self.markers.pop(marker_id)
 
     def create_sidebar_body_ctrls(self) -> list[ft.Control]:
 
@@ -646,9 +235,6 @@ class Plotline(Widget):
             capitalization=ft.TextCapitalization.WORDS,
         )
 
-        
-        
-
         return [
                 
                 ft.Text(f"Relevant Characters", style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=16), selectable=True, margin=ft.Margin.only(bottom=4)), 
@@ -656,25 +242,192 @@ class Plotline(Widget):
                 relevant_characters_row,
                 character_search_bar,
                 
-                self.sidebar_notes_label,
-                self.sidebar_notes_column,
                 
             ]
         
+      
+
+@ft.component
+def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
+ 
+    # Move our marker when dragging it
+    def move_marker(e: ft.DragUpdateEvent):
+
+        # Calculate new left and clamp. Apply updates
+        new_left = left + e.local_delta.x
+
+        # Clamp new value
+        if new_left < PLOTLINE_PADDING:       
+            new_left = PLOTLINE_PADDING
+        elif new_left > PLOTLINE_WIDTH - PLOTLINE_PADDING: 
+            new_left = PLOTLINE_WIDTH - PLOTLINE_PADDING
         
+        set_left(new_left)
+
+    def save_position(e=None):
+        set_is_dragging(False)
+        marker.__setattr__('left', left)
+         
+
+    def get_marker_menu_items() -> list[shad.MenuItem]:
+
+        # Called when rename button is clicked
+        async def handle_rename(e: ft.Event):
+            #close_popovers()
+            await rename_tf_ref.current.focus()
+            
+            
+        return [
+            ft.Row([ft.Text(f"{marker.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            shad.MenuItem(
+                on_click=handle_rename,
+                content="Rename", 
+                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, marker.color, size=20),
+                data=marker.id,
+            ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            ColorPopover(marker, marker.color, marker.set_color),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            shad.MenuItem(
+                on_click=lambda: delete_marker(marker.id),
+                content=f"Delete",
+                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
+            ),
+        ]
         
 
+    left, set_left = ft.use_state(marker.left)
+    is_dragging, set_is_dragging = ft.use_state(False)
+    highlighting, set_highlighting = ft.use_state(False)
+    rename_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
+    
+
+    # Our container that is our plot point on the plotline, and contains our gesture detector for hovering and right clicking
+    return ft.Column(
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER, 
+        offset=ft.Offset(-0.5, 0),
+        animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
+        height=PLOTLINE_HEIGHT / 2,
+        width=PLOTLINE_PADDING * 2,
+        left=left,
+        spacing=0,
+        controls=[
+            ft.TextField(
+                marker.title, 
+                color=ft.Colors.ON_SURFACE, 
+                ref=rename_tf_ref,
+                text_style=ft.TextStyle(
+                    weight=ft.FontWeight.BOLD, 
+                    overflow=ft.TextOverflow.ELLIPSIS, 
+                ),
+                text_align=ft.TextAlign.CENTER,
+                content_padding=ft.Padding.all(0),
+                on_blur=lambda e: marker.__setattr__('title', e.control.value), 
+                dense=True, capitalization=ft.TextCapitalization.SENTENCES, 
+                bgcolor=ft.Colors.TRANSPARENT, 
+                border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+                multiline=True,
+                width=PLOTLINE_PADDING * 2
+            ), 
+            ft.Container(
+                width=10, 
+                expand=True,
+                shadow=ft.BoxShadow(0, 30, marker.color) if highlighting or is_dragging else None,
+                clip_behavior=ft.ClipBehavior.HARD_EDGE,
+                content=cv.Canvas(
+                    width=10, 
+                    opacity=.7,
+                    expand=True,   
+                    content=ft.GestureDetector(
+                        on_enter=lambda: set_highlighting(True),
+                        on_exit=lambda: set_highlighting(False),
+                        on_pan_start=lambda: set_is_dragging(True),
+                        on_pan_end=save_position,
+                        on_pan_update=move_marker,
+                        expand=True, drag_interval=20,
+                        mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,
+                        #content=shad.ContextMenu(ft.Container(expand=True), get_menu_options()),
+                    ),
+                    shapes=[
+                        cv.Line(
+                            5, 0, 5, PLOTLINE_HEIGHT, 
+                            paint=ft.Paint(
+                                marker.color,
+                                stroke_dash_pattern=[10, 10],
+                                stroke_width=3
+                            ) 
+                        ),
+                    ]
+                ),
+                
+            )
+        ]
+    )
+
+
+@ft.component                  
+def PlotlineView(plotline: Plotline):
+
+    print("PlotlineView")
+
+    # Returns the menu options for creating new events or interacting with the plotline
+    def get_new_event_menu_options(plotline: Plotline, show_info: callable) -> list[ft.Control]:        
+
+        return [
+            ft.Row([ft.Text(f"{plotline.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.CIRCLE_OUTLINED, ft.Colors.PRIMARY, size=20), content="New Plot Point",
+                on_click=plotline.create_plot_point, 
+                close_on_click=True,
+                tooltip="Mark important, short term events as plot points in your story",
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.FLAG_OUTLINED, ft.Colors.PRIMARY, size=20),
+                content="New Marker",
+                on_click=lambda: plotline.create_marker(new_item_position.current.x), 
+                close_on_click=True,
+                tooltip="Create simple markers on the plotline for events or notes to help visualize the flow of your story",
+            ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            shad.MenuItem(
+                "Show Info",
+                leading=ft.Icon(ft.Icons.INFO_OUTLINE, ft.Colors.PRIMARY, size=20),
+                on_click=lambda: show_info(),
+                close_on_click=True,
+                tooltip="Show this map's info in the sidebar"
+            ),
+            shad.MenuItem(
+                "Show Labels",
+                leading=ft.Icon(ft.Icons.FORMAT_SIZE_OUTLINED, ft.Colors.PRIMARY, size=20),
+                on_click=lambda: plotline.__setattr__('show_division_labels', not plotline.show_division_labels),
+                tooltip="Whether to show each divisions label or not"
+            ),
+            shad.MenuItem(
+                "Division",
+                leading=ft.Icon(ft.Icons.REMOVE_OUTLINED, ft.Colors.ERROR, size=20),
+                close_on_click=False,
+                on_click=lambda: plotline.update_division_count(-1), data="remove",
+            ),
+            shad.MenuItem(
+                "Division",
+                leading=ft.Icon(ft.Icons.ADD_OUTLINED, ft.Colors.PRIMARY, size=20),
+                close_on_click=False,
+                on_click=lambda: plotline.update_division_count(1), data="add",
+            ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            ColorPopover(plotline),
+        ]
+
     # Called for any size changes to our plotline canvas
-    def redraw_plotline_canvas(self):
+    def draw_plotline_canvas() -> list[cv.Path]:
         ''' Redraws our plotline on the canvas when it is resized. Does it on startup as well '''
 
         # Returns a textfield of our division
         def create_division_ctrl(idx: int, value: str, x: int) -> ft.TextField:
             def update_value(e: ft.Event[ft.TextField]):
-                divisions = self.data.get('divisions', [])
-                if idx < len(divisions):
-                    divisions[idx] = e.control.value
-                    self.update_data(**{'divisions': divisions})
+                if idx < len(plotline.divisions):
+                    plotline.divisions[idx] = e.control.value
 
             return ft.TextField(
                 value, width=PLOTLINE_PADDING, dense=True, left=x, top=PLOTLINE_HEIGHT // 2 - 20,
@@ -685,13 +438,9 @@ class Plotline(Widget):
                 bgcolor=ft.Colors.TRANSPARENT,
                 border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
             )
-
-        # Clear plotline shapes and divisions stack controls
-        self.plotline_canvas.shapes.clear()   
-        self.divisions_stack.controls.clear()   
-               
+                
         # Draw our plotline on the canvas with its two end markers ------------------------------------------------
-        self.plotline_canvas.shapes = [
+        plotline_shapes = [
             cv.Path(
                 elements=[
                     # Left vertical end marker
@@ -706,13 +455,12 @@ class Plotline(Widget):
                     cv.Path.MoveTo(PLOTLINE_WIDTH - PLOTLINE_PADDING, PLOTLINE_HEIGHT // 2 + (PLOTLINE_PADDING / 2)),
                     cv.Path.LineTo(PLOTLINE_WIDTH - PLOTLINE_PADDING, PLOTLINE_HEIGHT // 2 - (PLOTLINE_PADDING / 2)),
                 ],
-                paint=ft.Paint(stroke_width=4, style="stroke", color=f"{self.data.get('color', "primary")}")
+                paint=ft.Paint(stroke_width=4, style="stroke", color=f"{plotline.color}")
             ),
         ]
 
         # Draw our divisions on the plotline -----------------------------------------------------------------
-        divisions = self.data.get('divisions', [])
-        num_divisions = len(divisions)  # Total number of divisions
+        num_divisions = len(plotline.divisions)  # Total number of divisions
 
         # Calculate spacing between divisions within the padded bounds
         division_spacing = (PLOTLINE_WIDTH - (PLOTLINE_PADDING * 2)) / (num_divisions + 1) if num_divisions > 0 else 0
@@ -720,7 +468,7 @@ class Plotline(Widget):
         # Create a path for our divisions
         divisions_path = cv.Path(
             elements=[],
-            paint=ft.Paint(stroke_width=2, style="stroke", color=f"{self.data.get('color', "primary")}")
+            paint=ft.Paint(stroke_width=2, style="stroke", color=f"{plotline.color}")
         )
 
         # Go through our number of divisions and add markers to the path
@@ -732,180 +480,181 @@ class Plotline(Widget):
             divisions_path.elements.append(cv.Path.LineTo(x, PLOTLINE_HEIGHT // 2 - 10))  
 
             # If we are showing the labels, draw them here
-            if self.data.get('show_division_labels', True):
-                self.divisions_stack.controls.append(create_division_ctrl(i, divisions[i], x))
+            if plotline.show_division_labels:
+                pass
+                divisions_stack.controls.append(create_division_ctrl(i, plotline.divisions[i], x))
 
         # Add our divisions path to the canvas
-        self.plotline_canvas.shapes.append(divisions_path)
+        plotline_shapes.append(divisions_path)
+        return plotline_shapes
 
-                     
-    def build(self):
-        super().build()
+    # Hides our plot point if we're showing one in the sidebar and shows our plotlines sidebar info
+    def show_plotline_info(e=None):
+        plotline.visible_plot_point = ""
+        plotline.__setattr__("sidebar_visible", True)
 
-        # Called when we change one of our labels
-        def change_label(e: ft.Event[ft.TextField]):
-            label = e.control.data
-            new_value = e.control.value
-            if label == "start_label":
-                self.update_data(**{'start_label': new_value})
-            elif label == "end_label":
-                self.update_data(**{'end_label': new_value})
-            else:
-                self.update_data(**{'time_label': new_value})
+    # Set the position for new items
+    def set_position(e: ft.HoverEvent):
+        new_item_position.current = e.local_position
 
-        self.cm = shad.ContextMenu(
-            ft.Container(width=PLOTLINE_WIDTH, height=75, ignore_interactions=True),
-            items=self.get_new_event_menu_options(),
-            open_on_tap=True, width=PLOTLINE_WIDTH, height=75,
-            margin=ft.Margin.symmetric(horizontal=PLOTLINE_PADDING, vertical=PLOTLINE_HEIGHT / 2 - 25)
-        )
-            
-        # Our canvas that 
-        self.plotline_canvas = cv.Canvas(
-            content=ft.GestureDetector(
-                self.cm,
-                width=PLOTLINE_WIDTH,
-                height=PLOTLINE_HEIGHT, 
-                on_hover=self.hover_plotline_canvas,
-                on_exit=self.stop_highlight_plotline_canvas,
-                #on_tap=may_show_sidebar,
-                hover_interval=20,
+    # State management
+    highlight_plotline, set_highlight_plotline = ft.use_state(False)
+    new_item_position = ft.use_ref(None)
+
+    # Controller for highlighting, setting position for new items, and right clicking for our context menu
+    plotline_controller = ft.GestureDetector(
+        on_enter=lambda: set_highlight_plotline(True),
+        on_exit=lambda: set_highlight_plotline(False),
+        on_hover=set_position,
+        on_tap=show_plotline_info,
+        hover_interval=20,
+        margin=ft.Margin.symmetric(horizontal=PLOTLINE_PADDING),
+        width=PLOTLINE_WIDTH,
+        height=PLOTLINE_PADDING,
+        mouse_cursor=ft.MouseCursor.CLICK,
+        content=shad.ContextMenu(
+            items=get_new_event_menu_options(plotline, show_plotline_info),
+            open_on_tap=True, 
+            expand=True,
+            content=ft.Container(
+                expand=True, ignore_interactions=True, 
+                shadow=ft.BoxShadow(20, 40, ft.Colors.with_opacity(0.15, plotline.color)) if highlight_plotline else None,
             ),
-            width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,
         )
+    )
+
+    marker_ctrls = ft.use_memo(
+        lambda: [MarkerView(marker, plotline.delete_marker) for marker in plotline.markers.values()],
+        dependencies=[plotline.markers]
+    )
+
+    # Stacks to hold markers, plot points, and divisions text controls
+    marker_stack = ft.Stack(marker_ctrls, expand=True, alignment=ft.Alignment.CENTER, width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
+    plot_point_stack = ft.Stack([], expand=True, alignment=ft.Alignment.CENTER, width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
+    divisions_stack = ft.Stack([], expand=True, alignment=ft.Alignment.CENTER, width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
         
+    # Our canvas that draws the plotline background and divisions lines
+    plotline_canvas = cv.Canvas(
+        width=PLOTLINE_WIDTH, 
+        height=PLOTLINE_HEIGHT,
+        shapes=draw_plotline_canvas()
+    )
+    
+    # Add plot points last
+    #for plot_point_data in plot_points_data_list:    
+        #plot_point_stack.controls.append(PlotlinePlotPoint(plotline, plot_point_data))
 
-        self.plotline_highlight_container = ft.Container(
-            width=PLOTLINE_WIDTH, height=3, shadow=None, ignore_interactions=True, margin=ft.Margin.symmetric(horizontal=PLOTLINE_PADDING)
-        )
+    #sidebar_body_controls = plotline.create_sidebar_body_ctrls()  
 
-        self.marker_stack = ft.Stack([], expand=True, alignment=ft.Alignment(0, 0), width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
-        self.plot_point_stack = ft.Stack([], expand=True, alignment=ft.Alignment(0, 0), width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
-        self.divisions_stack = ft.Stack([], expand=True, alignment=ft.Alignment(0, 0), width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
- 
-        # Create a list for markers and plot points
-        markers_data_list = []
-        plot_points_data_list = []
+    start_label = ft.TextField(
+        value=plotline.start_label, dense=True,
+        capitalization=ft.TextCapitalization.SENTENCES,
+        bgcolor=ft.Colors.TRANSPARENT,
+        on_blur=lambda: plotline.update_label('start_label', start_label.value),
+        content_padding=ft.Padding.all(0),
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        data='start_label', visible=plotline.show_division_labels,
+        text_align=ft.TextAlign.CENTER,
+        left=PLOTLINE_PADDING,
+        top=PLOTLINE_HEIGHT / 2 - PLOTLINE_PADDING,
+        offset=ft.Offset(-0.5, 0),
+        width=PLOTLINE_PADDING * 2, 
+        text_style=ft.TextStyle(size=18, weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),
+    )
 
-        # Go through our data and organize it
-        for mw in self.data.get('mini_widgets_data', {}).values():
-            plot_points_data_list.append(mw)
-        # Load our markers as well
-        for marker in self.data.get('markers', {}).values():
-            markers_data_list.append(marker)
+    end_label = ft.TextField(
+        value=plotline.end_label, dense=True,
+        capitalization=ft.TextCapitalization.SENTENCES,
+        bgcolor=ft.Colors.TRANSPARENT,
+        on_blur=lambda: plotline.update_label('end_label', end_label.value),
+        content_padding=ft.Padding.all(0),
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        data='end_label', visible=plotline.show_division_labels,
+        text_align=ft.TextAlign.CENTER,
+        left=PLOTLINE_WIDTH - PLOTLINE_PADDING,
+        top=PLOTLINE_HEIGHT / 2 - PLOTLINE_PADDING,
+        offset=ft.Offset(-0.5, 0),
+        width=PLOTLINE_PADDING * 2, 
+        text_style=ft.TextStyle(size=18, weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),
+    )
 
-        # Markers on bottom since they are much bigger
-        for marker_data in markers_data_list:    
-            self.marker_stack.controls.append(self.PlotlineMarker(self, marker_data))
+    time_label = ft.TextField(
+        value=plotline.time_label, dense=True,
+        capitalization=ft.TextCapitalization.SENTENCES,
+        bgcolor=ft.Colors.TRANSPARENT,
+        on_blur=lambda: plotline.update_label('time_label', time_label.value), 
+        visible=plotline.show_division_labels,
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        data='time_label',
+        text_align=ft.TextAlign.CENTER,
+        left=PLOTLINE_WIDTH / 2,
+        top=PLOTLINE_HEIGHT - PLOTLINE_PADDING,
+        offset=ft.Offset(-0.5, 0),
+        text_style=ft.TextStyle(size=24, weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),
+    )
 
-        # Add plot points last
-        for plot_point_data in plot_points_data_list:    
-            self.plot_point_stack.controls.append(PlotlinePlotPoint(self, plot_point_data))
+    # Holds our drawing so we can interact with it, zoom, pan, etc.
+    iv = ft.InteractiveViewer(
+        content=ft.Stack([
+            ft.Container(   # Background image
+                image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
+                width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,
+                border=ft.Border.all(2, ft.Colors.OUTLINE_VARIANT),
+                border_radius=4
+            ),
 
-        self.sidebar_body.controls = self.create_sidebar_body_ctrls()  
-        if self.data.get('show_sidebar', True) == False:
-            self.showing_info = False
+            # Canvas holding the plotline shapes that draw the plotline and divisions
+            plotline_canvas,   
 
-        self.start_label = ft.TextField(
-            value=self.data.get('start_label', ""), dense=True,
-            capitalization=ft.TextCapitalization.SENTENCES,
-            bgcolor=ft.Colors.TRANSPARENT,
-            on_blur=change_label,
-            content_padding=ft.Padding.all(0),
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            data='start_label', visible=self.data.get('show_division_labels', True),
-            text_align=ft.TextAlign.CENTER,
-            left=PLOTLINE_PADDING,
-            top=PLOTLINE_HEIGHT / 2 - PLOTLINE_PADDING,
-            offset=ft.Offset(-0.5, 0),
-            width=PLOTLINE_PADDING * 2, 
-            text_style=ft.TextStyle(size=18, weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),
-        )
+            # Simple container for highlighting the plotline when hovering over it
+            plotline_controller,
 
-        self.end_label = ft.TextField(
-            value=self.data.get('end_label', ""), dense=True,
-            capitalization=ft.TextCapitalization.SENTENCES,
-            bgcolor=ft.Colors.TRANSPARENT,
-            on_blur=change_label,
-            content_padding=ft.Padding.all(0),
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            data='end_label', visible=self.data.get('show_division_labels', True),
-            text_align=ft.TextAlign.CENTER,
-            left=PLOTLINE_WIDTH - PLOTLINE_PADDING,
-            top=PLOTLINE_HEIGHT / 2 - PLOTLINE_PADDING,
-            offset=ft.Offset(-0.5, 0),
-            width=PLOTLINE_PADDING * 2, 
-            text_style=ft.TextStyle(size=18, weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),
-        )
+            # Start, time, and end labels for timeline
+            start_label,
+            time_label,
+            end_label,
 
-        self.time_label = ft.TextField(
-            value=self.data.get('time_label', ""), dense=True,
-            capitalization=ft.TextCapitalization.SENTENCES,
-            bgcolor=ft.Colors.TRANSPARENT,
-            on_blur=change_label, visible=self.data.get('show_division_labels', True),
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            data='time_label',
-            text_align=ft.TextAlign.CENTER,
-            left=PLOTLINE_WIDTH / 2,
-            top=PLOTLINE_HEIGHT - PLOTLINE_PADDING,
-            offset=ft.Offset(-0.5, 0),
-            text_style=ft.TextStyle(size=24, weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),
-        )
+            # Markers and plot point stacks
+            marker_stack,
+            plot_point_stack,
+            divisions_stack,
 
-        # Holds our drawing so we can interact with it, zoom, pan, etc.
-        self.iv = ft.InteractiveViewer(
-            content=ft.Stack([
-                ft.Container(   # Background image
-                    image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
-                    width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,
-                    border=ft.Border.all(2, ft.Colors.OUTLINE_VARIANT),
-                    border_radius=4
-                ),
+        ], width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT, alignment=ft.Alignment.CENTER),
+        constrained=False, expand=True,
+        scale_factor=800, boundary_margin=1500,
+        min_scale=0.02, max_scale=3.0,
+    )
 
-                self.plotline_canvas,   # Canvas holding the plotline shapes
 
-                # Start, time, and end labels for timeline
-                self.start_label,
-                self.time_label,
-                self.end_label,
+    ft.on_mounted(lambda: did_mount(plotline))
 
-                # Simple container for highlighting the plotline when hovering over it
-                self.plotline_highlight_container,
+    # Sidebars width
+    sidebar_width, set_sidebar_width = ft.use_state(0)
 
-                # Markers and plot point stacks
-                self.marker_stack,
-                self.plot_point_stack,
-                self.divisions_stack,
+    return WidgetView(
+        plotline,
+        ft.Stack([
+            iv,
+            Sidebar(plotline, sidebar_width)
+        ], expand=True, alignment=ft.Alignment.CENTER_RIGHT),
+        padding=0,
+        on_size_change=lambda e: set_sidebar_width(e.width/4),
+        size_change_interval=50,
+    )
+            
+    
 
-            ], width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT, alignment=ft.Alignment.CENTER),
-            constrained=False, expand=True,
-            scale_factor=800, boundary_margin=1500,
-            min_scale=0.02, max_scale=3.0,
-            on_interaction_end=self.handle_iv_transform
-        )
-
-        self.content = ft.Stack([
-            self.iv,
-            ft.Row(
-                [self.toggle_sidebar_visibility_button, self.sidebar], 
-                spacing=0, expand=True, alignment=ft.MainAxisAlignment.END, 
-                vertical_alignment=ft.CrossAxisAlignment.CENTER
-            )
-        ], expand=True, alignment=ft.Alignment.CENTER_RIGHT)
-                
-        self.redraw_plotline_canvas()
-
-    # Upon first creation, alert users how to add widgets to the stack
-    def did_mount(self):
-        if self.page.route == "/tutorial":
-            return
-        if self.data.get('has_shown_new_widget_toast', True) == False:
-            self.page.show_dialog(shad.Toast("Click the plotline to add new plot points and markers.", duration=ft.Duration(seconds=8)))
-            self.update_data(**{'has_shown_new_widget_toast': True})
+# Upon first creation, alert users how to add widgets to the stack
+def did_mount(plotline: Plotline):
+    if ft.context.page.route == "/tutorial":
+        return
+    if plotline.has_shown_new_widget_toast == False:
+        ft.context.page.show_dialog(shad.Toast("Click the plotline to add new plot points and markers.", duration=ft.Duration(seconds=8)))
+        plotline.has_shown_new_widget_toast = True
 
 
 
 
 
 
-        
+    

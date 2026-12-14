@@ -44,9 +44,6 @@ class Widget:
     # If we need a file write or note
     dirty: bool = True
 
-    # The miniwidget currently visible in the sidebar
-    visible_mw_id: str = ""
-
     # Marks us dirty whenever a change happens
     def __setattr__(self, name, value):
         # super() here resolves to object (ft.observable copies this method into a mixed class), so call Observable explicitly to notify subscribers

@@ -26,6 +26,7 @@ from models.widgets.bar_chart import BarChartView
 from models.widgets.connection_map import ConnectionMapView
 from models.widgets.kanban import KanbanView
 from models.widgets.radar_chart import RadarChartView
+from models.widgets.plotline import PlotlineView
 
 # Return the appropriate view for a given widget based on its tag
 def get_widget_view(widget: Widget, story: Story):
@@ -43,6 +44,8 @@ def get_widget_view(widget: Widget, story: Story):
             return KanbanView(widget)
         case "radar_chart":
             return RadarChartView(widget)
+        case 'plotline':
+            return PlotlineView(widget) 
         case _:
             return TemplateView(widget)
       
