@@ -17,7 +17,6 @@ from styles.text_styles import ContextMenuTextStyle
 from contexts.constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 import math
 from dataclasses import dataclass, field
-from contexts.contexts import StoryContext
 from styles.popovers import ColorPopover
 
 NODE_LABEL_HEIGHT = 20  # Height of label above each widget img
@@ -52,6 +51,8 @@ class ConnectionMap(Widget):
     widgets: dict[str, tuple] = field(default_factory=dict) # Widgets on the map, stored as {widget_id: (position_x, position_y)}
     connections: list[Connection] = field(default_factory=list) # Connections between widgets on the map
 
+    view_mode: str = "curved"   # How the edges are drawn through the connection map (e.g., curved, zigzag, straight)
+
     # Load our connections from the initial data and convert any dicts to Connection instances
     def __post_init__(self):
         self.connections = [
@@ -77,7 +78,6 @@ class ConnectionMap(Widget):
     # Add a connection between two widgets by their IDs
     def add_connection(self, source_widget_id: str, target_widget_id: str):
         self.connections.append(Connection(source_widget_id, target_widget_id, icon='link'))
-        #self.dirty = True
         self.notify()
 
     def remove_connection(self, connection: Connection):
@@ -95,7 +95,6 @@ class ConnectionMap(Widget):
     def set_position(self, widget_id: str, position: tuple):
         if widget_id in self.widgets:
             self.widgets[widget_id] = position
-            #self.notify()
 
 
 def get_menu_items(set_view_mode: callable) -> list[ft.Control]:
@@ -185,40 +184,20 @@ def get_icon_menu_items(connection_map: ConnectionMap, connection: Connection, t
 
 # Just for drawing the connection on the canvas, and icon on the stack
 @ft.component
-class ConnectionEdge(cv.Canvas):
-    def __init__(self, widget: 'ConnectionMap', data: dict):
-
-        # Set our attributes
-        self.source_widget_id = data.get('source_widget_id')
-        self.target_widget_id = data.get('target_widget_id')
-        self.color = data.get('color', "#FFFFFF")
-        self.widget = widget
-        self.start_position: tuple
-        self.end_position: tuple
-        super().__init__(
-            data=data,
-            shapes=[],
-            width=FIXED_STACK_WIDTH,
-            height=FIXED_STACK_HEIGHT
-        )
-        
-
-        # Set our content
-        self.draw_connection()
+def ConnectionEdge(connection_map: ConnectionMap, connection: Connection):
         
     # Draws our connection between our two widgetacter Nodes based on position
-    def draw_connection(self):
+    def draw_connection():
 
-        self.start_position = self.widget.data['widgets'].get(self.source_widget_id, None)
-        self.end_position = self.widget.data['widgets'].get(self.target_widget_id, None)
+        start_position = connection_map.widgets.get(connection.source_widget_id)
+        end_position = connection_map.widgets.get(connection.target_widget_id)
 
-        if not self.start_position or not self.end_position:
+        if not start_position or not end_position:
             return
 
         # Unpack into local vars so we don't mutate the stored tuples
-        start_x, start_y = self.start_position
-        end_x, end_y = self.end_position
-        #self.paint = ft.Paint(self.color, stroke_width=3, style="stroke", anti_alias=True)  # Update our paint
+        start_x, start_y = start_position
+        end_x, end_y = end_position
 
         # Offset the label at the top of the node so we go to middle of the image/icon
         start_y += NODE_LABEL_HEIGHT
@@ -232,24 +211,24 @@ class ConnectionEdge(cv.Canvas):
         highlight_opacity = float(str(highlight_paint.color).split(',')[-1])
         shadow_opacity = float(str(shadow_paint.color).split(',')[-1])
 
-        line_paint.color = self.color
-        highlight_paint.color = ft.Colors.with_opacity(highlight_opacity, self.color)
-        shadow_paint.color = ft.Colors.with_opacity(shadow_opacity, self.color)
+        line_paint.color = connection.color
+        highlight_paint.color = ft.Colors.with_opacity(highlight_opacity, connection.color)
+        shadow_paint.color = ft.Colors.with_opacity(shadow_opacity, connection.color)
 
         # Straight edges between nodes
-        if self.widget.data.get('view_mode', '') == "straight":
+        if connection_map.view_mode == "straight":
             # Three lines for the glow effect around the edge
-            self.shapes = [
+            return [
                 cv.Line(start_x, start_y, end_x, end_y, paint=line_paint),
                 cv.Line(start_x, start_y, end_x, end_y, paint=highlight_paint),
                 cv.Line(start_x, start_y, end_x, end_y, paint=shadow_paint),
             ]
 
         # ZigZags between nodes
-        elif self.widget.data.get('view_mode', '') == "zigzag":
+        elif connection_map.view_mode == "zigzag":
             mid_x = (start_x + end_x) / 2
             # Three lines for the glow effect around the edge
-            self.shapes = [
+            return [
 
                 # Line
                 cv.Path(
@@ -291,7 +270,7 @@ class ConnectionEdge(cv.Canvas):
             start_x += direction 
             end_x -= direction 
             handle_length = abs(end_x - start_x) / 2
-            self.shapes = [
+            return [
             
                 # Line
                 cv.Path(
@@ -332,6 +311,15 @@ class ConnectionEdge(cv.Canvas):
                     ]
                 ),
             ]
+
+    return ft.Container(
+        ignore_interactions=True,
+        content=cv.Canvas(
+            shapes=draw_connection(),
+            width=FIXED_STACK_WIDTH,
+            height=FIXED_STACK_HEIGHT
+        )
+    )
         
 # ConnectionIcon represents an interactive icon for a connection between two widgets in the ConnectionMap.
 @ft.component
@@ -456,22 +444,19 @@ def WidgetNode(
 
         # If its an incomplete connection (we didn't end on another node), reset and exit
         if not source_widget or not target_widget:
-            print("Incomplete connection, resetting")
             set_source_widget(None)
             set_target_widget(None)
             return
 
         # Don't allow connection to itself
         if source_widget == target_widget:
-            print("No connection allowed to self")
             set_source_widget(None)
             set_target_widget(None)
             return
 
         # If the connection already exists, remove it and exit
         for connection in connection_map.connections:
-            if connection.source_widget_id == source_widget and connection.target_widget_id == target_widget or connection.source_widget_id == target_widget and connection.target_widget_id == source_widget:
-                print("Removed existing connection")
+            if (connection.source_widget_id == source_widget and connection.target_widget_id == target_widget) or (connection.source_widget_id == target_widget and connection.target_widget_id == source_widget):
                 connection_map.remove_connection(connection)
                 set_source_widget(None)
                 set_target_widget(None)
@@ -775,7 +760,7 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
                 continue
 
             # Add the edge (line) between widgets and icon to represent the connection
-            #connections_stack.controls.append(ConnectionEdge(connection_map, connection))
+            ctrls.append(ConnectionEdge(connection_map, connection))
             ctrls.append(ConnectionIcon(connection_map, connection, start_position, end_position))
         return ctrls
 
@@ -804,8 +789,9 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
         width=FIXED_STACK_WIDTH, 
         height=FIXED_STACK_HEIGHT,
         controls=[
-            *node_ctrls,
+            
             *icon_ctrls,
+            *node_ctrls,
 
             # Drag target to accept widget drags from the rail
             ft.DragTarget(    

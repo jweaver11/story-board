@@ -27,7 +27,7 @@ MAX_CONTEXT_MENU_HEIGHT = 400
 CONTEXT_MENU_PADDING = 4
 
 # Paint of edges drawn on canvas for plot chart and connection maps
-EDGE_PAINT: dict = {
+EDGE_PAINT: dict[str, ft.Paint] = {
     'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True),    # main line
     'highlight': ft.Paint(ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),   # highlight line
     'shadow': ft.Paint(ft.Colors.with_opacity(0.02, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),   # shadow line
