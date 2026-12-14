@@ -19,6 +19,7 @@ import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 from dataclasses import dataclass, field
 from styles.popovers import ColorPopover
+from styles.tooltip import Tooltip
 
 
 @ft.observable
@@ -54,7 +55,7 @@ class Plotline(Widget):
     visible_plot_point: str = ""    
 
     # ID's of relevant characters
-    relevant_characters: dict = field(default_factory=dict)  
+    relevant_characters: list = field(default_factory=list)  
 
     def __post_init__(self):
         self.markers = {
@@ -116,134 +117,135 @@ class Plotline(Widget):
         if marker_id in self.markers:
             self.markers.pop(marker_id)
 
-    def create_sidebar_body_ctrls(self) -> list[ft.Control]:
+    def add_relevant_character(self, char_id: str):
+        if char_id not in self.relevant_characters:
+            self.relevant_characters.append(char_id)
 
-        # Create a control for the relevant character in data, with a remove button
-        def create_relevant_character_ctrl(char_data: dict) -> ft.Row:
+    def remove_relevant_character(self, char_id: str):
+        if char_id in self.relevant_characters:
+            self.relevant_characters.remove(char_id)
 
-            # Remove the character form data
-            def remove_relevant_character(e: ft.Event[ft.IconButton]):
-                char_id = e.control.data
-                if char_id in self.data.get('relevant_characters', []):
-                    self.data.get('relevant_characters', {}).pop(char_id, None)
-                    self.update_data(**{'relevant_characters': self.data.get('relevant_characters', [])})
-                    other_characters[char_id] = {'id': char_id, 'name': char_data.get('name')}
-                relevant_characters_row.controls.remove(e.control.parent.parent)
-                relevant_characters_row.update()
-                return
-    
-            return ft.Container( 
-                ft.Row([
-                    ft.Text(char_data.get('name'), weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),   # Char name
-                    ft.IconButton(      # Remove button
-                        ft.Icons.CLOSE, ft.Colors.ERROR, tooltip=f"Remove {char_data.get('name')} from relevant characters for this plotline",
-                        mouse_cursor=ft.MouseCursor.CLICK,
-                        on_click=remove_relevant_character,
-                        data=char_data.get('id'), 
-                    )
-                    ], spacing=0, margin=ft.Margin.only(left=8), tight=True
-                ),
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, 
-                border_radius=4,
-                padding=ft.Padding.only(left=6),
-            )
-            
+def create_sidebar_body_ctrls(plotline: Plotline, get_widget_by_id: callable) -> list[ft.Control]:
 
-        # Pass in the characters you want
-        def create_search_bar_ctrls(characters: list[dict]):
-            return [
-                ft.ListTile(
-                    title=ft.Text(char_data.get('name')),
-                    data=char_data,
-                    on_click=handle_adding_relevant_characters,
-                ) for char_data in characters
-            ] 
+    return []
 
-        # Adds the character to data and a control to the column
-        async def handle_adding_relevant_characters(e: ft.Event[ft.IconButton]):
-            new_char_data = e.control.data
-            new_char_id = new_char_data.get('id')
-            self.data.get('relevant_characters', {})[new_char_id] = new_char_data
-            self.update_data(**{'relevant_characters': self.data.get('relevant_characters', [])})
-            relevant_characters_row.controls.append(create_relevant_character_ctrl(new_char_data))
-            relevant_characters_row.update()
-            await close_search_bar()
+    # Create a control for the relevant character in data, with a remove button
+    def create_relevant_character_ctrl(char: str) -> ft.Row:
 
-        # Handles when we type in search bar to filter our characters list
-        async def handle_change(e: ft.Event[ft.SearchBar]):
-            nonlocal character_search_bar, other_characters
-            query = e.control.value.strip().lower()
-            matching = [
-                {
-                    'id': char_data.get('id'),
-                    'name': char_data.get('name') 
-                } for char_data in other_characters.values() if char_data.get('name').lower().startswith(query) and char_data.get('id') not in self.data.get('relevant_characters', {})
-            ] if query else [
-                {
-                    'id': char_data.get('id'), 
-                    'name': char_data.get('name')
-                } for char_data in other_characters.values()
-            ]
-            character_search_bar.controls = create_search_bar_ctrls(matching)
-            character_search_bar.update()
+        character = get_widget_by_id(char)
+        if not character:
+            print("Could not find characer in create_rel_char_ctrl")
+            return ft.Container()  # Return an empty container if character not found
 
-        # Opens search bar and populates correct controls
-        async def open_search_bar(e=None):
-            character_search_bar.controls = create_search_bar_ctrls([char_data for char_data in other_characters.values() if char_data.get('id') not in self.data.get('relevant_characters', {})])
-            character_search_bar.update()
-            await character_search_bar.open_view()
-
-        # Reset the value of the search bar
-        def reset_search_bar(e=None):
-            character_search_bar.value = ""
-            character_search_bar.update()
-
-        # When closing search bar, reset it and close the view
-        async def close_search_bar(e=None):
-            reset_search_bar()
-            await character_search_bar.close_view()
-
-        # All other characters in our story that are not relevant to this plot point, so we can add them
-        other_characters = {
-            widget.data.get('id'): {
-                'id': widget.data.get('id'), 
-                'name': widget.data.get('title')
-            } for widget in self.story.widgets.values() if widget.data.get('tag') == 'character' and widget.data.get('id') not in self.data.get('relevant_characters', {})
-        }        
-
-        # Build UI to display all relevant characters in our data
-        relevant_characters_row = ft.Row(
-            [create_relevant_character_ctrl(char_data) for char_data in self.data.get('relevant_characters', {}).values()],
-            wrap=True, margin=ft.Margin.only(bottom=10)
+        return ft.Container( 
+            ft.Row([
+                ft.Text(character.title, weight=ft.FontWeight.W_600, overflow=ft.TextOverflow.ELLIPSIS),   # Char name
+                ft.IconButton(      # Remove button
+                    ft.Icons.CLOSE, ft.Colors.ERROR, 
+                    tooltip=Tooltip(f"Remove {character.title} from relevant characters for this plotline"),
+                    mouse_cursor=ft.MouseCursor.CLICK,
+                    on_click=lambda: plotline.remove_relevant_character(char),
+                    data=char, 
+                )
+                ], spacing=0, margin=ft.Margin.only(left=8), tight=True
+            ),
+            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, 
+            border_radius=4,
+            padding=ft.Padding.only(left=6),
         )
+        
 
-        # Search bar for adding relevant characters
-        character_search_bar = ft.SearchBar(
-            value="", view_elevation=4,
-            controls=create_search_bar_ctrls([char_data for char_data in other_characters.values() if char_data.get('id') not in self.data.get('relevant_characters', {})]), 
-            bar_padding=ft.Padding.only(left=6, right=6),
-            divider_color=ft.Colors.PRIMARY,
-            bar_bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            bar_hint_text="Search character names here",
-            bar_shape=ft.RoundedRectangleBorder(radius=4),
-            view_shape=ft.RoundedRectangleBorder(radius=4),
-            bar_size_constraints=ft.BoxConstraints(min_height=40, max_height=50, max_width=400),
-            on_tap=open_search_bar,
-            on_tap_outside_bar=close_search_bar,
-            on_change=handle_change,
-            on_blur=reset_search_bar,
-            capitalization=ft.TextCapitalization.WORDS,
-        )
-
+    # Pass in the characters you want
+    def create_search_bar_ctrls(characters: list[dict]):
         return [
-                
-                ft.Text(f"Relevant Characters", style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=16), selectable=True, margin=ft.Margin.only(bottom=4)), 
-                
-                relevant_characters_row,
-                character_search_bar,
-                
-                
-            ]
+            ft.ListTile(
+                title=ft.Text(char_data.get('name')),
+                data=char_data,
+                on_click=handle_adding_relevant_characters,
+            ) for char_data in characters
+        ] 
+
+    # Adds the character to data and a control to the column
+    async def handle_adding_relevant_characters(e: ft.Event[ft.IconButton]):
+        new_char_data = e.control.data
+        new_char_id = new_char_data.get('id')
+        plotline.data.get('relevant_characters', {})[new_char_id] = new_char_data
+        plotline.update_data(**{'relevant_characters': plotline.data.get('relevant_characters', [])})
+        relevant_characters_row.controls.append(create_relevant_character_ctrl(new_char_data))
+        relevant_characters_row.update()
+        await close_search_bar()
+
+    # Handles when we type in search bar to filter our characters list
+    async def handle_change(e: ft.Event[ft.SearchBar]):
+        nonlocal character_search_bar, other_characters
+        query = e.control.value.strip().lower()
+        matching = [
+            {
+                'id': char_data.get('id'),
+                'name': char_data.get('name') 
+            } for char_data in other_characters.values() if char_data.get('name').lower().startswith(query) and char_data.get('id') not in plotline.data.get('relevant_characters', {})
+        ] if query else [
+            {
+                'id': char_data.get('id'), 
+                'name': char_data.get('name')
+            } for char_data in other_characters.values()
+        ]
+        character_search_bar.controls = create_search_bar_ctrls(matching)
+        character_search_bar.update()
+
+    # Opens search bar and populates correct controls
+    async def open_search_bar(e=None):
+        #character_search_bar.controls = create_search_bar_ctrls([char_data for char_data in other_characters.values() if char_data.get('id') not in plotline.data.get('relevant_characters', {})])
+        #character_search_bar.update()
+        await character_search_bar.open_view()
+
+    # Reset the value of the search bar
+    def reset_search_bar(e=None):
+        character_search_bar.value = ""
+        character_search_bar.update()
+
+    # When closing search bar, reset it and close the view
+    async def close_search_bar(e=None):
+        reset_search_bar()
+        await character_search_bar.close_view()
+
+    # All other characters in our story that are not relevant to this plot point, so we can add them
+    other_characters = {
+        widget.data.get('id'): {
+            'id': widget.data.get('id'), 
+            'name': widget.data.get('title')
+        } for widget in plotline.story.widgets.values() if widget.data.get('tag') == 'character' and widget.data.get('id') not in plotline.data.get('relevant_characters', {})
+    }        
+
+    # Build UI to display all relevant characters in our data
+    relevant_characters_row = ft.Row(
+        [create_relevant_character_ctrl(char) for char in plotline.relevant_characters],
+        wrap=True, margin=ft.Margin.only(bottom=10)
+    )
+
+    # Search bar for adding relevant characters
+    character_search_bar = ft.SearchBar(
+        value="", view_elevation=4,
+        controls=create_search_bar_ctrls([char_data for char_data in other_characters.values() if char_data.get('id') not in plotline.relevant_characters]), 
+        bar_padding=ft.Padding.only(left=6, right=6),
+        divider_color=ft.Colors.PRIMARY,
+        bar_bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+        bar_hint_text="Search character names here",
+        bar_shape=ft.RoundedRectangleBorder(radius=4),
+        view_shape=ft.RoundedRectangleBorder(radius=4),
+        bar_size_constraints=ft.BoxConstraints(min_height=40, max_height=50, max_width=400),
+        on_tap=open_search_bar,
+        on_tap_outside_bar=close_search_bar,
+        on_change=handle_change,
+        on_blur=reset_search_bar,
+        capitalization=ft.TextCapitalization.WORDS,
+    )
+
+    return [
+        ft.Text(f"Relevant Characters", style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16), selectable=True, margin=ft.Margin.only(bottom=4)), 
+        relevant_characters_row,
+        character_search_bar,
+    ]
         
       
 
@@ -253,7 +255,7 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
     # Move our marker when dragging it
     def move_marker(e: ft.DragUpdateEvent):
 
-        # Calculate new left and clamp. Apply updates
+        # Calculate  new value
         new_left = left + e.local_delta.x
 
         # Clamp new value
@@ -261,22 +263,23 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
             new_left = PLOTLINE_PADDING
         elif new_left > PLOTLINE_WIDTH - PLOTLINE_PADDING: 
             new_left = PLOTLINE_WIDTH - PLOTLINE_PADDING
-        
+
+        # Set the new value
         set_left(new_left)
 
+    # Save the position of the marker when done dragging
     def save_position(e=None):
         set_is_dragging(False)
         marker.__setattr__('left', left)
-         
 
+         
+    # Get the context menu items for the marker
     def get_marker_menu_items() -> list[shad.MenuItem]:
 
-        # Called when rename button is clicked
+        # Focus the textfield
         async def handle_rename(e: ft.Event):
-            #close_popovers()
             await rename_tf_ref.current.focus()
-            
-            
+                
         return [
             ft.Row([ft.Text(f"{marker.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             shad.MenuItem(
@@ -295,12 +298,11 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
             ),
         ]
         
-
+    # State management
     left, set_left = ft.use_state(marker.left)
     is_dragging, set_is_dragging = ft.use_state(False)
     highlighting, set_highlighting = ft.use_state(False)
     rename_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
-    
 
     # Our container that is our plot point on the plotline, and contains our gesture detector for hovering and right clicking
     return ft.Column(
@@ -322,7 +324,7 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
                 ),
                 text_align=ft.TextAlign.CENTER,
                 content_padding=ft.Padding.all(0),
-                on_blur=lambda e: marker.__setattr__('title', e.control.value), 
+                on_change=lambda e: marker.__setattr__('title', e.control.value), 
                 dense=True, capitalization=ft.TextCapitalization.SENTENCES, 
                 bgcolor=ft.Colors.TRANSPARENT, 
                 border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
@@ -346,7 +348,7 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
                         on_pan_update=move_marker,
                         expand=True, drag_interval=20,
                         mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,
-                        #content=shad.ContextMenu(ft.Container(expand=True), get_menu_options()),
+                        content=shad.ContextMenu(ft.Container(expand=True), get_marker_menu_items()),
                     ),
                     shapes=[
                         cv.Line(
@@ -366,7 +368,7 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
 
 
 @ft.component                  
-def PlotlineView(plotline: Plotline):
+def PlotlineView(plotline: Plotline, story: Story):
 
     print("PlotlineView")
 
@@ -544,7 +546,11 @@ def PlotlineView(plotline: Plotline):
     #for plot_point_data in plot_points_data_list:    
         #plot_point_stack.controls.append(PlotlinePlotPoint(plotline, plot_point_data))
 
-    #sidebar_body_controls = plotline.create_sidebar_body_ctrls()  
+    #sidebar_body_ctrls = ft.use_memo(
+        #lambda: create_sidebar_body_ctrls(plotline, story.get_widget_by_id),
+        #dependencies=[plotline]
+    #)
+    sidebar_body_ctrls = [create_sidebar_body_ctrls(plotline, story.get_widget_by_id)]
 
     start_label = ft.TextField(
         value=plotline.start_label, dense=True,
@@ -635,7 +641,7 @@ def PlotlineView(plotline: Plotline):
         plotline,
         ft.Stack([
             iv,
-            Sidebar(plotline, sidebar_width)
+            Sidebar(plotline, sidebar_width, body_ctrls=sidebar_body_ctrls)
         ], expand=True, alignment=ft.Alignment.CENTER_RIGHT),
         padding=0,
         on_size_change=lambda e: set_sidebar_width(e.width/4),

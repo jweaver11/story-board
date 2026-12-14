@@ -45,7 +45,7 @@ def get_widget_view(widget: Widget, story: Story):
         case "radar_chart":
             return RadarChartView(widget)
         case 'plotline':
-            return PlotlineView(widget) 
+            return PlotlineView(widget, story) 
         case _:
             return TemplateView(widget)
       
