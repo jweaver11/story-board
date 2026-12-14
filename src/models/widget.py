@@ -125,7 +125,9 @@ def ToggleSidebarButton(widget: Widget):
             ft.Colors.PRIMARY, 
         ),
         on_click=lambda: widget.__setattr__("sidebar_visible", not widget.sidebar_visible),
-        ink=True, border_radius=4, bgcolor=ft.Colors.SURFACE,
+        ink=True, 
+        border_radius=ft.BorderRadius.only(top_left=4, bottom_left=4), 
+        bgcolor=ft.Colors.SURFACE,
         shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE),
         padding=ft.Padding.symmetric(horizontal=0, vertical=0),
         height=40

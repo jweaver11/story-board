@@ -39,6 +39,8 @@ class App:
     cloud_authed: bool = field(default=False)
     cloud_syncing: bool = field(default=False)
 
+    is_mobile: bool = field(default=False)
+
 
     def is_cloud_authed(self) -> bool:
         ''' Returns True if the app is authenticated with the cloud (Google Drive) '''
@@ -194,6 +196,7 @@ def AppView() -> list[ft.Control]:
         load_stories(app)  # Load all stories based on the current settings
         configure_page(app, settings, ft.context.page)  # Will load last route based on settings
         app.is_cloud_authed()   # Check if we're authed or not
+        app.is_mobile = ft.context.page.platform.is_mobile()
         app.ignore_settings_change = False  # Now we can ignore settings changes
         
     # Load our stories and configure the page on initialization

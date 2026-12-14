@@ -61,6 +61,7 @@ class Kanban(Widget):
 
     def add_board(self):
         self.boards.append(Board())
+        #self.notify()
 
     def delete_board(self, idx: int):
         self.boards.pop(idx)
@@ -255,13 +256,10 @@ def KanbanView(kanban: Kanban):
 
     print("KanbanView")
 
-    board_ctrls = ft.use_memo(
-        lambda: [
-            BoardView(idx, board, kanban.delete_board, key=str(id(board)))  # pyright: ignore[reportCallIssue]
-            for idx, board in enumerate(kanban.boards)
-        ],
-        dependencies=[kanban.boards]
-    )
+    board_ctrls = [
+        BoardView(idx, board, kanban.delete_board, key=str(id(board)))  # pyright: ignore[reportCallIssue]
+        for idx, board in enumerate(kanban.boards)
+    ]
 
     boards_lv = ft.ReorderableListView(
         controls=board_ctrls,
