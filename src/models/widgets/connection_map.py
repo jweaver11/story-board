@@ -40,6 +40,9 @@ class Connection:
     color: str = "white"
     notes: str = ""
 
+    def set_color(self, color: str):
+        self.color = color
+
 
 # Add label to the connection type. Allow changable symbols, colors, styles, etc
 @ft.observable
@@ -73,8 +76,14 @@ class ConnectionMap(Widget):
 
     # Add a connection between two widgets by their IDs
     def add_connection(self, source_widget_id: str, target_widget_id: str):
-        self.connections.append(Connection(source_widget_id,target_widget_id))
+        self.connections.append(Connection(source_widget_id, target_widget_id, icon='link'))
+        #self.dirty = True
         self.notify()
+
+    def remove_connection(self, connection: Connection):
+        if connection in self.connections:
+            self.connections.remove(connection)
+            self.notify()
 
     # Sever all connections to a passed in widget id
     def sever_connections(self, widget_id: str):
@@ -115,96 +124,33 @@ def get_menu_items(set_view_mode: callable) -> list[ft.Control]:
     ]
 
 
-def get_icon_menu_items():
+def get_icon_menu_items(connection_map: ConnectionMap, connection: Connection, toggle_notes: callable):
 
-    return [
-        shad.MenuItem(
-            #leading=ft.Icon(ft.Icons.EDIT_NOTE_OUTLINED, color, size=20), 
-            content="Open Notes", 
-            #on_click=toggle_notes,
-        ),
-    ]
-
-    async def _new_icon_clicked(e: ft.Event):
-        icon_str = e.control.data
-        icon = icon_str
-        for connection in widget.data['connections']:
-            if (connection['source_widget_id'] == source_widget_id and connection['target_widget_id'] == target_widget_id) or (connection['source_widget_id'] == target_widget_id and connection['target_widget_id'] == source_widget_id):
-                connection['icon'] = icon_str
-                widget.update_data(**{'connections': widget.data['connections']})
-        build_icon()
-        update()
-
+    
     def get_icon_options():
+        def set_icon(icon_str: str):
+            set_icons_open(False)
+            connection.icon = icon_str
+
         sorted_all_icons = add_all_icons(connection_icons)
         return [
             shad.Button(
-                ft.Icon(icon, data.get('color', "primary")),
-                on_click=_new_icon_clicked, data=icon_str,
+                ft.Icon(icon, connection.color),
+                on_click=lambda e, data=icon_str: set_icon(data),
                 variant=shad.ButtonVariant.GHOST,
                 size=shad.ButtonSize.SM,
             ) for icon_str, icon in sorted_all_icons.items()
         ]
 
-    async def _delete_connection(e: ft.Event):
-        for connection in widget.data['connections']:
-            if (connection['source_widget_id'] == source_widget_id and connection['target_widget_id'] == target_widget_id) or (connection['source_widget_id'] == target_widget_id and connection['target_widget_id'] == source_widget_id):
-                widget.data['connections'].remove(connection)
-                widget.update_data(**{'connections': widget.data['connections']})
-                widget.build_connection_map()
-                widget.update()
-
-    async def _change_icon_color(e: ft.Event):
-        color_str = e.control.data
-        color = color_str
-        for connection in widget.data['connections']:
-            if (connection['source_widget_id'] == source_widget_id and connection['target_widget_id'] == target_widget_id) or (connection['source_widget_id'] == target_widget_id and connection['target_widget_id'] == source_widget_id):
-                connection['color'] = color_str
-                widget.update_data(**{'connections': widget.data['connections']})
-        build_icon()
-        update()
-
-        for edge in widget.connections_stack.controls:
-            if isinstance(edge, widget.ConnectionEdge) and ((edge.source_widget_id == source_widget_id and edge.target_widget_id == target_widget_id) or (edge.source_widget_id == target_widget_id and edge.target_widget_id == source_widget_id)):
-                edge.color = color_str
-                edge.draw_connection()
-                edge.update()
-        
-
-    def toggle_icon_popover(e: ft.Event):
-        icon_popover.open = not icon_popover.open
-        update()
-    def toggle_color_popover(e: ft.Event):
-        color_popover.open = not color_popover.open
-        update()
-    def close_popovers(e=None):
-        icon_popover.open = False
-        color_popover.open = False
-        icon_popover.update()
-        color_popover.update()
+    icons_open, set_icons_open = ft.use_state(False)
 
     return [
-        color_popover := shad.Popover(
+        ColorPopover(Connection, connection.color, set_color=connection.set_color),
+        shad.Popover(
             shad.MenuItem(
-                leading=ft.Icon(ft.Icons.COLOR_LENS, data.get('color', "primary"), size=20),
-                content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                on_click=toggle_color_popover,
-                close_on_click=False,
-            ),
-            ft.Column([
-                shad.MenuItem(
-                    ft.Icon(ft.Icons.CIRCLE, color, size=20), 
-                    data=color,
-                    on_click=_change_icon_color, 
-                ) for color in colors
-            ], tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.AUTO),
-            on_dismiss=close_popovers
-        ),
-        icon_popover := shad.Popover(
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.LINK, data.get('color', "primary"), size=20),
+                leading=ft.Icon(ft.Icons.LINK, connection.color, size=20),
                 content=ft.Row([ft.Text("Icon"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-                on_click=toggle_icon_popover,
+                on_click=lambda: set_icons_open(not icons_open),
                 close_on_click=False,
             ),
             ft.Column([
@@ -215,13 +161,12 @@ def get_icon_menu_items():
                     spacing=0, run_spacing=0
                 ),
             ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45)),
-            on_dismiss=close_popovers
-        ),
-        #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-        
+            on_dismiss=lambda: set_icons_open(False),
+            open=icons_open,
+        ),        
         shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
         shad.MenuItem(
-            leading=ft.Icon(ft.Icons.EDIT_NOTE_OUTLINED, color, size=20), 
+            leading=ft.Icon(ft.Icons.EDIT_NOTE_OUTLINED, connection.color, size=20), 
             content="Open Notes", 
             on_click=toggle_notes,
         ),
@@ -229,7 +174,7 @@ def get_icon_menu_items():
         shad.MenuItem(
             "Delete",
             leading=ft.Icon(ft.Icons.DELETE_OUTLINE_OUTLINED, ft.Colors.ERROR),
-            on_click=_delete_connection,
+            on_click=lambda: connection_map.remove_connection(connection),
         ),
     ]
        
@@ -390,13 +335,15 @@ class ConnectionEdge(cv.Canvas):
         
 # ConnectionIcon represents an interactive icon for a connection between two widgets in the ConnectionMap.
 @ft.component
-def ConnectionIcon(connection: Connection, start_position: tuple, end_position: tuple):    
+def ConnectionIcon(connection_map: ConnectionMap, connection: Connection, start_position: tuple, end_position: tuple):    
 
     print("ConnectionIcon") 
 
     async def toggle_notes(e=None):
         set_show_notes(not show_notes)
-        await notes_text_ref.current.focus()
+        connection.__setattr__('notes', notes_text_ref.current.value)
+        if show_notes:
+            await notes_text_ref.current.focus()
 
     # State tracking
     is_highlighting, set_is_highlighting = ft.use_state(False)  # Highlight when hovering over this icon
@@ -409,6 +356,7 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
         on_blur=lambda: connection.__setattr__('notes', notes_text_ref.current.value), 
         width=300, 
         autofocus=True,
+        ref=notes_text_ref,
         label=ft.Row([
             ft.Text("Notes"), 
             shad.Button(
@@ -422,22 +370,16 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
 
     # Popover for displaying and editing notes
     notes_popover = shad.Popover(
-        ft.Container(width=2),  # Just some non-blank content
+        ft.Container(width=0),  # Just some non-blank content
         notes_text,
+        open=show_notes,
+        on_dismiss=toggle_notes,
     )
-
-    # Get the start and end positions of the connection in the widget map
-    if not start_position or not end_position:
-        print("Could not find start or end position for connection")
-        return
 
     # Calc positions for offset the label at the top of the node so we go to middle of the image/icon
     sp = (start_position[0], start_position[1] + NODE_LABEL_HEIGHT)
     ep = (end_position[0], end_position[1] + NODE_LABEL_HEIGHT)
     mp = ((sp[0] + ep[0]) / 2, (sp[1] + ep[1]) / 2) 
-
-    
-
 
     return ft.GestureDetector(
         data=connection,
@@ -448,6 +390,7 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
         tooltip = Tooltip(message=connection.notes),
         left=mp[0],     
         top=mp[1],
+        animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         content=shad.ContextMenu(
             ft.Row([
                 ft.Container(
@@ -460,7 +403,7 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
                 ),
                 notes_popover
             ], spacing=0),
-            get_icon_menu_items(),
+            get_icon_menu_items(connection_map, connection, toggle_notes),
             open_on_tap=True
         )
     )
@@ -469,22 +412,21 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
 # Class for the nodes for each widget added to the connection map
 @ft.component
 def WidgetNode(
-    ref_widget: Widget, 
-    position: tuple,    # The main actual obs that will trigger this component
-    widget_id: str, 
-    
-    source_widget: str, # State
-    target_widget: str, 
+    connection_map: ConnectionMap,   # The parent map this widget node sits on
+    ref_widget: Widget,     # The widget this node represents
 
+    position: tuple,    # This nodes position on the map
+
+    # State tracking for creating new connections
+    source_widget: str, 
+    target_widget: str, 
     set_source_widget: callable, 
     set_target_widget: callable,
-    set_position: callable, 
-    delete_widget_id: callable,
-    sever_connections: callable,
-    feedback_start_position: tuple,
-    feedback_end_position: tuple,
+
+    # Feedback for creating new connections
     set_feedback_start_position: callable,
     set_feedback_end_position: callable,
+    
 ):
 
     print("WidgetNode")
@@ -492,7 +434,7 @@ def WidgetNode(
     # Start creating a new connection (edge) from this node
     async def start_new_connection(e: ft.DragStartEvent):
         # Set the source widget to this widget id
-        set_source_widget(widget_id)        
+        set_source_widget(ref_widget.id)        
 
         # Set our feedbacks start and end to the same starting point
         fsp.current = (position[0] + e.local_position.x - FEEDBACK_OFFSET_X, position[1] + e.local_position.y - FEEDBACK_OFFSET_Y)
@@ -510,45 +452,35 @@ def WidgetNode(
         # Remove the feedback
         set_feedback_start_position(None)
         set_feedback_end_position(None)
-        return
-        
-        # If its an incomplete edge (we didn't end on another node), reset and exit
-        if not widget.source_widget or not widget.target_widget:
-            widget.source_widget = None
-            widget.target_widget = None
-            update()
-            return  
+        set_highlighting(False) # Reset highlighting
 
-        #await _stop_highlight()   # Stop any highlighting from the hover that happens when we end our drag on another node
-        
-        # Don't allow connections to self
-        if widget.source_widget.get('id') == widget.target_widget.get('id'): 
-            return  
-        
-        # Create the new connection
-        new_connection = {
-            'source_widget_id': widget.source_widget.get('id'),
-            'target_widget_id': widget.target_widget.get('id'),
-            'color': "#FFFFFF",
-            'icon': 'link'
-        }
+        # If its an incomplete connection (we didn't end on another node), reset and exit
+        if not source_widget or not target_widget:
+            print("Incomplete connection, resetting")
+            set_source_widget(None)
+            set_target_widget(None)
+            return
 
-        # If the connection already exists, delete it and return
-        for connection in widget.data['connections']:
-            if (connection['source_widget_id'] == new_connection['source_widget_id'] and connection['target_widget_id'] == new_connection['target_widget_id']) or (connection['source_widget_id'] == new_connection['target_widget_id'] and connection['target_widget_id'] == new_connection['source_widget_id']):
-                widget.data['connections'].remove(connection)  # Remove from data
-                widget.update_data(**{'connections': widget.data['connections']})
-                widget.build_connection_map()
-                widget.update()
+        # Don't allow connection to itself
+        if source_widget == target_widget:
+            print("No connection allowed to self")
+            set_source_widget(None)
+            set_target_widget(None)
+            return
+
+        # If the connection already exists, remove it and exit
+        for connection in connection_map.connections:
+            if connection.source_widget_id == source_widget and connection.target_widget_id == target_widget or connection.source_widget_id == target_widget and connection.target_widget_id == source_widget:
+                print("Removed existing connection")
+                connection_map.remove_connection(connection)
+                set_source_widget(None)
+                set_target_widget(None)
                 return
 
-        # Save new edget to data with source, target, start, end, and default color
-        widget.data['connections'].append(new_connection)
-        widget.needs_file_write = True
-
-        # Reset state trackers
-        widget.source_widget = None
-        widget.target_widget = None
+        # Add the connection and update state
+        connection_map.add_connection(source_widget, target_widget)
+        set_source_widget(None)
+        set_target_widget(None)
 
 
     def get_widget_node_menu_items() -> list[ft.Control]:
@@ -575,16 +507,10 @@ def WidgetNode(
         async def clear_image(e: ft.Event):
             ref_widget.set_thumnail("")
     
-            
-
-        async def change_color(e: ft.Event[ft.Control]):
-            color = e.control.data
-            ref_widget.__setattr__("color", color)
 
         def remove_widget_from_map(e=None):
-            widget_id = ref_widget.id
-            delete_widget_id(widget_id)
-            sever_connections(widget_id)
+            connection_map.remove_widget(ref_widget.id)
+            connection_map.sever_connections(ref_widget.id)
 
         def handle_rename(e=None):
 
@@ -623,7 +549,7 @@ def WidgetNode(
                 leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ref_widget.color, size=20),
             ),
             shad.MenuItem(
-                on_click=lambda: sever_connections(ref_widget.id),
+                on_click=lambda: connection_map.sever_connections(ref_widget.id),
                 content="Sever", 
                 leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ref_widget.color, size=20),
             ),
@@ -648,7 +574,7 @@ def WidgetNode(
     # Set highlighting True, and set this node as the target state if there is a source
     async def highlight(e=None):
         if source_widget:
-            set_target_widget(e.control.data)
+            set_target_widget(ref_widget.id)
         set_highlighting(True)
 
     # Stop highlighting, and set target to none if there was a target
@@ -677,7 +603,7 @@ def WidgetNode(
         # Updates our position
         set_left(new_left)
         set_top(new_top)
-        set_position(widget_id, (new_left, new_top))    # Update position in data so other components can follow our drag
+        connection_map.set_position(ref_widget.id, (new_left, new_top))    # Update position in data so other components can follow our drag
 
 
     # State variables
@@ -707,7 +633,7 @@ def WidgetNode(
     
     highlight_container = ft.Container(
         width=NODE_IMAGE_SIZE,      # Just width of image/icon
-        height=NODE_SIZE,           # Full height of the node (image/icon + label)
+        height=NODE_IMAGE_SIZE,           # Full height of the node (image/icon + label)
         shape=ft.BoxShape.CIRCLE,
         border=ft.Border.all(1, ref_widget.color),
         shadow=STACK_ITEM_HIGHLIGHT_SHADOW(ref_widget.color) if highlighting else STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.color),
@@ -739,9 +665,9 @@ def WidgetNode(
     )
 
     return ft.Column(
-        #width=NODE_SIZE,    # Pad for border radius
-        #height=NODE_SIZE,   # Pad for border radius
-        tight=True,
+        width=NODE_IMAGE_SIZE,    # Pad for border radius
+        height=NODE_SIZE,   # Pad for border radius
+        #tight=True,
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         spacing=0,
         left=left,
@@ -765,7 +691,7 @@ def WidgetNode(
 def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     ''' Reloads/Rebuilds our widget based on current data '''
 
-    print("\nConnectionMap")
+    print("ConnectionMap")
 
     # Adds the widget to the stack if its not there
     def accept_drag(e: ft.DragTargetEvent):
@@ -812,18 +738,15 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     
             ctrls.append(
                 WidgetNode(
+                    connection_map,
                     ref_widget, 
                     position,
-                    widget_id, 
+                   
                     source_widget, 
                     target_widget,
                     set_source_widget,
                     set_target_widget,
-                    connection_map.set_position,
-                    connection_map.remove_widget,
-                    connection_map.sever_connections,
-                    feedback_start_position,
-                    feedback_end_position,
+                    
                     set_feedback_start_position,
                     set_feedback_end_position
                 )
@@ -832,16 +755,19 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
     def build_icon_ctrls() -> list[ft.component]:
         ctrls = []
-        # Go through connections and add
+
+        # Go through connections as a
         for connection in connection_map.connections[::-1]:
 
             # Clean up outdated connections from widgets that may have been deleted
-            source_widget(story.get_widget_by_id(connection.source_widget_id))
-            target_widget(story.get_widget_by_id(connection.target_widget_id))
+            source_widget = story.get_widget_by_id(connection.source_widget_id)
+            target_widget = story.get_widget_by_id(connection.target_widget_id)
+            
             if not source_widget or not target_widget:  
                 connection_map.connections.remove(connection)
                 continue
 
+            # otherwise, find their start and end position on the stack
             start_position = connection_map.widgets.get(connection.source_widget_id)
             end_position = connection_map.widgets.get(connection.target_widget_id)
             if not start_position or not end_position:
@@ -850,7 +776,7 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
             # Add the edge (line) between widgets and icon to represent the connection
             #connections_stack.controls.append(ConnectionEdge(connection_map, connection))
-            ctrls.append(ConnectionIcon(connection, start_position, end_position))
+            ctrls.append(ConnectionIcon(connection_map, connection, start_position, end_position))
         return ctrls
 
         
@@ -866,10 +792,11 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     #)
     node_ctrls = build_node_ctrls()
 
-    icon_ctrls = ft.use_memo(
-        lambda: build_icon_ctrls(),
-        dependencies=[position for position in connection_map.widgets.values()]
-    )
+    #icon_ctrls = ft.use_memo(
+        #lambda: build_icon_ctrls(),
+        #dependencies=[position for position in connection_map.widgets]
+    #)
+    icon_ctrls = build_icon_ctrls()
 
 
     # Holds our widget nodes, icons, and edge canvases that draw the connections

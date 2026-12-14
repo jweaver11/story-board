@@ -197,7 +197,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.EDIT_NOTE_OUTLINED, folder.color, size=20), 
                 content="Open Notes", 
-                on_click=toggle_open_notes,
+                on_click=toggle_notes,
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
@@ -346,7 +346,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             except (OSError, ValueError) as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
 
-    async def toggle_open_notes(e=None):
+    async def toggle_notes(e=None):
         set_show_notes(not show_notes)
         folder.__setattr__('notes', notes_tf_ref.current.value)
         if show_notes:
@@ -389,7 +389,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             shad.Button(
                 ft.Icon(ft.Icons.CLOSE, ft.Colors.OUTLINE, size=16), 
                 height=24, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.GHOST, 
-                on_click=toggle_open_notes, gap=0
+                on_click=toggle_notes, gap=0
             )
         ], width=300, alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
         resizable=False,
@@ -403,7 +403,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         ft.Container(),
         notes_text,
         open=show_notes,
-        on_dismiss=toggle_open_notes,
+        on_dismiss=toggle_notes,
     )
 
     sub_folder_controls = ft.use_memo(

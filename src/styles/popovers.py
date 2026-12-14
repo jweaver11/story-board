@@ -9,12 +9,12 @@ def ColorPopover(obj, icon_color: str='', set_color: callable=None):
     def get_color_options() -> list[ft.Control]:
         ''' Returns a list of all available colors for icon changing '''
 
-        def handle_set_color(e: ft.Event[shad.MenuItem]):
+        def handle_set_color(color: str):
             set_open(False) # Close the popover when a color is selected
             if not set_color:
-                obj.__setattr__('color', e.control.data) # Default to change the widgets color
+                obj.__setattr__('color', color) # Default to change the widgets color
             else:
-                set_color(e.control.data)   # Run the provided set_color callback if available
+                set_color(color)   # Run the provided set_color callback if available
 
         # List for our colors when formatted
         color_controls = [] 
@@ -24,8 +24,7 @@ def ColorPopover(obj, icon_color: str='', set_color: callable=None):
             color_controls.append(
                 shad.MenuItem(
                     content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                    on_click=handle_set_color, 
-                    data=color,
+                    on_click=lambda e, c=color: handle_set_color(c), 
                 )
             )
 
@@ -45,4 +44,3 @@ def ColorPopover(obj, icon_color: str='', set_color: callable=None):
         open=open,
         on_dismiss=lambda: set_open(False)
     )
-
