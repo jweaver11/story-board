@@ -22,8 +22,12 @@ from styles.popovers import ColorPopover
 
 NODE_LABEL_HEIGHT = 20  # Height of label above each widget img
 NODE_IMAGE_SIZE = 150   # Size of the widget image itself
-ICON_SIZE = 100         # Size of the placeholder icon if there is no image
+ICON_SIZE = 100         # Size of the placeholder icon if there is no image. The container is still NODE_IMAGE_SIZE in size, just the icon is smaller
 NODE_SIZE = NODE_IMAGE_SIZE + NODE_LABEL_HEIGHT
+
+# Offsets for the feedback
+FEEDBACK_OFFSET_X = (NODE_IMAGE_SIZE / 2)    # Only as wide as the image
+FEEDBACK_OFFSET_Y = (NODE_SIZE / 2)    # Img + label height
 
 NODE_STACK_PADDING = NODE_SIZE / 2 # Padding around the edges of the stack with offset adjustment
 
@@ -59,6 +63,7 @@ class ConnectionMap(Widget):
     # Add a widget to the map at a specified position
     def add_widget(self, widget_id: str, position: tuple):
         self.widgets[widget_id] = position
+        self.notify()
 
     def remove_widget(self, widget_id: str):
         if widget_id in self.widgets:
@@ -230,305 +235,7 @@ def get_icon_menu_items():
        
 
     
-# Class for the nodes for each widget added to the connection map
-@ft.component
-def WidgetNode(
-    ref_widget: Widget, 
-    position: tuple,    # The main actual obs that will trigger this component
-    widget_id: str, 
-    
-    source_widget: str, # State
-    target_widget: str, 
 
-    set_source_widget: callable, 
-    set_target_widget: callable,
-    set_position: callable, 
-    delete_widget_id: callable,
-    sever_connections: callable,
-):
-
-    print("WidgetNode")
-
-    # Start creating a new connection (edge) from this node
-    async def start_new_connection(self, e: ft.DragStartEvent):
-        set_is_dragging(True)
-        set_source_widget(e.control.data)
-        
-        mouse_cursor = ft.MouseCursor.PRECISE
-        #update()
-
-    # Update the visual feedback to follow our mouse as we drag to create a new edge
-    async def _update_line(self, e: ft.PointerEvent):
-        return
-        line: cv.Line = page.overlay[-1].content.shapes[-1]  # Get the last line we added
-        line.x2 = e.global_position.x
-        line.y2 = e.global_position.y
-        page.overlay[-1].update()
-
-    # Creates our new edge (link) between nodes
-    async def _create_new_connection(self, e: ft.PointerEvent):
-        return
-        set_is_dragging(False)
-        
-        # If its an incomplete edge (we didn't end on another node), reset and exit
-        if not widget.source_widget or not widget.target_widget:
-            widget.source_widget = None
-            widget.target_widget = None
-            update()
-            return  
-
-        #await _stop_highlight()   # Stop any highlighting from the hover that happens when we end our drag on another node
-        
-        # Don't allow connections to self
-        if widget.source_widget.get('id') == widget.target_widget.get('id'): 
-            return  
-        
-        # Create the new connection
-        new_connection = {
-            'source_widget_id': widget.source_widget.get('id'),
-            'target_widget_id': widget.target_widget.get('id'),
-            'color': "#FFFFFF",
-            'icon': 'link'
-        }
-
-        # If the connection already exists, delete it and return
-        for connection in widget.data['connections']:
-            if (connection['source_widget_id'] == new_connection['source_widget_id'] and connection['target_widget_id'] == new_connection['target_widget_id']) or (connection['source_widget_id'] == new_connection['target_widget_id'] and connection['target_widget_id'] == new_connection['source_widget_id']):
-                widget.data['connections'].remove(connection)  # Remove from data
-                widget.update_data(**{'connections': widget.data['connections']})
-                widget.build_connection_map()
-                widget.update()
-                return
-
-        # Save new edget to data with source, target, start, end, and default color
-        widget.data['connections'].append(new_connection)
-        widget.needs_file_write = True
-
-        # Reset state trackers
-        widget.source_widget = None
-        widget.target_widget = None
-
-        # Draw this new connection and give it an icon
-        widget.connections_stack.controls.append(widget.ConnectionEdge(widget, new_connection))
-        widget.connections_stack.controls.append(widget.ConnectionIcon(widget, new_connection))
-        widget.connections_stack.update()
-
-    def get_widget_node_menu_items() -> list[ft.Control]:
-    
-        # Called when clicking our upload image button 
-        async def upload_image(e: ft.Event):
-
-            files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "webp"])
-            if files:
-
-                file_path = files[0].path
-                try:
-                    import base64
-
-                    with open(file_path, "rb") as image_file:
-                        encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
-                        # Save to our data
-                        ref_widget.set_thumnail(encoded_string)
-
-                except Exception:
-                    pass 
-
-        # Resets our image to nothing and our button to the placeholder
-        async def clear_image(e: ft.Event):
-            ref_widget.set_thumnail("")
-    
-            
-
-        async def change_color(e: ft.Event[ft.Control]):
-            color = e.control.data
-            ref_widget.__setattr__("color", color)
-
-        def remove_widget_from_map(e=None):
-            widget_id = ref_widget.id
-            delete_widget_id(widget_id)
-            sever_connections(widget_id)
-
-        def handle_rename(e=None):
-
-            async def confirm_rename(e=None):
-                new_title = new_name.value
-                ref_widget.__setattr__("title", new_title)
-
-            new_name = shad.Input(
-                value=ref_widget.title,
-                autofocus=True, 
-                on_submit=confirm_rename,
-            )
-            ft.context.page.show_dialog(
-                shad.Dialog(
-                    title=f"Rename {ref_widget.title}", 
-                    content=new_name,
-                    # Our two action buttons at the bottom of the dialog
-                    actions=[
-                        shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                        shad.Button("Rename", on_click=confirm_rename, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                    ],
-                )
-            )
-        
-
-        # color, rename, sever connections, set image, remove from map
-        return [
-            ft.Row([ft.Text(f"{ref_widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-            ColorPopover(ref_widget),
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            
-            
-            shad.MenuItem(
-                on_click=handle_rename,
-                content="Rename", 
-                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ref_widget.color, size=20),
-            ),
-            shad.MenuItem(
-                on_click=lambda: sever_connections(ref_widget.id),
-                content="Sever", 
-                leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ref_widget.color, size=20),
-            ),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ref_widget.color, size=20),
-                content="Upload Image",
-                on_click=upload_image,
-            ),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ref_widget.color, size=20),
-                content="Clear Image",
-                on_click=clear_image,
-            ),
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                on_click=remove_widget_from_map,
-                content="Remove",
-                leading=ft.Icon(ft.Icons.CLOSE_OUTLINED, ft.Colors.ERROR, size=20),
-            )
-        ]
-
-   
-
-    def get_icon() -> ft.Icon:
-        return widget_icons.get(ref_widget.tag)
-
-    # Highlight our widgetacter node when we hover over it
-    async def highlight(e=None):
-        ''' When we hover over a widgetacter node, we want to highlight it and show its connections '''
-        if source_widget:
-            set_target_widget(e.control.data)
-        set_highlighting(True)
-
-    # Stop highlighting our widgetacter node when we stop hovering over it. Ignore if we're dragging
-    async def stop_highlight(e=None):
-        ''' When we stop hovering over a widgetacter node, we want to stop highlighting it '''
-        if is_dragging:
-            return
-        if target_widget:
-            set_target_widget(None)
-        set_highlighting(False)
-
-    async def _start_drag(e: ft.DragStartEvent):
-        set_is_dragging(True)
-        
-    # Moves our widgetacter node or feedback on the stack
-    async def move_widget_node(e: ft.DragUpdateEvent):
-
-        left = position[0] + e.local_delta.x
-        top = position[1] + e.local_delta.y
-
-        # Clamp
-        if left < NODE_STACK_PADDING + STACK_CUSHION: 
-            left = NODE_STACK_PADDING + STACK_CUSHION 
-        elif left > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
-            left = FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION
-        if top < NODE_STACK_PADDING + STACK_CUSHION:
-            top = NODE_STACK_PADDING + STACK_CUSHION
-        elif top > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
-            top = FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION
-
-        # Update the data in real time, but don't call a save until done dragging
-        set_position(widget_id, (left, top))
-
-    # Handles when we stop dragging
-    async def _drag_end(e: ft.DragEndEvent[ft.GestureDetector]):
-        set_is_dragging(False)
-        set_highlighting(False)
-
-    # State variables
-    highlighting, set_highlighting = ft.use_state(False)
-    is_dragging, set_is_dragging = ft.use_state(False)
-    is_mac = ft.context.page.platform.is_apple()
-            
-
-    drag_handle = ft.GestureDetector(     # GD for moving the node via pan events
-        ft.Text(
-            ref_widget.title, 
-            style=ft.TextStyle(NODE_LABEL_HEIGHT, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
-            text_align=ft.TextAlign.CENTER,
-            max_width=NODE_SIZE,
-            overflow=ft.TextOverflow.ELLIPSIS
-        ),
-        on_pan_start=_start_drag,
-        on_pan_update=move_widget_node,
-        on_pan_end=_drag_end,
-        mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
-        drag_interval=50,
-    )     
-    
-    highlight_container = ft.Container(
-        width=NODE_IMAGE_SIZE,  # Always be the image size + offset border
-        height=NODE_IMAGE_SIZE,
-        shape=ft.BoxShape.CIRCLE,
-        border=ft.Border.all(1, ref_widget.color),
-        shadow=STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.color) if highlighting or is_dragging else None,
-        bgcolor=ft.Colors.SURFACE,
-        content=shad.ContextMenu(
-            items=get_widget_node_menu_items(),
-            content=ft.GestureDetector(
-                on_enter=highlight,
-                on_exit=stop_highlight,
-                #on_pan_start=start_new_connection,   # Show line to follow mouse
-                #on_pan_update=_update_line,   # Update line to follow mouse
-                #on_pan_end=_create_new_connection,  # Create the new connection when dragging ends (or remove it if it already exists)
-                
-                
-                
-                width=NODE_SIZE, 
-                mouse_cursor=ft.MouseCursor.PRECISE,
-                drag_interval=20,
-                content=ft.Image(
-                    ref_widget.images[0], 
-                    expand=True, 
-                    gapless_playback=True,
-                    fit=ft.BoxFit.COVER,
-                    border_radius=ft.BorderRadius.all(NODE_IMAGE_SIZE / 2)
-                ) if ref_widget.images[0] else
-                ft.Icon(get_icon(), ref_widget.color, size=ICON_SIZE), # Icon placeholder
-            )     
-        )
-    )
-
-    return ft.Column(
-        #width=NODE_SIZE,    # Pad for border radius
-        #height=NODE_SIZE,   # Pad for border radius
-        tight=True,
-        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-        spacing=0,
-        left=position[0],
-        top=position[1],
-        offset=ft.Offset(-0.5, -0.5),
-        animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
-        controls=[
-            drag_handle,
-            highlight_container     
-        ]
-    )
-
-
-    
-
-    
                 
 
 # Just for drawing the connection on the canvas, and icon on the stack
@@ -729,12 +436,14 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
     ep = (end_position[0], end_position[1] + NODE_LABEL_HEIGHT)
     mp = ((sp[0] + ep[0]) / 2, (sp[1] + ep[1]) / 2) 
 
+    
+
 
     return ft.GestureDetector(
         data=connection,
         on_enter=lambda: set_is_highlighting(True),
         on_exit=lambda: set_is_highlighting(False),
-        offset = ft.Offset(-0.5, -0.5),
+        offset=ft.Offset(-0.5, -0.5),
         mouse_cursor=ft.MouseCursor.CLICK,
         tooltip = Tooltip(message=connection.notes),
         left=mp[0],     
@@ -756,6 +465,300 @@ def ConnectionIcon(connection: Connection, start_position: tuple, end_position: 
         )
     )
 
+
+# Class for the nodes for each widget added to the connection map
+@ft.component
+def WidgetNode(
+    ref_widget: Widget, 
+    position: tuple,    # The main actual obs that will trigger this component
+    widget_id: str, 
+    
+    source_widget: str, # State
+    target_widget: str, 
+
+    set_source_widget: callable, 
+    set_target_widget: callable,
+    set_position: callable, 
+    delete_widget_id: callable,
+    sever_connections: callable,
+    feedback_start_position: tuple,
+    feedback_end_position: tuple,
+    set_feedback_start_position: callable,
+    set_feedback_end_position: callable,
+):
+
+    print("WidgetNode")
+
+    # Start creating a new connection (edge) from this node
+    async def start_new_connection(e: ft.DragStartEvent):
+        # Set the source widget to this widget id
+        set_source_widget(widget_id)        
+
+        # Set our feedbacks start and end to the same starting point
+        fsp.current = (position[0] + e.local_position.x - FEEDBACK_OFFSET_X, position[1] + e.local_position.y - FEEDBACK_OFFSET_Y)
+        fep.current = (position[0] + e.local_position.x - FEEDBACK_OFFSET_X, position[1] + e.local_position.y - FEEDBACK_OFFSET_Y)
+        set_feedback_start_position((fsp.current[0], fsp.current[1]))
+
+    # Update the visual feedback to follow our mouse as we drag to create a new edge
+    async def update_feedback(e: ft.DragUpdateEvent):
+        fep.current = (fep.current[0] + e.local_delta.x, fep.current[1] + e.local_delta.y)
+        set_feedback_end_position((fep.current[0], fep.current[1]))
+
+    # Creates our new edge (link) between nodes
+    async def create_connection(e=None):
+
+        # Remove the feedback
+        set_feedback_start_position(None)
+        set_feedback_end_position(None)
+        return
+        
+        # If its an incomplete edge (we didn't end on another node), reset and exit
+        if not widget.source_widget or not widget.target_widget:
+            widget.source_widget = None
+            widget.target_widget = None
+            update()
+            return  
+
+        #await _stop_highlight()   # Stop any highlighting from the hover that happens when we end our drag on another node
+        
+        # Don't allow connections to self
+        if widget.source_widget.get('id') == widget.target_widget.get('id'): 
+            return  
+        
+        # Create the new connection
+        new_connection = {
+            'source_widget_id': widget.source_widget.get('id'),
+            'target_widget_id': widget.target_widget.get('id'),
+            'color': "#FFFFFF",
+            'icon': 'link'
+        }
+
+        # If the connection already exists, delete it and return
+        for connection in widget.data['connections']:
+            if (connection['source_widget_id'] == new_connection['source_widget_id'] and connection['target_widget_id'] == new_connection['target_widget_id']) or (connection['source_widget_id'] == new_connection['target_widget_id'] and connection['target_widget_id'] == new_connection['source_widget_id']):
+                widget.data['connections'].remove(connection)  # Remove from data
+                widget.update_data(**{'connections': widget.data['connections']})
+                widget.build_connection_map()
+                widget.update()
+                return
+
+        # Save new edget to data with source, target, start, end, and default color
+        widget.data['connections'].append(new_connection)
+        widget.needs_file_write = True
+
+        # Reset state trackers
+        widget.source_widget = None
+        widget.target_widget = None
+
+
+    def get_widget_node_menu_items() -> list[ft.Control]:
+    
+        # Called when clicking our upload image button 
+        async def upload_image(e: ft.Event):
+
+            files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "webp"])
+            if files:
+
+                file_path = files[0].path
+                try:
+                    import base64
+
+                    with open(file_path, "rb") as image_file:
+                        encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+                        # Save to our data
+                        ref_widget.set_thumnail(encoded_string)
+
+                except Exception:
+                    pass 
+
+        # Resets our image to nothing and our button to the placeholder
+        async def clear_image(e: ft.Event):
+            ref_widget.set_thumnail("")
+    
+            
+
+        async def change_color(e: ft.Event[ft.Control]):
+            color = e.control.data
+            ref_widget.__setattr__("color", color)
+
+        def remove_widget_from_map(e=None):
+            widget_id = ref_widget.id
+            delete_widget_id(widget_id)
+            sever_connections(widget_id)
+
+        def handle_rename(e=None):
+
+            async def confirm_rename(e=None):
+                new_title = new_name.value
+                ref_widget.__setattr__("title", new_title)
+
+            new_name = shad.Input(
+                value=ref_widget.title,
+                autofocus=True, 
+                on_submit=confirm_rename,
+            )
+            ft.context.page.show_dialog(
+                shad.Dialog(
+                    title=f"Rename {ref_widget.title}", 
+                    content=new_name,
+                    # Our two action buttons at the bottom of the dialog
+                    actions=[
+                        shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                        shad.Button("Rename", on_click=confirm_rename, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                    ],
+                )
+            )
+        
+
+        # color, rename, sever connections, set image, remove from map
+        return [
+            ft.Row([ft.Text(f"{ref_widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            ColorPopover(ref_widget),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            
+            
+            shad.MenuItem(
+                on_click=handle_rename,
+                content="Rename", 
+                leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ref_widget.color, size=20),
+            ),
+            shad.MenuItem(
+                on_click=lambda: sever_connections(ref_widget.id),
+                content="Sever", 
+                leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ref_widget.color, size=20),
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ref_widget.color, size=20),
+                content="Upload Image",
+                on_click=upload_image,
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ref_widget.color, size=20),
+                content="Clear Image",
+                on_click=clear_image,
+            ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            shad.MenuItem(
+                on_click=remove_widget_from_map,
+                content="Remove",
+                leading=ft.Icon(ft.Icons.CLOSE_OUTLINED, ft.Colors.ERROR, size=20),
+            )
+        ]
+
+    # Set highlighting True, and set this node as the target state if there is a source
+    async def highlight(e=None):
+        if source_widget:
+            set_target_widget(e.control.data)
+        set_highlighting(True)
+
+    # Stop highlighting, and set target to none if there was a target
+    async def stop_highlight(e=None):
+        if target_widget:
+            set_target_widget(None)
+        set_highlighting(False)
+        
+    # Moves our widget node or feedback on the stack
+    async def move_widget_node(e: ft.DragUpdateEvent):
+
+        # Calc the new position based on the drag delta
+        new_left = left + e.local_delta.x
+        new_top = top + e.local_delta.y
+
+        # Clamp
+        if new_left < NODE_STACK_PADDING + STACK_CUSHION: 
+            new_left = NODE_STACK_PADDING + STACK_CUSHION 
+        elif new_left > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
+            new_left = FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION
+        if new_top < NODE_STACK_PADDING + STACK_CUSHION:
+            new_top = NODE_STACK_PADDING + STACK_CUSHION
+        elif new_top > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
+            new_top = FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION
+
+        # Updates our position
+        set_left(new_left)
+        set_top(new_top)
+        set_position(widget_id, (new_left, new_top))    # Update position in data so other components can follow our drag
+
+
+    # State variables
+    highlighting, set_highlighting = ft.use_state(False)
+    is_mac = ft.context.page.platform.is_apple()
+
+    left, set_left = ft.use_state(position[0])
+    top, set_top = ft.use_state(position[1])
+
+    # Feedback start and end positions for connection lines that we can track
+    fsp = ft.use_ref(None)
+    fep = ft.use_ref(None)
+            
+
+    drag_handle = ft.GestureDetector(     # GD for moving the node via pan events
+        ft.Text(
+            ref_widget.title, 
+            style=ft.TextStyle(NODE_LABEL_HEIGHT, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
+            text_align=ft.TextAlign.CENTER,
+            max_width=NODE_SIZE,
+            overflow=ft.TextOverflow.ELLIPSIS
+        ),
+        on_pan_update=move_widget_node,
+        mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
+        drag_interval=20,
+    )     
+    
+    highlight_container = ft.Container(
+        width=NODE_IMAGE_SIZE,      # Just width of image/icon
+        height=NODE_SIZE,           # Full height of the node (image/icon + label)
+        shape=ft.BoxShape.CIRCLE,
+        border=ft.Border.all(1, ref_widget.color),
+        shadow=STACK_ITEM_HIGHLIGHT_SHADOW(ref_widget.color) if highlighting else STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.color),
+        bgcolor=ft.Colors.SURFACE,
+        content=shad.ContextMenu(
+            items=get_widget_node_menu_items(),
+            content=ft.GestureDetector(
+                on_enter=highlight,
+                on_exit=stop_highlight,
+
+                on_pan_start=start_new_connection,   # Show line to follow mouse
+                on_pan_update=update_feedback,   # Update line to follow mouse
+                on_pan_end=create_connection,  # Create the new connection when dragging ends (or remove it if it already exists)
+                
+                #width=NODE_SIZE, 
+                mouse_cursor=ft.MouseCursor.PRECISE,
+                drag_interval=20,
+                content=ft.Image(
+                    ref_widget.images[0], 
+                    expand=True, 
+                    gapless_playback=True,
+                    fit=ft.BoxFit.COVER,
+                    border_radius=ft.BorderRadius.all(NODE_IMAGE_SIZE / 2)  # Force image to be circular
+                ) if ref_widget.images[0] else
+                ft.Icon(widget_icons.get(ref_widget.tag), ref_widget.color, size=ICON_SIZE), # Icon placeholder
+            )     
+        )
+        
+    )
+
+    return ft.Column(
+        #width=NODE_SIZE,    # Pad for border radius
+        #height=NODE_SIZE,   # Pad for border radius
+        tight=True,
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+        spacing=0,
+        left=left,
+        top=top,
+        offset=ft.Offset(-0.5, -0.5),
+        animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
+        controls=[
+            shad.ContextMenu(
+                items=get_widget_node_menu_items(),
+                content=drag_handle,
+            ),
+            shad.ContextMenu(
+                items=get_widget_node_menu_items(),
+                content=highlight_container,
+            )     
+        ]
+    )
     
 # Called after any changes happen to the data that need to be reflected in the UI
 @ft.component
@@ -764,7 +767,6 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
     print("\nConnectionMap")
 
-
     # Adds the widget to the stack if its not there
     def accept_drag(e: ft.DragTargetEvent):
         ''' Accepts a drag to add the widget to the connection map'''
@@ -772,8 +774,9 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
         draggable = e.page.get_control(e.src_id)
         widget_id = draggable.data
 
-        # Protect against folders dragged in
-        if not isinstance(widget_id, str):
+        # Grab widget and protect against folders being dragged onto map
+        widget = story.get_widget_by_id(widget_id)
+        if not widget:
             ft.context.page.show_dialog(shad.Toast("Folders cannot be added onto the map.", duration=ft.Duration(seconds=8)))
             return
 
@@ -782,12 +785,7 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
             ft.context.page.show_dialog(shad.Toast("Widget is already on the map.", duration=ft.Duration(seconds=8)))
             return
 
-        widget = story.get_widget_by_id(widget_id)
-        if not widget:  # Should be impossible, but protect errors
-            print("Error finding widget for id: ", widget_id)
-            return
-
-        new_position = (e.local_position.x, e.local_position.y)
+        new_position = (e.local_position.x + (NODE_SIZE / 2), e.local_position.y + (NODE_SIZE / 2))
 
         # Clamp our position to be within the fixed stack boundaries
         if new_position[0] < NODE_STACK_PADDING + STACK_CUSHION:
@@ -804,7 +802,7 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     def build_node_ctrls() -> list[ft.component]:
         ctrls = []
         # Go through our data and add nodes of all our widgets
-        for widget_id, position in connection_map.widgets.items():
+        for widget_id, position in connection_map.widgets.copy().items():
     
             # Grab the reference widget for this node, and remove it from the map if it no longer exists
             ref_widget = story.get_widget_by_id(widget_id)
@@ -823,7 +821,11 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
                     set_target_widget,
                     connection_map.set_position,
                     connection_map.remove_widget,
-                    connection_map.sever_connections
+                    connection_map.sever_connections,
+                    feedback_start_position,
+                    feedback_end_position,
+                    set_feedback_start_position,
+                    set_feedback_end_position
                 )
             )
         return ctrls
@@ -853,16 +855,16 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
         
     # State tracking
-    add_widget_position, set_add_widget_position = ft.use_state((NODE_STACK_PADDING, NODE_STACK_PADDING))   # Position for adding new widget
-    source_widget, set_source_widget = ft.use_state("")   # Source widget id for establishing new connection
-    target_widget, set_target_widget = ft.use_state("")   # Target widget id for establishing new connection
-    feedback_start_position, set_feedback_start_position = ft.use_state((NODE_STACK_PADDING, NODE_STACK_PADDING))   # Feedback when creating a new connection
-    feedback_end_position, set_feedback_end_position = ft.use_state((NODE_STACK_PADDING, NODE_STACK_PADDING))   # Feedback when creating a new connection
+    source_widget, set_source_widget = ft.use_state(None)   # Source widget id for establishing new connection
+    target_widget, set_target_widget = ft.use_state(None)   # Target widget id for establishing new connection
+    feedback_start_position, set_feedback_start_position = ft.use_state(None)   # Feedback when creating a new connection
+    feedback_end_position, set_feedback_end_position = ft.use_state(None)   # Feedback when creating a new connection
 
-    node_ctrls = ft.use_memo(
-        lambda: build_node_ctrls(),
-        dependencies=[connection_map.widgets, source_widget, target_widget]
-    )
+    #node_ctrls = ft.use_memo(
+        #lambda: build_node_ctrls(),
+        #dependencies=[connection_map.widgets, source_widget, target_widget]
+    #)
+    node_ctrls = build_node_ctrls()
 
     icon_ctrls = ft.use_memo(
         lambda: build_icon_ctrls(),
@@ -887,15 +889,19 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
             # Feedback line for new connections as they are being made
             ft.Container(
-                cv.Canvas([
-                    cv.Line(
-                        feedback_start_position[0], feedback_start_position[1], 
-                        feedback_start_position[1], feedback_end_position[1], 
-                        ft.Paint("#FFFFFF", stroke_width=3, style="stroke")
-                    )
-                ], expand=True), 
                 expand=True, 
-                ignore_interactions=True
+                ignore_interactions=True,
+                content=cv.Canvas(
+                    expand=True,
+                    shapes=[
+                        cv.Line(
+                            feedback_start_position[0], feedback_start_position[1], 
+                            feedback_end_position[0], feedback_end_position[1], 
+                            ft.Paint("#FFFFFF", stroke_width=3, style="stroke")
+                        ) 
+                    ] if feedback_start_position and feedback_end_position else None
+                ), 
+                
             )
         ]
     )
