@@ -22,6 +22,7 @@ from dataclasses import dataclass, field, fields, asdict, is_dataclass
 from utils.delete_file import delete_file
 from contexts.contexts import StoryContext, SettingsContext
 from utils.check_unique import get_filename
+from styles.notes_column import NotesColumn
 
 @ft.observable
 @dataclass
@@ -130,54 +131,29 @@ def ToggleSidebarButton(widget: Widget):
         height=40
     )
 
-# Returns a textfield of the note control
-@ft.component
-def Note(widget: Widget, note_idx: int, note_data: dict) -> TextField:
-    return TextField(
-        note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, 
-        on_blur=lambda e: widget.save_note(note_idx, e.control.value), 
-        capitalization=ft.TextCapitalization.SENTENCES, multiline=True, dense=True,
-        suffix_icon=ft.IconButton(
-            ft.Icons.DELETE_OUTLINED, 
-            ft.Colors.ERROR, 
-            on_click=lambda: widget.delete_note(note_idx), 
-            mouse_cursor=ft.MouseCursor.CLICK,
-            style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8)),
-        )
-    )
-
 # Called in constructor to build our sidebar controls
 @ft.component
-def Sidebar(widget: Widget, width: int=None, header_ctrls: list=[], body_ctrls: list=[]):
+def Sidebar(
+    widget: Widget, 
+    width: int=None, 
+
+    # Widgets can pass in additional controls added to the header or body
+    header_ctrls: list=[],  # Go to end of the header row
+    body_ctrls: list=[],  # Go to end of the body column
+
+    # If widget wants to override the header, body, and footer, they use these parameters
+    header: ft.Control=None,
+    body: ft.Control=None,
+    footer: ft.Control=None,
+):
 
     print("Sidebar")
 
-    # Handles hiding our new note button and focusing our new note textfield
-    async def handle_new_note_clicked(e=None):
-        set_adding_note(True)
-        await asyncio.sleep(0.05)
-        await new_note_tf_ref.current.focus()
-
-    # Create a new note in data, then add it to the column
-    async def save_new_note(e: ft.Event[ft.TextField]):
-        widget.add_note(label=e.control.value)
-        await asyncio.sleep(0.05)
-        await sidebar_column_ref.current.scroll_to(offset=-1, duration=200)
-
-    # Hide tf and show button
-    def handle_new_note_blur(e=None):
-        set_adding_note(False)
-        set_new_note_value("")
 
     #async def rename(e=None):
         #await story.rename_widget(widget.id, edit_title_tf_ref.current.value)
 
-    adding_note, set_adding_note = ft.use_state(False)
-    new_note_value, set_new_note_value = ft.use_state("")
-
-    # Refs
-    new_note_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
-    sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
+    
     #edit_title_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
     
     # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
@@ -204,39 +180,10 @@ def Sidebar(widget: Widget, width: int=None, header_ctrls: list=[], body_ctrls: 
     # Footer in the sidebar to hold the description textfield and any other controls that need to be at the bottom of the sidebar
     sidebar_footer = ft.Row([Description(widget)])
 
-    # The label for Notes with a new note button and textfield
-    sidebar_notes_label = ft.Row([
-        ft.Text("Notes", style=ft.TextStyle(weight=ft.FontWeight.W_500, size=16)),
-        ft.IconButton(
-            ft.Icons.NEW_LABEL_OUTLINED, ft.Colors.PRIMARY, 
-            tooltip="Add Note",
-            on_click=handle_new_note_clicked,
-            mouse_cursor="click",
-            visible=not adding_note
-        ),
-        ft.TextField(
-            value=new_note_value,
-            visible=adding_note,
-            on_submit=save_new_note, 
-            expand=True,
-            ref=new_note_tf_ref,
-            on_blur=handle_new_note_blur, 
-            margin=ft.Margin.only(left=4),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            dense=True, capitalization=ft.TextCapitalization.SENTENCES,
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            label="New Note Label", label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY)
-        )
-    ], spacing=0)
-
-    
-
-    sidebar_notes_column = ft.Column(
-        [Note(widget, idx, value) for idx, value in enumerate(widget.notes)], 
-    )
+    sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
 
     # Where we build the different content in each sidebar
-    sidebar_body = ft.Column([*body_ctrls, sidebar_notes_label, sidebar_notes_column], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
+    sidebar_body = ft.Column([*body_ctrls, NotesColumn(widget, sidebar_column_ref)], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
 
     #ft.on_mounted(set_sidebar_size)
     
@@ -256,10 +203,10 @@ def Sidebar(widget: Widget, width: int=None, header_ctrls: list=[], body_ctrls: 
                 size_change_interval=50,
                 animate=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
                 content=ft.Column([     # Holds our header seperated by the body
-                    sidebar_header, 
+                    header if header is not None else sidebar_header, 
                     ft.Divider(),
-                    sidebar_body,
-                    sidebar_footer
+                    body if body is not None else sidebar_body,
+                    footer if footer is not None else sidebar_footer
                 ], expand=True, spacing=0)
             )
         ]

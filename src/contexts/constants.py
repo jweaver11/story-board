@@ -33,6 +33,9 @@ EDGE_PAINT: dict[str, ft.Paint] = {
     'shadow': ft.Paint(ft.Colors.with_opacity(0.02, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),   # shadow line
 }
 
+# Map of icon sizes for plot points and locations
+ICON_SIZES = {"small": 30, "medium": 65, "large": 100, "beefy": 150}
+
 # Highlight and unhighlight shadows for stack items
 def STACK_ITEM_HIGHLIGHT_SHADOW(color: str, spread_radius: int=5, blur_radius: int=20) -> ft.BoxShadow:
     return ft.BoxShadow(spread_radius, blur_radius, color)

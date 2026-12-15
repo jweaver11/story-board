@@ -144,13 +144,11 @@ class PlotlinePlotPoint(MiniWidget):
                 on_dismiss=close_popovers, 
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            
             shad.MenuItem(
                 on_click=self.handle_delete,
                 content=f"Delete",
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
             ),
-            
         ]
 
     # Make sure to unhighlight any highlighted plot points when we close our mini widget
@@ -292,7 +290,7 @@ class PlotlinePlotPoint(MiniWidget):
             self.sidebar_notes_label,
             self.sidebar_notes_column,
     
-            ]
+        ]
         
 
     # Called when hovering over our plot point to show the slider

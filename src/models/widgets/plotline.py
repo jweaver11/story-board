@@ -11,18 +11,16 @@ from models.widget import Widget, WidgetView, Sidebar
 import flet.canvas as cv
 import asyncio 
 import uuid
-from contexts.constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT
+from contexts.constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT, ICON_SIZES
 from styles.colors import colors
 from styles.text_fields import TextField, SingleLineTextField
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 from dataclasses import dataclass, field
-from styles.popovers import ColorPopover
+from styles.popovers import ColorPopover, IconPopover
 from styles.search_bar import RelevantCharactersSearchBar
-from styles.icons import all_icons
-
-
-PLOT_POINT_ICON_SIZE = {"small": 30, "medium": 65, "large": 100, "beefy": 150}
+from styles.icons import all_icons, plot_point_icons
+from styles.notes_column import NotesColumn
 
 # Class for markers on the plotline
 @ft.observable
@@ -59,6 +57,9 @@ class PlotPoint:
 
     def set_color(self, color: str):
         self.color = color
+
+    def set_icon(self, icon: str):
+        self.icon = icon
 
     def add_relevant_character(self, char_id: str):
         if char_id not in self.relevant_characters:
@@ -162,24 +163,35 @@ class Plotline(Widget):
         if char_id in self.relevant_characters:
             self.relevant_characters.remove(char_id)
 
+@ft.component
+def PlotPointSidebarHeader(plot_point: PlotPoint):
+    return None
 
-      
+@ft.component
+def PlotPointSidebarBody(plot_point: PlotPoint, story: Story):
+    ''' Rebuilds any parts of our UI and information that may have changed when we update our data '''
+    sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
+    return [
+        RelevantCharactersSearchBar(plot_point, story),
+        ft.Column([NotesColumn(plot_point, sidebar_column_ref)], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
+    ]
+
+@ft.component
+def PlotPointSidebarFooter(plot_point: PlotPoint):
+    return None
 
 @ft.component
 def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
  
     # Move our marker when dragging it
     def move_marker(e: ft.DragUpdateEvent):
-
         # Calculate  new value
         new_left = left + e.local_delta.x
-
         # Clamp new value
         if new_left < PLOTLINE_PADDING:       
             new_left = PLOTLINE_PADDING
         elif new_left > PLOTLINE_WIDTH - PLOTLINE_PADDING: 
             new_left = PLOTLINE_WIDTH - PLOTLINE_PADDING
-
         # Set the new value
         set_left(new_left)
 
@@ -284,9 +296,30 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
 
 
 @ft.component
-def PlotPointView(plot_point: PlotPoint, show_plot_point: callable):
+def PlotPointView(plot_point: PlotPoint, show_plot_point: callable, delete_plot_point: callable):
 
     print("PlotPointView")
+
+    plot_point_menu_items = ft.use_memo(
+        lambda: [
+            ft.Row([ft.Text(f"{plot_point.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            shad.MenuItem(
+                leading=ft.Icon(ft.Icons.INFO_OUTLINE, plot_point.color, size=20),
+                content="Show Info",
+                on_click=lambda: show_plot_point(plot_point.id),
+            ),
+            shad.Separator(ft.Margin.symmetric(vertical=4)),
+            ColorPopover(plot_point, plot_point.color, plot_point.set_color),
+            IconPopover(plot_point, plot_point.icon, plot_point.color, starting_icons=plot_point_icons, set_icon=plot_point.set_icon),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            shad.MenuItem(
+                on_click=lambda: delete_plot_point(plot_point.id),
+                content=f"Delete",
+                leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
+            ),
+        ],
+        dependencies=[plot_point.color, plot_point.icon, plot_point.title]
+    )
 
     def move_plot_point(e: ft.DragUpdateEvent):
         ''' Changes our x position on the slider, and saves it to our data dictionary, but not to our file yet '''
@@ -309,8 +342,6 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable):
         set_is_dragging(False)
         plot_point.__setattr__('left', left)
 
-    print("PlotPointView")
-
     # State management
     left, set_left = ft.use_state(plot_point.left)    
     highlighting, set_highlighting = ft.use_state(False)
@@ -320,7 +351,7 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable):
     
     icon = ft.Icon(
         all_icons.get(plot_point.icon, ft.Icons.LOCATION_PIN), plot_point.color, expand=False, 
-        size=PLOT_POINT_ICON_SIZE.get(plot_point.icon_size, 30),
+        size=ICON_SIZES.get(plot_point.icon_size, 30),
         animate_size=ft.Animation(200, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
     )
 
@@ -374,12 +405,12 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable):
         left=left,
         offset=ft.Offset(-0.5, 0),
         tight=True,
-        top=PLOTLINE_HEIGHT / 2 - PLOT_POINT_ICON_SIZE.get(plot_point.icon_size) / 2,
+        top=PLOTLINE_HEIGHT / 2 - ICON_SIZES.get(plot_point.icon_size) / 2,
         animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         controls=[
             shad.ContextMenu(
                 plot_point_ctrl,
-                #plot_point.get_menu_options(),
+                plot_point_menu_items,
             ),
             ft.Container(width=1, bgcolor=ft.Colors.ON_SURFACE_VARIANT, height=PLOTLINE_HEIGHT / 8, margin=ft.Margin.only(top=10)),
             title_tf,
@@ -552,7 +583,7 @@ def PlotlineView(plotline: Plotline, story: Story):
         dependencies=[plotline.markers]
     )
     plot_point_ctrls = ft.use_memo(
-        lambda: [PlotPointView(plot_point, plotline.show_plot_point) for plot_point in plotline.plot_points.values()],
+        lambda: [PlotPointView(plot_point, plotline.show_plot_point, plotline.delete_plot_point) for plot_point in plotline.plot_points.values()],
         dependencies=[plotline.plot_points]
     )
 
@@ -576,7 +607,11 @@ def PlotlineView(plotline: Plotline, story: Story):
         #lambda: RelevantCharactersSearchBar(plotline, story.get_widget_by_id),
         #dependencies=[plotline]
     #)
-    sidebar_body_ctrls = [RelevantCharactersSearchBar(plotline, story)]
+
+    # Lazy build our sidebar controls if we are showing a plot point in the sidebar or not
+    sidebar_body_ctrls = [RelevantCharactersSearchBar(plotline, story)] if not plotline.visible_plot_point else []  # Normal plotline sidebar
+    body = PlotPointSidebarBody(plotline.plot_points.get(plotline.visible_plot_point), story) if plotline.visible_plot_point else None  # Plot point sidebar
+    #footer = None
 
     start_label = ft.TextField(
         value=plotline.start_label, dense=True,
@@ -667,7 +702,12 @@ def PlotlineView(plotline: Plotline, story: Story):
         plotline,
         ft.Stack([
             iv,
-            Sidebar(plotline, sidebar_width, body_ctrls=sidebar_body_ctrls)
+            Sidebar(
+                plotline, 
+                sidebar_width, 
+                body_ctrls=sidebar_body_ctrls,
+                body=body,
+            )
         ], expand=True, alignment=ft.Alignment.CENTER_RIGHT),
         padding=0,
         on_size_change=lambda e: set_sidebar_width(e.width/4),
