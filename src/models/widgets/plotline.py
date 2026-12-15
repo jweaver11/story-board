@@ -8,7 +8,6 @@ import os
 import flet as ft
 from models.views.story import Story
 from models.widget import Widget, WidgetView, Sidebar
-from models.mini_widgets.plotline_plot_point import PlotlinePlotPoint
 import flet.canvas as cv
 import asyncio 
 import uuid
@@ -19,9 +18,13 @@ import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 from dataclasses import dataclass, field
 from styles.popovers import ColorPopover
-from styles.tooltip import Tooltip
+from styles.search_bar import RelevantCharactersSearchBar
+from styles.icons import all_icons
 
 
+PLOT_POINT_ICON_SIZE = {"small": 30, "medium": 65, "large": 100, "beefy": 150}
+
+# Class for markers on the plotline
 @ft.observable
 @dataclass
 class Marker:
@@ -32,8 +35,41 @@ class Marker:
 
     def set_color(self, color: str):
         self.color = color
-    
 
+# Class for plot points on the plotline
+@ft.observable
+@dataclass
+class PlotPoint:
+    left: int   # Our horizontal position on the plotline
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    title: str = "Plot Point"
+    color: str = "primary"
+    icon: str = "circle"    # Icon on the plotline
+    icon_size: str = "small"  # Size of the icon on the plotline
+    description: str = ""
+
+    # ID's of relevant characters
+    relevant_characters: list[str] = field(default_factory=list) 
+
+    # Notes associated with the plot point
+    notes: list[str] = field(default_factory=lambda: [
+        {'label': 'When', 'value': ''},
+        {'label': 'Where', 'value': ''},
+    ])
+
+    def set_color(self, color: str):
+        self.color = color
+
+    def add_relevant_character(self, char_id: str):
+        if char_id not in self.relevant_characters:
+            self.relevant_characters.append(char_id)
+
+    def remove_relevant_character(self, char_id: str):
+        if char_id in self.relevant_characters:
+            self.relevant_characters.remove(char_id)
+    
+    
+# Class for the plotline itself
 @ft.observable
 @dataclass
 class Plotline(Widget):
@@ -48,7 +84,7 @@ class Plotline(Widget):
     divisions: list[str] = field(default_factory=lambda: [str(i) for i in range(1, 10)])
     
     # Plot points and markers on the plotline
-    plot_points: dict[str, PlotlinePlotPoint] = field(default_factory=dict)  
+    plot_points: dict[str, PlotPoint] = field(default_factory=dict)  
     markers: dict[str, Marker] = field(default_factory=dict)  
 
     # ID of the currently visible plot point in the sidebar, if any
@@ -62,10 +98,10 @@ class Plotline(Widget):
             marker_id: Marker(**marker_data) if isinstance(marker_data, dict) else marker_data
             for marker_id, marker_data in self.markers.items()
         }
-        #self.plot_points = {
-            #plot_point_id: PlotlinePlotPoint(**plot_point_data) if isinstance(plot_point_data, dict) else plot_point_data
-            #for plot_point_id, plot_point_data in self.plot_points.items()
-        #}
+        self.plot_points = {
+            plot_point_id: PlotPoint(**plot_point_data) if isinstance(plot_point_data, dict) else plot_point_data
+            for plot_point_id, plot_point_data in self.plot_points.items()
+        }
 
     # Update the text value of one of our three labels
     def update_label(self, label_type: str, value: str):
@@ -87,21 +123,16 @@ class Plotline(Widget):
             if len(self.divisions) > 0:
                 self.divisions.pop()
 
-    async def create_plot_point(self, e: ft.Event=None):
-        ''' Creates plot point in data, control and control on event stack'''
-        return
-        new_plot_point = PlotlinePlotPoint(
-            widget=self, 
-            is_new=True, 
-            data={
-                'position': self.position, 
-                'title': "New Plot Point",
-            }
-        )
-        self.update_data(**{'mini_widgets_data': {new_plot_point.data.get('id', ''): new_plot_point.data}})
-        self.plot_point_stack.controls.append(new_plot_point)
-        self.plot_point_stack.update()
-        await new_plot_point.show_mini_widget()   # Show in sidebar
+    # Create a new plot point on the plotline
+    def create_plot_point(self, left: int):
+
+        # Create the new sidebar
+        new_plot_point = PlotPoint(left=left)
+        self.plot_points[new_plot_point.id] = new_plot_point
+
+        # Show the new plot point in the sidebar
+        self.sidebar_visible = True
+        self.visible_plot_point = new_plot_point.id
 
     # Creates a marker in data and a control on the event stack. Has no info for sidebar
     def create_marker(self, left: int):
@@ -109,13 +140,19 @@ class Plotline(Widget):
         self.markers[new_marker.id] = new_marker
 
     def delete_plot_point(self, plot_point_id: str):
-        return
         if plot_point_id in self.plot_points:
             self.plot_points.pop(plot_point_id)
+            if plot_point_id == self.visible_plot_point:
+                self.visible_plot_point = ""
 
     def delete_marker(self, marker_id: str):
         if marker_id in self.markers:
             self.markers.pop(marker_id)
+
+    def show_plot_point(self, plot_point_id: str):
+        if plot_point_id in self.plot_points:
+            self.sidebar_visible = True
+            self.visible_plot_point = plot_point_id
 
     def add_relevant_character(self, char_id: str):
         if char_id not in self.relevant_characters:
@@ -125,122 +162,7 @@ class Plotline(Widget):
         if char_id in self.relevant_characters:
             self.relevant_characters.remove(char_id)
 
-@ft.component
-def SearchBar(plotline: Plotline, story: Story) -> ft.Column:
 
-    print("SearchBar")
-
-    # Create a control for the relevant character in data, with a remove button
-    def create_relevant_character_ctrl(char: str) -> ft.Row:
-
-        character = story.get_widget_by_id(char)
-        if not character:
-            print("Could not find characer in create_rel_char_ctrl")
-            return ft.Container()  # Return an empty container if character not found
-
-        return ft.Container( 
-            ft.Row([
-                ft.Text(character.title, weight=ft.FontWeight.W_600, overflow=ft.TextOverflow.ELLIPSIS),   # Char name
-                ft.IconButton(      # Remove button
-                    ft.Icons.CLOSE, ft.Colors.ERROR, 
-                    tooltip=Tooltip(f"Remove {character.title} from relevant characters for this plotline"),
-                    mouse_cursor=ft.MouseCursor.CLICK,
-                    on_click=lambda: plotline.remove_relevant_character(char),
-                    data=char, 
-                )
-                ], spacing=0, margin=ft.Margin.only(left=8), tight=True
-            ),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, 
-            border_radius=4,
-            padding=ft.Padding.only(left=6),
-        )
-        
-
-    # Pass in the characters you want
-    def create_search_bar_ctrls(characters: dict):
-        return [
-            ft.ListTile(
-                title=char_name,
-                data=char_id,
-                on_click=handle_adding_relevant_characters,
-            ) for char_id, char_name in characters.items()
-        ] 
-
-    # Adds the character to data and a control to the column
-    async def handle_adding_relevant_characters(e: ft.Event[ft.IconButton]):
-        new_char_id = e.control.data
-        plotline.add_relevant_character(new_char_id)
-        await close_search_bar()
-
-    # Handles when we type in search bar to filter our characters list
-    async def handle_change(e: ft.Event[ft.SearchBar]):
-        nonlocal character_search_bar, excluded_characters
-        set_search_bar_value(e.control.value)
-        query = e.control.value.strip().lower()
-        set_excluded_characters({k: v for k, v in all_excluded_characters.items() if v.lower().startswith(query)} if query else all_excluded_characters)
-        
-    # Opens search bar and populates correct controls
-    async def open_search_bar(e=None):
-        reset_search_bar()
-        await character_search_bar.open_view()
-
-    # Reset the value of the search bar
-    def reset_search_bar(e=None):
-        set_excluded_characters(all_excluded_characters)
-        set_search_bar_value("")
-
-    # When closing search bar, reset it and close the view
-    async def close_search_bar(e=None):
-        reset_search_bar()
-        await character_search_bar.close_view()
-
-    # Stable list of all excluded characters used for query's
-    all_excluded_characters = {
-        widget.id: widget.title
-        for widget in story.widgets.values() if widget.tag == 'character' and widget.id not in plotline.relevant_characters
-    }
-
-    # Characters not currently relevant to this plotline
-    excluded_characters, set_excluded_characters = ft.use_state({
-        widget.id: widget.title
-        for widget in story.widgets.values() if widget.tag == 'character' and widget.id not in plotline.relevant_characters
-    })
-
-    # Build UI to display all relevant characters in our data
-    relevant_characters_row = ft.Row(
-        [create_relevant_character_ctrl(char) for char in plotline.relevant_characters],
-        wrap=True, margin=ft.Margin.only(bottom=10)
-    )  
-
-    search_bar_value, set_search_bar_value = ft.use_state("")
-
-    # Search bar for adding relevant characters
-    character_search_bar = ft.SearchBar(
-        value=search_bar_value, view_elevation=4,
-        controls=create_search_bar_ctrls(excluded_characters), 
-        bar_padding=ft.Padding.only(left=6, right=6),
-        divider_color=ft.Colors.PRIMARY,
-        bar_bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-        bar_hint_text="Search character names here",
-        bar_shape=ft.RoundedRectangleBorder(radius=4),
-        view_shape=ft.RoundedRectangleBorder(radius=4),
-        bar_size_constraints=ft.BoxConstraints(min_height=40, max_height=50, max_width=400),
-        on_tap=open_search_bar,
-        on_tap_outside_bar=close_search_bar,
-        on_change=handle_change,
-        on_blur=reset_search_bar,
-        capitalization=ft.TextCapitalization.WORDS,
-    )
-
-    return ft.Column(
-        tight=True,
-        spacing=0,
-        controls=[
-            ft.Text(f"Relevant Characters", style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16), margin=ft.Margin.only(bottom=4)), 
-            relevant_characters_row,
-            character_search_bar,
-        ] 
-    )     
       
 
 @ft.component
@@ -361,6 +283,111 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
     )
 
 
+@ft.component
+def PlotPointView(plot_point: PlotPoint, show_plot_point: callable):
+
+    print("PlotPointView")
+
+    def move_plot_point(e: ft.DragUpdateEvent):
+        ''' Changes our x position on the slider, and saves it to our data dictionary, but not to our file yet '''
+
+        # Calculate new left and clamp. Apply updates
+        new_left = left + e.local_delta.x
+
+        # Clamp position within the plotline boundaries
+        if new_left < PLOTLINE_PADDING:       
+            new_left = PLOTLINE_PADDING
+        elif new_left > PLOTLINE_WIDTH - PLOTLINE_PADDING: 
+            new_left = PLOTLINE_WIDTH - PLOTLINE_PADDING
+        set_left(new_left)
+
+    def start_drag(e=None):
+        set_highlighting(True)
+        set_is_dragging(True)
+
+    def drag_end(e=None):
+        set_is_dragging(False)
+        plot_point.__setattr__('left', left)
+
+    print("PlotPointView")
+
+    # State management
+    left, set_left = ft.use_state(plot_point.left)    
+    highlighting, set_highlighting = ft.use_state(False)
+    is_dragging, set_is_dragging = ft.use_state(False)
+
+    # Create our icon with the right color and size
+    
+    icon = ft.Icon(
+        all_icons.get(plot_point.icon, ft.Icons.LOCATION_PIN), plot_point.color, expand=False, 
+        size=PLOT_POINT_ICON_SIZE.get(plot_point.icon_size, 30),
+        animate_size=ft.Animation(200, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
+    )
+
+    title_tf = ft.TextField(
+        value=plot_point.title, 
+        bgcolor=ft.Colors.TRANSPARENT, 
+        text_style=ft.TextStyle(size=16, weight=ft.FontWeight.BOLD),
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        multiline=True, 
+        dense=True, width=150,
+        on_change=lambda e: plot_point.__setattr__('title', e.control.value),
+        capitalization=ft.TextCapitalization.SENTENCES,
+        label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY),
+        content_padding=ft.Padding.all(0),
+        text_align=ft.TextAlign.CENTER
+    )
+
+    description_tf = ft.TextField(
+        value=plot_point.description, 
+        bgcolor=ft.Colors.TRANSPARENT, 
+        text_style=ft.TextStyle(size=12, color=ft.Colors.ON_SURFACE_VARIANT),
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        multiline=True, dense=True, width=150,
+        on_change=lambda e: plot_point.__setattr__('description', e.control.value),
+        capitalization=ft.TextCapitalization.SENTENCES,
+        content_padding=ft.Padding.all(0),
+        text_align=ft.TextAlign.CENTER
+    )   
+
+    plot_point_ctrl = ft.Container(
+        ft.GestureDetector(
+            icon, 
+            on_enter=lambda: set_highlighting(True), 
+            on_exit=lambda: set_highlighting(False), 
+            on_pan_start=start_drag, 
+            on_pan_update=move_plot_point, 
+            on_pan_end=drag_end,
+            on_tap=lambda: show_plot_point(plot_point.id),
+            mouse_cursor=ft.MouseCursor.CLICK,
+            drag_interval=20
+        ),
+        shape=ft.BoxShape.CIRCLE, 
+        shadow=ft.BoxShadow(2, 20, plot_point.color) if highlighting or is_dragging else None
+    )
+
+    # Our container that is our plot point on the plotline, and contains our gesture detector for hovering and right clicking
+    return ft.Column(
+        spacing=0, 
+        horizontal_alignment=ft.CrossAxisAlignment.CENTER, 
+        alignment=ft.MainAxisAlignment.START,
+        left=left,
+        offset=ft.Offset(-0.5, 0),
+        tight=True,
+        top=PLOTLINE_HEIGHT / 2 - PLOT_POINT_ICON_SIZE.get(plot_point.icon_size) / 2,
+        animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
+        controls=[
+            shad.ContextMenu(
+                plot_point_ctrl,
+                #plot_point.get_menu_options(),
+            ),
+            ft.Container(width=1, bgcolor=ft.Colors.ON_SURFACE_VARIANT, height=PLOTLINE_HEIGHT / 8, margin=ft.Margin.only(top=10)),
+            title_tf,
+            description_tf
+        ]
+    )
+                
+
 @ft.component                  
 def PlotlineView(plotline: Plotline, story: Story):
 
@@ -374,7 +401,7 @@ def PlotlineView(plotline: Plotline, story: Story):
 
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.CIRCLE_OUTLINED, ft.Colors.PRIMARY, size=20), content="New Plot Point",
-                on_click=plotline.create_plot_point, 
+                on_click=lambda: plotline.create_plot_point(new_item_position.current.x), 
                 close_on_click=True,
                 tooltip="Mark important, short term events as plot points in your story",
             ),
@@ -524,10 +551,14 @@ def PlotlineView(plotline: Plotline, story: Story):
         lambda: [MarkerView(marker, plotline.delete_marker) for marker in plotline.markers.values()],
         dependencies=[plotline.markers]
     )
+    plot_point_ctrls = ft.use_memo(
+        lambda: [PlotPointView(plot_point, plotline.show_plot_point) for plot_point in plotline.plot_points.values()],
+        dependencies=[plotline.plot_points]
+    )
 
     # Stacks to hold markers, plot points, and divisions text controls
     marker_stack = ft.Stack(marker_ctrls, expand=True, alignment=ft.Alignment.CENTER, width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
-    plot_point_stack = ft.Stack([], expand=True, alignment=ft.Alignment.CENTER, width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
+    plot_point_stack = ft.Stack(plot_point_ctrls, expand=True, alignment=ft.Alignment.CENTER, width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
     divisions_stack = ft.Stack([], expand=True, alignment=ft.Alignment.CENTER, width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT,)
         
     # Our canvas that draws the plotline background and divisions lines
@@ -539,13 +570,13 @@ def PlotlineView(plotline: Plotline, story: Story):
     
     # Add plot points last
     #for plot_point_data in plot_points_data_list:    
-        #plot_point_stack.controls.append(PlotlinePlotPoint(plotline, plot_point_data))
+        #plot_point_stack.controls.append(PlotPoint(plotline, plot_point_data))
 
     #sidebar_body_ctrls = ft.use_memo(
-        #lambda: SearchBar(plotline, story.get_widget_by_id),
+        #lambda: RelevantCharactersSearchBar(plotline, story.get_widget_by_id),
         #dependencies=[plotline]
     #)
-    sidebar_body_ctrls = [SearchBar(plotline, story)]
+    sidebar_body_ctrls = [RelevantCharactersSearchBar(plotline, story)]
 
     start_label = ft.TextField(
         value=plotline.start_label, dense=True,

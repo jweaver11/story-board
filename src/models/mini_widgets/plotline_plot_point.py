@@ -44,17 +44,7 @@ class PlotlinePlotPoint(MiniWidget):
         self.plotline_description_tf: TextField
 
     
-    async def move_plot_point(self, e: ft.DragUpdateEvent):
-        ''' Changes our x position on the slider, and saves it to our data dictionary, but not to our file yet '''
-
-        # Calculate new left and clamp. Apply updates
-        new_left = self.left + e.local_delta.x
-        if new_left < PLOTLINE_PADDING:       
-            new_left = PLOTLINE_PADDING
-        elif new_left > PLOTLINE_WIDTH - PLOTLINE_PADDING: 
-            new_left = PLOTLINE_WIDTH - PLOTLINE_PADDING
-        self.left = new_left
-        self.update()
+    
 
     # Handles deleting our location from the map and data
     async def handle_delete(self, e=None):
