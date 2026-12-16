@@ -264,8 +264,6 @@ class MapLocation(MiniWidget):
                     tight=True, spacing=0, width=100, height=min(375, ft.context.page.height * 0.45), scroll=ft.ScrollMode.HIDDEN),
                 on_dismiss=close_popovers
             ), 
-            #shad.Separator(ft.Margin.symmetric(vertical=4)),
-
             icon_color_popover := shad.Popover(
                 shad.MenuItem(
                     leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('color', ft.Colors.PRIMARY), size=20),

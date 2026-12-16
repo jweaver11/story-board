@@ -2,10 +2,11 @@ import flet_shadcn_ui as shad
 import flet as ft
 from styles.colors import colors
 from styles.icons import all_icons, add_all_icons, widget_icons
+from dataclasses import dataclass
 
 
 @ft.component
-def ColorPopover(obj, icon_color: str='', set_color: callable=None):
+def ColorPopover(obj: dataclass, icon_color: str='', set_color: callable=None):
 
     def get_color_options() -> list[ft.Control]:
         ''' Returns a list of all available colors for icon changing '''
@@ -37,7 +38,6 @@ def ColorPopover(obj, icon_color: str='', set_color: callable=None):
         shad.MenuItem(
             leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, icon_color if icon_color else obj.color, size=20),
             content=ft.Row([ft.Text("Color"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            trailing=ft.Icons.ARROW_RIGHT,
             on_click=lambda: set_open(not open),
             close_on_click=False,
         ),
@@ -47,7 +47,7 @@ def ColorPopover(obj, icon_color: str='', set_color: callable=None):
     )
 
 @ft.component
-def IconPopover(obj, icon: str, icon_color: str, starting_icons: dict=widget_icons, set_icon: callable=None):
+def IconPopover(obj: dataclass, icon: str, icon_color: str, starting_icons: dict=widget_icons, set_icon: callable=None):
 
     def get_icon_options() -> list[ft.Control]:
         ''' Returns a list of all available icons starting with the passed in dict for icon changing '''
@@ -75,7 +75,6 @@ def IconPopover(obj, icon: str, icon_color: str, starting_icons: dict=widget_ico
         shad.MenuItem(
             leading=ft.Icon(all_icons.get(icon, ft.Icons.COLOR_LENS_OUTLINED), icon_color if icon_color else obj.color, size=20),
             content=ft.Row([ft.Text("Icon"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            trailing=ft.Icons.ARROW_RIGHT,
             on_click=lambda: set_open(not open),
             close_on_click=False,
         ),
@@ -87,6 +86,40 @@ def IconPopover(obj, icon: str, icon_color: str, starting_icons: dict=widget_ico
                 spacing=0, run_spacing=0
             ),
         ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45)),
+        open=open,
+        on_dismiss=lambda: set_open(False)
+    )
+
+@ft.component
+def SizePopover(obj: dataclass, color: str, set_size: callable=None):
+
+    def handle_set_size(new_size: str):
+        set_open(False) # Close the popover when a size is selected
+        if not set_size:
+            obj.__setattr__('size', new_size) # Default to change the widgets size
+        else:
+            set_size(new_size)   # Run the provided set_size callback if available
+
+    open, set_open = ft.use_state(False)
+
+    return shad.Popover(
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.PHOTO_SIZE_SELECT_SMALL_OUTLINED, color, size=20),
+            content=ft.Row([ft.Text("Size"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+            on_click=lambda: set_open(not open),
+            close_on_click=False,
+        ),
+        ft.Column(
+            tight=True,
+            spacing=0,
+            width=80,
+            controls=[
+                shad.MenuItem(
+                    size, data=size, close_on_click=True,
+                    on_click=lambda e, s=size: handle_set_size(s),
+                ) for size in ("Small", "Medium", "Large", "Beefy")
+            ],
+        ),
         open=open,
         on_dismiss=lambda: set_open(False)
     )

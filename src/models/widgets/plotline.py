@@ -168,9 +168,6 @@ class Plotline(Widget):
         if char_id in self.relevant_characters:
             self.relevant_characters.remove(char_id)
 
-@ft.component
-def PlotPointSidebarHeader(plot_point: PlotPoint):
-    return None
 
 @ft.component
 def PlotPointSidebarBody(plot_point: PlotPoint, story: Story) -> ft.Column:
@@ -186,11 +183,6 @@ def PlotPointSidebarBody(plot_point: PlotPoint, story: Story) -> ft.Column:
             NotesColumn(plot_point, sidebar_column_ref)
         ], 
     )
-    
-
-@ft.component
-def PlotPointSidebarFooter(plot_point: PlotPoint):
-    return None
 
 @ft.component
 def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
