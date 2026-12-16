@@ -78,7 +78,7 @@ class Map(Widget):
     tag: str = "map"
 
     # Map Background
-    background_image: str = "map_bg_fantasy.jpg"    # Image path or src str of bg image. Used over coor
+    background_image: str = 'map_bg_fantasy_dark.png'    # Image path or src str of bg image. Used over coor
     background_color: str = None   
     visible_location: str = ""  # ID of the currently visible location in the sidebar
 
