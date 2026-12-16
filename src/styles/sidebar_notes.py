@@ -1,3 +1,5 @@
+''' Sidebar components used by'''
+
 import flet as ft
 import asyncio
 from styles.text_fields import TextField
@@ -56,7 +58,11 @@ def NotesColumn(obj, sidebar_column_ref: ft.Ref[ft.Column]) -> ft.Column:
 
 
     return ft.Column(
-        [Note(obj, idx, value) for idx, value in enumerate(obj.notes)], 
+        spacing=0,
+        controls=[  
+        sidebar_notes_label,
+        *[Note(obj, idx, value) for idx, value in enumerate(obj.notes)], 
+    ]
     )
 
 # Returns a textfield of the note control
@@ -66,6 +72,7 @@ def Note(obj, note_idx: int, note_data: dict) -> TextField:
         note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, 
         on_blur=lambda e: obj.save_note(note_idx, e.control.value), 
         capitalization=ft.TextCapitalization.SENTENCES, multiline=True, dense=True,
+        margin=ft.Margin.only(bottom=10),
         suffix_icon=ft.IconButton(
             ft.Icons.DELETE_OUTLINED, 
             ft.Colors.ERROR, 

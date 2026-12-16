@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, fields, asdict, is_dataclass
 from utils.delete_file import delete_file
 from contexts.contexts import StoryContext, SettingsContext
 from utils.check_unique import get_filename
-from styles.notes_column import NotesColumn
+from styles.sidebar_notes import NotesColumn
 
 @ft.observable
 @dataclass
@@ -102,7 +102,6 @@ class Widget:
         self.images[0] = img
         self.notify()
         
-
     def add_note(self, label: str=""):
         self.notes.append({'label': label, 'value': ''})
 
@@ -160,18 +159,18 @@ def Sidebar(
     sidebar_header = ft.Row(
         spacing=0,
         controls=[
-            #SidebarTitleTextField(
-                #value=widget.title,
-                #on_blur=rename, 
+            SidebarTitleTextField(
+                value=widget.title,
+                on_blur=lambda e: widget.__setattr__('title', e.control.value), 
                 #ref=edit_title_tf_ref,
                 #disabled=True
-            #),
-            ft.Text(
-                value=widget.title,
-                style=ft.TextStyle(weight=ft.FontWeight.W_600, size=24),
-                expand=True,
-                overflow=ft.TextOverflow.ELLIPSIS
             ),
+            #ft.Text(
+                #value=widget.title,
+                ##style=ft.TextStyle(weight=ft.FontWeight.W_600, size=24),
+                #expand=True,
+                #overflow=ft.TextOverflow.ELLIPSIS
+            #),
             *header_ctrls
         ]
     )

@@ -7,20 +7,20 @@ import json
 import os
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget, WidgetView, Sidebar
+from models.widget import Widget, WidgetView, Sidebar, Description
 import flet.canvas as cv
 import asyncio 
 import uuid
 from contexts.constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT, ICON_SIZES
 from styles.colors import colors
-from styles.text_fields import TextField, SingleLineTextField
+from styles.text_fields import TextField, SingleLineTextField, SidebarTitleTextField
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 from dataclasses import dataclass, field
 from styles.popovers import ColorPopover, IconPopover
 from styles.search_bar import RelevantCharactersSearchBar
 from styles.icons import all_icons, plot_point_icons
-from styles.notes_column import NotesColumn
+from styles.sidebar_notes import NotesColumn
 
 # Class for markers on the plotline
 @ft.observable
@@ -50,10 +50,7 @@ class PlotPoint:
     relevant_characters: list[str] = field(default_factory=list) 
 
     # Notes associated with the plot point
-    notes: list[str] = field(default_factory=lambda: [
-        {'label': 'When', 'value': ''},
-        {'label': 'Where', 'value': ''},
-    ])
+    notes: list[str] = field(default_factory=list)
 
     def set_color(self, color: str):
         self.color = color
@@ -68,6 +65,17 @@ class PlotPoint:
     def remove_relevant_character(self, char_id: str):
         if char_id in self.relevant_characters:
             self.relevant_characters.remove(char_id)
+
+    def add_note(self, label: str=""):
+            self.notes.append({'label': label, 'value': ''})
+    
+    def save_note(self, idx: int, value: str):
+        if len(self.notes) > idx:
+            self.notes[idx]['value'] = value
+
+    def delete_note(self, idx: int):
+        if len(self.notes) > idx:
+            self.notes.pop(idx)
     
     
 # Class for the plotline itself
@@ -168,13 +176,20 @@ def PlotPointSidebarHeader(plot_point: PlotPoint):
     return None
 
 @ft.component
-def PlotPointSidebarBody(plot_point: PlotPoint, story: Story):
+def PlotPointSidebarBody(plot_point: PlotPoint, story: Story) -> ft.Column:
     ''' Rebuilds any parts of our UI and information that may have changed when we update our data '''
     sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
-    return [
-        RelevantCharactersSearchBar(plot_point, story),
-        ft.Column([NotesColumn(plot_point, sidebar_column_ref)], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
-    ]
+    return ft.Column(
+        scroll=ft.ScrollMode.HIDDEN, 
+        expand=True, 
+        spacing=0, 
+        ref=sidebar_column_ref,
+        controls=[
+            RelevantCharactersSearchBar(plot_point, story),
+            NotesColumn(plot_point, sidebar_column_ref)
+        ], 
+    )
+    
 
 @ft.component
 def PlotPointSidebarFooter(plot_point: PlotPoint):
@@ -610,8 +625,12 @@ def PlotlineView(plotline: Plotline, story: Story):
 
     # Lazy build our sidebar controls if we are showing a plot point in the sidebar or not
     sidebar_body_ctrls = [RelevantCharactersSearchBar(plotline, story)] if not plotline.visible_plot_point else []  # Normal plotline sidebar
+    header = ft.Row([SidebarTitleTextField(
+        value=plotline.plot_points.get(plotline.visible_plot_point).title,
+        on_blur=lambda e: plotline.plot_points.get(plotline.visible_plot_point).__setattr__('title', e.control.value)
+    )]) if plotline.visible_plot_point else None
     body = PlotPointSidebarBody(plotline.plot_points.get(plotline.visible_plot_point), story) if plotline.visible_plot_point else None  # Plot point sidebar
-    #footer = None
+    footer = ft.Row([Description(plotline.plot_points.get(plotline.visible_plot_point))]) if plotline.visible_plot_point else None
 
     start_label = ft.TextField(
         value=plotline.start_label, dense=True,
@@ -706,7 +725,9 @@ def PlotlineView(plotline: Plotline, story: Story):
                 plotline, 
                 sidebar_width, 
                 body_ctrls=sidebar_body_ctrls,
+                header=header,
                 body=body,
+                footer=footer,
             )
         ], expand=True, alignment=ft.Alignment.CENTER_RIGHT),
         padding=0,
