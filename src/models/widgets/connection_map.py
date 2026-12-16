@@ -787,11 +787,10 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     #)
     node_ctrls = build_node_ctrls()
 
-    #icon_ctrls = ft.use_memo(
-        #lambda: build_icon_ctrls(),
-        #dependencies=[position for position in connection_map.widgets]
-    #)
-    icon_ctrls = build_icon_ctrls()
+    icon_ctrls = ft.use_memo(
+        lambda: build_icon_ctrls(),
+        dependencies=[connection_map.widgets.values(), connection_map.connections]
+    )
 
 
     # Holds our widget nodes, icons, and edge canvases that draw the connections

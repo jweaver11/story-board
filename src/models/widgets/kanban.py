@@ -195,7 +195,7 @@ def BoardView(idx: int, board: Board, delete_board: callable):
             Card(card, board, idx, key=str(id(card)))  # pyright: ignore[reportCallIssue]
             for idx, card in enumerate(board.cards)
         ],
-        dependencies=[board.cards]
+        dependencies=board.cards
     )
 
     card_list = ft.ReorderableListView(

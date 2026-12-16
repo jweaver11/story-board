@@ -116,15 +116,15 @@ class Map(Widget):
 
     # Create a new location
     def create_location(self, left: int, top: int):
-        new_left = clamp_position(new_left, MAP_WIDTH, LOCATION_WIDTH // 2 + STACK_CUSHION)
-        new_top = clamp_position(new_top, MAP_HEIGHT, LOCATION_HEIGHT.get("Small", 30) // 2 + STACK_CUSHION)
+        left = clamp_position(left, MAP_WIDTH, LOCATION_WIDTH // 2 + STACK_CUSHION)
+        top = clamp_position(top, MAP_HEIGHT, LOCATION_HEIGHT.get("Small", 30) // 2 + STACK_CUSHION)
         new_location = Location(left=left, top=top)
         self.locations[new_location.id] = new_location
 
     # Create a new label
     def create_label(self, left: int, top: int):
-        new_left = clamp_position(new_left, MAP_WIDTH, LABEL_WIDTH // 2 + STACK_CUSHION)
-        new_top = clamp_position(new_top, MAP_HEIGHT, LABEL_HEIGHT // 2 + STACK_CUSHION)
+        left = clamp_position(left, MAP_WIDTH, LABEL_WIDTH // 2 + STACK_CUSHION)
+        top = clamp_position(top, MAP_HEIGHT, LABEL_HEIGHT // 2 + STACK_CUSHION)
         new_label = Label(left=left, top=top)
         self.labels[new_label.id] = new_label
 
@@ -325,20 +325,7 @@ def LocationView(location: Location, show_location: callable, delete_location: c
 
     # Gets our menu options for the location
     def get_menu_options() -> list[ft.Control]:
-
-        def toggle_size_popover(e: ft.Event[ft.MenuItemButton]):
-            return
-            size_popover.open = not size_popover.open
-            size_popover.update()
-        
-
-        def close_popovers():
-            return
-            size_popover.open = False
-            
-            size_popover.update()
-            
-            
+  
         return [
             ft.Row([ft.Text(f"{location.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
             shad.MenuItem(
@@ -663,15 +650,25 @@ def MapView(map: Map, story: Story) -> ft.Container:
         border=ft.Border.all(2, ft.Colors.OUTLINE_VARIANT)
     )
 
+    label_ctrls = ft.use_memo(
+        lambda: [LabelView(label, map.delete_label) for label in map.labels.values()],
+        dependencies=map.labels
+    )
+
+    location_ctrls = ft.use_memo(
+        lambda: [LocationView(location, map.show_location, map.delete_location) for location in map.locations.values()],
+        dependencies=map.locations
+    )
+
     # Stack to hold our labels
     label_stack = ft.Stack(
-        [LabelView(label, map.delete_label) for label in map.labels.values()],
+        label_ctrls,
         width=MAP_WIDTH, height=MAP_HEIGHT,
     )
 
     # Stack to hold our locations
     location_stack = ft.Stack(
-        [LocationView(location, map.show_location, map.delete_location) for location in map.locations.values()], 
+        location_ctrls, 
         width=MAP_WIDTH,
         height=MAP_HEIGHT,
     )

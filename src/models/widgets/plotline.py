@@ -576,11 +576,11 @@ def PlotlineView(plotline: Plotline, story: Story):
 
     marker_ctrls = ft.use_memo(
         lambda: [MarkerView(marker, plotline.delete_marker) for marker in plotline.markers.values()],
-        dependencies=[plotline.markers]
+        dependencies=plotline.markers
     )
     plot_point_ctrls = ft.use_memo(
         lambda: [PlotPointView(plot_point, plotline.show_plot_point, plotline.delete_plot_point) for plot_point in plotline.plot_points.values()],
-        dependencies=[plotline.plot_points]
+        dependencies=plotline.plot_points
     )
 
     # Stacks to hold markers, plot points, and divisions text controls

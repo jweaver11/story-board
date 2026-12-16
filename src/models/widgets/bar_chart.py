@@ -362,7 +362,6 @@ def BarChartView(chart: BarChart, story: Story):
         ),
         # Divider before notes
         ft.Divider(),
-        
     ]
 
     sidebar_width, set_sidebar_width = ft.use_state(0)
