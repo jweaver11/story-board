@@ -6,8 +6,6 @@ from styles.tooltip import Tooltip
 def RelevantCharactersSearchBar(obj, story: Story) -> ft.Column:
     ''' Search bar for adding relevant characters to the plotline, or plot point'''
 
-    print("RelevantCharactersSearchBar")
-
     # Create a control for the relevant character in data, with a remove button
     def create_relevant_character_ctrl(char: str) -> ft.Row:
 

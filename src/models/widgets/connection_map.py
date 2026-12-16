@@ -125,7 +125,7 @@ def get_menu_items(set_view_mode: callable) -> list[ft.Control]:
     ]
 
 
-def get_icon_menu_items(connection_map: ConnectionMap, connection: Connection, toggle_notes: callable):
+def get_icon_menu_items(connection: Connection, toggle_notes: callable, remove_connection: callable):
 
     
     def get_icon_options():
@@ -175,7 +175,7 @@ def get_icon_menu_items(connection_map: ConnectionMap, connection: Connection, t
         shad.MenuItem(
             "Delete",
             leading=ft.Icon(ft.Icons.DELETE_OUTLINE_OUTLINED, ft.Colors.ERROR),
-            on_click=lambda: connection_map.remove_connection(connection),
+            on_click=lambda: remove_connection(connection),
         ),
     ]
        
@@ -323,9 +323,9 @@ def ConnectionEdge(connection_map: ConnectionMap, connection: Connection):
         )
     )
         
-# ConnectionIcon represents an interactive icon for a connection between two widgets in the ConnectionMap.
+# Icon represents an interactive icon for a connection between two widgets in the ConnectionMap.
 @ft.component
-def ConnectionIcon(connection_map: ConnectionMap, connection: Connection, start_position: tuple, end_position: tuple):    
+def ConnectionIcon(connection: Connection, start_position: tuple, end_position: tuple, remove_connection: callable):    
 
     print("ConnectionIcon") 
 
@@ -393,7 +393,7 @@ def ConnectionIcon(connection_map: ConnectionMap, connection: Connection, start_
                 ),
                 notes_popover
             ], spacing=0),
-            get_icon_menu_items(connection_map, connection, toggle_notes),
+            get_icon_menu_items(connection, toggle_notes, remove_connection),
             open_on_tap=True
         )
     )
@@ -742,6 +742,9 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
         return ctrls
 
     def build_icon_ctrls() -> list[ft.component]:
+
+        print("Building icon controls")
+
         ctrls = []
 
         # Go through connections as a
@@ -768,7 +771,10 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
             )
             ctrls.append(
                 ConnectionIcon(
-                    connection_map, connection, start_position, end_position,
+                    connection, 
+                    start_position, 
+                    end_position,
+                    remove_connection=lambda c: connection_map.connections.remove(c),
                     key=f"icon:{id(connection)}",  # pyright: ignore[reportCallIssue]
                 )
             )
@@ -789,9 +795,20 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
     icon_ctrls = ft.use_memo(
         lambda: build_icon_ctrls(),
-        dependencies=[connection_map.widgets.values(), connection_map.connections]
+        dependencies=connection_map.connections
     )
 
+    # Canvas to show the feedback line when creating a new conection
+    feedback_canvas = cv.Canvas(
+        expand=True,
+        shapes=[
+            cv.Line(
+                feedback_start_position[0], feedback_start_position[1], 
+                feedback_end_position[0], feedback_end_position[1], 
+                ft.Paint("#FFFFFF", stroke_width=3, style="stroke")
+            ) 
+        ] if feedback_start_position and feedback_end_position else None
+    )
 
     # Holds our widget nodes, icons, and edge canvases that draw the connections
     connections_stack = ft.Stack(
@@ -813,17 +830,7 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
             ft.Container(
                 expand=True, 
                 ignore_interactions=True,
-                content=cv.Canvas(
-                    expand=True,
-                    shapes=[
-                        cv.Line(
-                            feedback_start_position[0], feedback_start_position[1], 
-                            feedback_end_position[0], feedback_end_position[1], 
-                            ft.Paint("#FFFFFF", stroke_width=3, style="stroke")
-                        ) 
-                    ] if feedback_start_position and feedback_end_position else None
-                ), 
-                
+                content=feedback_canvas,
             )
         ]
     )
@@ -866,11 +873,9 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
         size_change_interval=50,
     )
 
-# TODO: Add feedback canvas on the stack normally, not in overlay
+# TODO: 
 # use memo for connections, icons, and nodes
 
-
-    
     
 # Upon first creation, alert users how to add widgets to the stack
 def did_mount(connection_map: ConnectionMap):
@@ -879,5 +884,3 @@ def did_mount(connection_map: ConnectionMap):
     if connection_map.has_shown_new_widget_toast == False:
         ft.context.page.show_dialog(shad.Toast("Drag widgets from the rail to add them to the map.", duration=ft.Duration(seconds=8)))
         connection_map.has_shown_new_widget_toast = True
-    return
-    

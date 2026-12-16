@@ -3,8 +3,6 @@ The map class for all maps inside our story
 Maps are widgets that have their own drawing canvas, background image, information display, and locations
 '''
 
-from models.mini_widgets.map_location import MapLocation, LOCATION_WIDTH, LOCATION_HEIGHT
-from styles.colors import colors
 from styles.text_styles import TextShadow
 from flet_color_pickers import ColorPicker
 import flet as ft
@@ -41,6 +39,12 @@ MAP_HEIGHT = 1000
 LABEL_WIDTH = 150
 LABEL_HEIGHT = 40
 LOCATION_WIDTH = 150
+LOCATION_HEIGHT = {
+    "Small": 30,
+    "Medium": 50,
+    "Large": 70,
+    "Beefy": 90
+}
 
 MINIMUM_SEGMENT_DISTANCE = 2
 MAX_SHAPES_BEFORE_CAPTURE = 50
@@ -102,7 +106,7 @@ class Map(Widget):
     visible_location: str = ""  # ID of the currently visible location in the sidebar
 
     labels: dict[Label] = field(default_factory=dict)
-    locations: dict[MapLocation] = field(default_factory=dict)
+    locations: dict[Location] = field(default_factory=dict)
 
     def __post_init__(self):
         self.labels = {
