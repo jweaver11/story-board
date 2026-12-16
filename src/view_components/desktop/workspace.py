@@ -27,27 +27,30 @@ from models.widgets.connection_map import ConnectionMapView
 from models.widgets.kanban import KanbanView
 from models.widgets.radar_chart import RadarChartView
 from models.widgets.plotline import PlotlineView
+from models.widgets.map import MapView
 
 # Return the appropriate view for a given widget based on its tag
 def get_widget_view(widget: Widget, story: Story):
     tag = widget.tag if widget else None
     match tag:
-        case "manuscript":
-            return ManuscriptView(widget)
-        case "note":
-            return NoteView(widget)
-        case "bar_chart":
-            return BarChartView(widget)
-        case "connection_map":
+        case 'manuscript':
+            return ManuscriptView(widget, story)
+        case 'note':
+            return NoteView(widget, story)
+        case 'bar_chart':
+            return BarChartView(widget, story)
+        case 'connection_map':
             return ConnectionMapView(widget, story)
-        case "kanban":
-            return KanbanView(widget)
-        case "radar_chart":
-            return RadarChartView(widget)
+        case 'kanban':
+            return KanbanView(widget, story)
+        case 'radar_chart':
+            return RadarChartView(widget, story)
         case 'plotline':
             return PlotlineView(widget, story) 
+        case 'map':
+            return MapView(widget, story)
         case _:
-            return TemplateView(widget)
+            return TemplateView(widget, story)
       
 
 # Placeholder tab control for when there are no widgets in the workspace

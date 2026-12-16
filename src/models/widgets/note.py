@@ -1,6 +1,7 @@
 ''' Class for the Notes widget. Displays as its own tab for easy access to pinning '''
 
 import flet as ft
+from models.views.story import Story
 from models.widget import Widget, WidgetView
 import asyncio
 import flet_shadcn_ui as shad
@@ -155,7 +156,7 @@ def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
 
 
 @ft.component
-def NoteView(note: Note):
+def NoteView(note: Note, story: Story):
     ''' Reloads/Rebuilds our widget based on current data '''
 
     # Create the new card and scroll to it

@@ -219,7 +219,7 @@ def DatasetView(dataset: Dataset) -> fch.RadarDataSet:
 
 # The masterview for the radar charts
 @ft.component
-def RadarChartView(radar_chart: RadarChart):
+def RadarChartView(radar_chart: RadarChart, story: Story):
 
     print("RadarChartView")
     
@@ -378,7 +378,7 @@ def RadarChartView(radar_chart: RadarChart):
                     dataset_keys,
                     chart,
                 ], expand=3, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
-                Sidebar(radar_chart, sidebar_width, sidebar_header_ctrls, sidebar_body_ctrls)
+                Sidebar(radar_chart, story, sidebar_width, sidebar_header_ctrls, sidebar_body_ctrls)
             ]
         ),
         padding=0,

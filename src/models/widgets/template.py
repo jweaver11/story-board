@@ -465,7 +465,7 @@ def change_tab(template: Template, e: ft.Event[ft.Control]):
 
 
 @ft.component
-def TemplateView(template: Template):
+def TemplateView(template: Template, story: Story):
 
     print("TemplateView")
 

@@ -235,7 +235,7 @@ def ChartGroup(chart: BarChart, idx: int, group_data: dict) -> fch.BarChartGroup
 
 
 @ft.component
-def BarChartView(chart: BarChart):
+def BarChartView(chart: BarChart, story: Story):
     ''' Main view for the bar chart widget'''
 
     print("BarChartView")
@@ -376,7 +376,7 @@ def BarChartView(chart: BarChart):
             vertical_alignment=ft.CrossAxisAlignment.CENTER,
             controls=[
                 ft.Container(chart_ctrl, expand=3, padding=ft.Padding.only(bottom=20, left=20)),
-                Sidebar(chart, sidebar_width, header_ctrls, body_ctrls), 
+                Sidebar(chart, story, sidebar_width, header_ctrls, body_ctrls), 
             ], 
         ),
         on_size_change=lambda e: set_sidebar_width(e.width/4),

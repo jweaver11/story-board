@@ -134,6 +134,7 @@ def ToggleSidebarButton(widget: Widget):
 @ft.component
 def Sidebar(
     widget: Widget, 
+    story: Story,
     width: int=None, 
 
     # Widgets can pass in additional controls added to the header or body
@@ -147,13 +148,6 @@ def Sidebar(
 ):
 
     print("Sidebar")
-
-
-    #async def rename(e=None):
-        #await story.rename_widget(widget.id, edit_title_tf_ref.current.value)
-
-    
-    #edit_title_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
     
     # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
     sidebar_header = ft.Row(
@@ -161,38 +155,25 @@ def Sidebar(
         controls=[
             SidebarTitleTextField(
                 value=widget.title,
-                on_blur=lambda e: widget.__setattr__('title', e.control.value), 
-                #ref=edit_title_tf_ref,
-                #disabled=True
+                on_blur=lambda e: story.rename_widget(widget.id, e.control.value),
             ),
-            #ft.Text(
-                #value=widget.title,
-                ##style=ft.TextStyle(weight=ft.FontWeight.W_600, size=24),
-                #expand=True,
-                #overflow=ft.TextOverflow.ELLIPSIS
-            #),
             *header_ctrls
         ]
     )
 
-
     # Footer in the sidebar to hold the description textfield and any other controls that need to be at the bottom of the sidebar
     sidebar_footer = ft.Row([Description(widget)])
 
-    sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
-
     # Where we build the different content in each sidebar
+    sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
     sidebar_body = ft.Column([*body_ctrls, NotesColumn(widget, sidebar_column_ref)], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
-
-    #ft.on_mounted(set_sidebar_size)
-    
 
     # Container on right side of widgets to hold mini widgets or sidebar info
     return ft.Row(
         spacing=0,
         tight=True,
         controls=[
-            ToggleSidebarButton(widget),
+            ToggleSidebarButton(widget),    # Button to toggle show/hide the sidebar
             ft.Container(
                 padding=ft.Padding.all(10),
                 shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE), 

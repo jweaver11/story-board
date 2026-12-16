@@ -220,7 +220,7 @@ class Manuscript(Widget):
 
         
 @ft.component
-def ManuscriptView(manuscript: Manuscript) -> WidgetView:
+def ManuscriptView(manuscript: Manuscript, story: Story) -> WidgetView:
 
     # Get the word count of the manuscript
     def get_word_count() -> str:
@@ -299,7 +299,7 @@ def ManuscriptView(manuscript: Manuscript) -> WidgetView:
                     expand=True, 
                     padding=ft.Padding.symmetric(horizontal=MANUSCRIPT_HORIZONTAL_MARGIN / 2, vertical=MANUSCRIPT_VERTICAL_MARGIN / 2)
                 ),
-                Sidebar(manuscript, sidebar_width), 
+                Sidebar(manuscript, story, sidebar_width), 
             ], spacing=0, expand=True, vertical_alignment=ft.CrossAxisAlignment.CENTER),
         ], spacing=0, expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER),
         padding=0,

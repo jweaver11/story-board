@@ -1,19 +1,13 @@
-'''
-Our plotline object that stores plot points, arcs, and time skips.
-These objects is displayed in the plotlines widget, and store our mini widgets plot points, arcs, and time skips.
-'''
+''' Our plotline object that stores our plot points and markers '''
 
-import json
-import os
+
 import flet as ft
 from models.views.story import Story
 from models.widget import Widget, WidgetView, Sidebar, Description
 import flet.canvas as cv
-import asyncio 
 import uuid
 from contexts.constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT, ICON_SIZES
-from styles.colors import colors
-from styles.text_fields import TextField, SingleLineTextField, SidebarTitleTextField
+from styles.text_fields import SidebarTitleTextField
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 from dataclasses import dataclass, field
@@ -21,6 +15,7 @@ from styles.popovers import ColorPopover, IconPopover
 from styles.search_bar import RelevantCharactersSearchBar
 from styles.icons import all_icons, plot_point_icons
 from styles.sidebar_notes import NotesColumn
+from utils.clamp import clamp_position
 
 # Class for markers on the plotline
 @ft.observable
@@ -134,6 +129,7 @@ class Plotline(Widget):
 
     # Create a new plot point on the plotline
     def create_plot_point(self, left: int):
+        left = clamp_position(left, PLOTLINE_WIDTH, PLOTLINE_PADDING)
 
         # Create the new sidebar
         new_plot_point = PlotPoint(left=left)
@@ -145,6 +141,7 @@ class Plotline(Widget):
 
     # Creates a marker in data and a control on the event stack. Has no info for sidebar
     def create_marker(self, left: int):
+        left = clamp_position(left, PLOTLINE_WIDTH, PLOTLINE_PADDING)
         new_marker = Marker(left=left)
         self.markers[new_marker.id] = new_marker
 
@@ -202,11 +199,7 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
     def move_marker(e: ft.DragUpdateEvent):
         # Calculate  new value
         new_left = left + e.local_delta.x
-        # Clamp new value
-        if new_left < PLOTLINE_PADDING:       
-            new_left = PLOTLINE_PADDING
-        elif new_left > PLOTLINE_WIDTH - PLOTLINE_PADDING: 
-            new_left = PLOTLINE_WIDTH - PLOTLINE_PADDING
+        new_left = clamp_position(new_left, PLOTLINE_WIDTH, PLOTLINE_PADDING)
         # Set the new value
         set_left(new_left)
 
@@ -339,14 +332,10 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable, delete_plot_
     def move_plot_point(e: ft.DragUpdateEvent):
         ''' Changes our x position on the slider, and saves it to our data dictionary, but not to our file yet '''
 
-        # Calculate new left and clamp. Apply updates
+        # Calculate new position
         new_left = left + e.local_delta.x
+        new_left = clamp_position(new_left, PLOTLINE_WIDTH, PLOTLINE_PADDING)
 
-        # Clamp position within the plotline boundaries
-        if new_left < PLOTLINE_PADDING:       
-            new_left = PLOTLINE_PADDING
-        elif new_left > PLOTLINE_WIDTH - PLOTLINE_PADDING: 
-            new_left = PLOTLINE_WIDTH - PLOTLINE_PADDING
         set_left(new_left)
 
     def start_drag(e=None):
@@ -440,7 +429,7 @@ def PlotlineView(plotline: Plotline, story: Story):
     print("PlotlineView")
 
     # Returns the menu options for creating new events or interacting with the plotline
-    def get_new_event_menu_options(plotline: Plotline, show_info: callable) -> list[ft.Control]:        
+    def get_new_event_menu_options() -> list[ft.Control]:        
 
         return [
             ft.Row([ft.Text(f"{plotline.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
@@ -462,7 +451,7 @@ def PlotlineView(plotline: Plotline, story: Story):
             shad.MenuItem(
                 "Show Info",
                 leading=ft.Icon(ft.Icons.INFO_OUTLINE, ft.Colors.PRIMARY, size=20),
-                on_click=lambda: show_info(),
+                on_click=lambda: show_plotline_info(),
                 close_on_click=True,
                 tooltip="Show this map's info in the sidebar"
             ),
@@ -576,14 +565,14 @@ def PlotlineView(plotline: Plotline, story: Story):
         on_enter=lambda: set_highlight_plotline(True),
         on_exit=lambda: set_highlight_plotline(False),
         on_hover=set_position,
-        on_tap=show_plotline_info,
+        #on_tap=show_plotline_info,
         hover_interval=20,
         margin=ft.Margin.symmetric(horizontal=PLOTLINE_PADDING),
         width=PLOTLINE_WIDTH,
         height=PLOTLINE_PADDING,
         mouse_cursor=ft.MouseCursor.CLICK,
         content=shad.ContextMenu(
-            items=get_new_event_menu_options(plotline, show_plotline_info),
+            items=get_new_event_menu_options(),
             open_on_tap=True, 
             expand=True,
             content=ft.Container(
@@ -613,15 +602,6 @@ def PlotlineView(plotline: Plotline, story: Story):
         height=PLOTLINE_HEIGHT,
         shapes=draw_plotline_canvas()
     )
-    
-    # Add plot points last
-    #for plot_point_data in plot_points_data_list:    
-        #plot_point_stack.controls.append(PlotPoint(plotline, plot_point_data))
-
-    #sidebar_body_ctrls = ft.use_memo(
-        #lambda: RelevantCharactersSearchBar(plotline, story.get_widget_by_id),
-        #dependencies=[plotline]
-    #)
 
     # Lazy build our sidebar controls if we are showing a plot point in the sidebar or not
     sidebar_body_ctrls = [RelevantCharactersSearchBar(plotline, story)] if not plotline.visible_plot_point else []  # Normal plotline sidebar
@@ -723,6 +703,7 @@ def PlotlineView(plotline: Plotline, story: Story):
             iv,
             Sidebar(
                 plotline, 
+                story,
                 sidebar_width, 
                 body_ctrls=sidebar_body_ctrls,
                 header=header,

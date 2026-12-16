@@ -246,7 +246,7 @@ def BoardView(idx: int, board: Board, delete_board: callable):
     )
 
 @ft.component
-def KanbanView(kanban: Kanban):
+def KanbanView(kanban: Kanban, story: Story):
 
     async def add_board(e=None):
         kanban.add_board()
