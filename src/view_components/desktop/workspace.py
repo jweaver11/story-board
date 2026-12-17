@@ -137,6 +137,7 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
     # Sets our new selected index when we change tabs and updates the tab bar indicator color to match the new selected tab
     async def tab_change(e: ft.Event):
         ''' Set our new '''
+        await asyncio.sleep(0.1)    # Wait for animation to finish before setting data to new tab
         story.workspace_selected_index = int(e.data)
 
     # Sanitize the widgets if deleted, renamed, stale files
@@ -158,7 +159,7 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         
     # Build at tab bar with tabs for each widget
     active_widget = workspace_widgets[selected_idx] if workspace_widgets and len(workspace_widgets) > selected_idx else None
-    tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, hide_widget)
+    tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, hide_widget, key=f"{story.id}:workspace_tab_bar")
 
     widget_views = ft.use_memo(
         #lambda: build_views_list(workspace_widgets, story),    # More performative builds

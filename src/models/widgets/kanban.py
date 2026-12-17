@@ -56,7 +56,7 @@ class Board:
 class Kanban(Widget):
 
     tag: str = "kanban"
-    boards: list[Board] = field(default_factory=lambda: [Board()])
+    boards: list[Board] = field(default_factory=lambda: [Board(title="To Do"), Board(title="In Progress"), Board(title="Done")])
 
     # Load our board data into card objects
     def __post_init__(self):
@@ -116,7 +116,7 @@ def CardView(card: Card, idx: int, delete_card: callable):
     )
     card_control = ft.Container(
         ft.Row(
-            spacing=0,
+            spacing=4,
             expand=True,
             controls=[
                 ft.GestureDetector(
@@ -138,8 +138,8 @@ def CardView(card: Card, idx: int, delete_card: callable):
             ]
         ),
         bgcolor=CARD_BG_COLOR,
-        border_radius=8, 
-        margin=ft.Margin.symmetric(vertical=5, horizontal=0),
+        border_radius=6, 
+        margin=ft.Margin.symmetric(vertical=3, horizontal=0),
     )
     return card_control
 
@@ -163,31 +163,34 @@ def BoardHeader(idx: int, board: Board, delete_board: callable) -> ft.Control:
     header_tf = ft.TextField(
         value=board.title, hint_text="Column title", expand=True,
         dense=True, capitalization=ft.TextCapitalization.WORDS,
-        text_style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16),
-        border=textfield_border(ft.Colors.OUTLINE_VARIANT, board.color),
+        text_style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16, color=ft.Colors.ON_SURFACE_VARIANT),
+        border=textfield_border(ft.Colors.TRANSPARENT, board.color),
         on_blur=lambda e: board.__setattr__('title', e.control.value),
         multiline=True,
         content_padding=ft.Padding.symmetric(horizontal=8, vertical=10),
         cursor_color=board.color,
-        suffix_icon=menu
+        suffix_icon=menu,
+        margin=ft.Margin.symmetric(horizontal=8)
     )
     return ft.Container(
         ft.Row([
             header_tf,
         ],),
         border_radius=8,
+        margin=ft.Margin.only(top=4),
     )
 
 @ft.component
 def BoardView(idx: int, board: Board, delete_board: callable):
-    board_key = ft.use_ref(lambda: str(uuid.uuid4()))
+
+    print("BoardView")
 
     # Adds a card with scrolling to bottom
     async def add_card(e=None):
         board.add_card()
         yield
         await asyncio.sleep(0.05)
-        await card_list_column_ref.current.scroll_to(-1, duration=200)
+        await card_list_ref.current.scroll_to(-1, duration=200)
 
     is_mac = ft.context.page.platform.is_apple()
     
@@ -199,23 +202,26 @@ def BoardView(idx: int, board: Board, delete_board: callable):
         dependencies=[board.cards]
     )
 
+    card_list_ref = ft.use_ref(ft.Ref(ft.ReorderableListView()))
     card_list = ft.ReorderableListView(
         controls=[*card_ctrls],
         footer=shad.Button(
             ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, board.color), 
             bgcolor=CARD_BG_COLOR, hover_bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, 
             on_click=add_card, size=shad.ButtonSize.SM,
-            margin=ft.Margin.only(top=5),
+            margin=ft.Margin.only(top=3),
         ),
         show_default_drag_handles=False,
         on_reorder=board.reorder_card,
-        margin=ft.Margin.only(left=8, right=8, top=8, bottom=8),
+        margin=ft.Margin.only(left=8, right=8, top=4, bottom=8),
         expand=True,
+        ref=card_list_ref,
+        #scroll=None
     )
+
+    #card_list.scroll
     
     header_control = BoardHeader(idx, board, delete_board)
-
-    card_list_column_ref = ft.use_ref(ft.Ref(ft.Column()))
     
     board_control = ft.Column(
         spacing=0, 
@@ -224,7 +230,7 @@ def BoardView(idx: int, board: Board, delete_board: callable):
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             header_control, 
-            ft.Column([card_list], expand=True, scroll=ft.ScrollMode.HIDDEN, tight=True, ref=card_list_column_ref),
+            card_list,
             ft.GestureDetector(
                 ft.ReorderableDragHandle(
                     ft.Icon(ft.Icons.DRAG_INDICATOR, board.color, rotate=math.pi / 2), 
@@ -248,13 +254,13 @@ def BoardView(idx: int, board: Board, delete_board: callable):
 @ft.component
 def KanbanView(kanban: Kanban, story: Story):
 
+    print("KanbanView")
+
     async def add_board(e=None):
         kanban.add_board()
         yield
         await asyncio.sleep(0.05)
         await board_row_ref.current.scroll_to(offset=-1, duration=200)
-
-    print("KanbanView")
 
     board_ctrls = [
         BoardView(idx, board, kanban.delete_board, key=id(board)) 
