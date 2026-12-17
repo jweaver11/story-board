@@ -81,7 +81,6 @@ class Settings:
             'show_division_labels': True,  # Whether to show each divisions label or not
             'starting_division_count': 9,    # Default number of divisions for new plotlines
             'plot_point_color': "white",   # Default color for new plot points
-            'export_file_type': ".json"   # Default export file type for plotlines
         },
         'canvas_board': {
             'color': "primary",
@@ -92,7 +91,6 @@ class Settings:
             'background_image_type': "default",   # Type of background image, can be default, custom, etc.
             'background_color': None,
             'background_image': "map_bg_fantasy_dark.png",   # Default background image for new maps
-            'export_file_type': ".json"   # Default export file type for maps
         },
         'world': {
             'color': "primary"
@@ -104,7 +102,6 @@ class Settings:
             'color': "primary",
             'node_color': "white",
             'view_mode': "curved",   # If the plot chart is in spider web view or not
-            'export_file_type': ".json"   # Default export file type for plotlines
         },
         'comic_preview': {
             'color': "primary",
@@ -130,7 +127,6 @@ class Settings:
         'connection_map': {
             'color': "primary",
             'view_mode': "curved",   # If the connection map is in straight, zigzag, or curved view
-            'export_file_type': ".json"   # Default export file type for plotlines
         },
         'web_view': {
             'color': "primary",

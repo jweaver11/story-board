@@ -420,12 +420,6 @@ def WidgetNodeView(
     ref_widget: Widget,     # The widget this node represents
     node: WidgetNode,
 
-    # State 
-    source: str, 
-    target: str, 
-    set_source: callable, 
-    set_target: callable,
-
     # Feedback for creating new connections
     set_feedback_start_position: callable,
     set_feedback_end_position: callable,
@@ -720,11 +714,6 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
                 WidgetNodeView(
                     ref_widget, 
                     node,
-                   
-                    source, 
-                    target,
-                    set_source,
-                    set_target,
                     
                     set_feedback_start_position,
                     set_feedback_end_position,
@@ -776,8 +765,6 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
         
     # State tracking
-    source, set_source = ft.use_state(None)   # Source widget id for establishing new connection
-    target, set_target = ft.use_state(None)   # Target widget id for establishing new connection
     feedback_start_position, set_feedback_start_position = ft.use_state(None)   # Feedback when creating a new connection
     feedback_end_position, set_feedback_end_position = ft.use_state(None)   # Feedback when creating a new connection
 
@@ -869,3 +856,13 @@ def did_mount(connection_map: ConnectionMap):
     if connection_map.has_shown_new_widget_toast == False:
         ft.context.page.show_dialog(shad.Toast("Drag widgets from the rail to add them to the map.", duration=ft.Duration(seconds=8)))
         connection_map.has_shown_new_widget_toast = True
+
+
+source: str = None
+target: str = None
+def set_source(node_id: str):
+    global source
+    source = node_id
+def set_target(node_id: str):
+    global target
+    target = node_id

@@ -59,6 +59,7 @@ class PlotChart(Widget):
 
     tag: str = "plot_chart"
     view_mode: str = "curved"
+    node_color: str = "white"
 
     # List of all nodes in the plot chart
     nodes: dict[str, Node] = field(default_factory=dict)
@@ -99,7 +100,6 @@ class PlotChart(Widget):
     def create_edge(self, source: str, target: str):
         new_edge = Edge(source=source, target=target)
         self.edges.append(new_edge)
-        print("Created edge")
 
     def delete_node(self, node_id: str):
         if node_id in self.nodes:
@@ -109,7 +109,6 @@ class PlotChart(Widget):
     def delete_edge(self, edge: Edge):
         if edge in self.edges:
             self.edges.remove(edge)
-            print("Deleted Edge")
 
     def sever_edges(self, node_id: str):
         for edge in self.edges[:]:
@@ -143,6 +142,8 @@ def node_menu_items(label: str, id: str, sever_edges: callable, delete_node: cal
 # Produces a canvas to draw our connection on the stack
 @ft.component
 def EdgeView(source_node: Node, target_node: Node, view_mode: str) -> ft.Container:
+
+    print("EdgeView")
         
     # Draws our connection between our two widgetacter Nodes based on position
     def draw_connection():
@@ -287,12 +288,6 @@ def NodeConnector(
     node: Node,
     side: str,
 
-    # State
-    source: str,
-    target: str,
-    set_source: callable,
-    set_target: callable,
-
     # State feedbacks that reflect the UI
     set_feedback_start_position: callable,
     set_feedback_end_position: callable,
@@ -313,17 +308,14 @@ def NodeConnector(
         
         # If its an incomplete edge (we didn't end on another node), reset and exit
         if not source or not target:
-            print("source", source, "target", target)
             set_source(None)
             set_target(None)
-            print("Incomplete edge, resetting")
             return  
         
         # Don't allow connections to self
         if source == target:    
             set_source(None)
             set_target(None)
-            print("Cannot connect node to itself")
             return  
 
         # Check if an edge already exists between the source and target nodes. If it does, remove it
@@ -338,25 +330,11 @@ def NodeConnector(
         create_edge(source, target)
         set_source(None)
         set_target(None)
-
-    # Set our highlighting, and us as the target if there is a source
-    def handle_enter_connector(e=None):      
-        print("Entered connector")  
-        if source:   
-            print("Setting target to", node.id)
-            set_target(node.id)
-        set_highlighting(True)
-
-    # Stop highlighting and clear the target
-    def handle_exit_connector(e=None):
-        set_target(None)
-        print("Setting target to None")
-        set_highlighting(False)
+    
 
     # Set our source to this node and set the feedback points
     def start_new_edge(e=None):
         set_source(node.id)
-        print("Setting source to", node.id)
         fsp.current = (node.left + (FEEDBACK_OFFSET_X if side == "right" else -FEEDBACK_OFFSET_X), node.top)
         fep.current = (node.left + (FEEDBACK_OFFSET_X if side == "right" else -FEEDBACK_OFFSET_X), node.top)
         set_feedback_start_position((fsp.current[0], fsp.current[1]))
@@ -386,8 +364,8 @@ def NodeConnector(
             shadow=ft.BoxShadow(10, 20, ft.Colors.with_opacity(0.25, ft.Colors.WHITE)) if highlighting else None
         ), 
         mouse_cursor=ft.MouseCursor.PRECISE,
-        on_enter=handle_enter_connector,  
-        on_exit=handle_exit_connector, 
+        on_enter=lambda: set_highlighting(True),  
+        on_exit=lambda: set_highlighting(False), 
         on_pan_start=start_new_edge,   
         on_pan_update=_update_line,   
         on_pan_end=create_new_edge,  
@@ -401,12 +379,6 @@ def NodeConnector(
 def NodeView(
     node: Node, 
     
-    # State
-    source: str,
-    target: str,
-    set_source: callable,
-    set_target: callable,
-
     # Feedback for creating new edges
     set_feedback_start_position: callable,
     set_feedback_end_position: callable,
@@ -420,7 +392,7 @@ def NodeView(
 
 ) -> ft.Stack:
 
-    #print("NodeView")
+    print("NodeView")
 
     # Moves the node on the stack and updates the drawing that connects the edges
     def move_node(e: ft.DragUpdateEvent):
@@ -441,19 +413,14 @@ def NodeView(
 
     def handle_enter_node(e=None):
         ''' Highlight the node when mouse enters it and set it correctly '''
-        print("Entered node")
-        print("Source:", source)
-        print("Target:", target)
         if source:
             set_target(node.id)
-            print("Setting target to", node.id)
         set_highlighting(True)
 
     def handle_exit_node(e=None):
         ''' Remove the highlight from the node when mouse exits it, and unmark us as a target '''
-        if target == node.id:
-            set_target(None)
-            print("Setting target to None")
+        #if target == node.id:
+        set_target(None)
         set_highlighting(False)
                 
     # State
@@ -530,10 +497,7 @@ def NodeView(
                     NodeConnector(
                         node, 
                         "left",
-                        source, 
-                        target, 
-                        set_source, 
-                        set_target, 
+                        
                         set_feedback_start_position, 
                         set_feedback_end_position, 
                         get_edges,
@@ -543,10 +507,7 @@ def NodeView(
                     NodeConnector(
                         node, 
                         "right",
-                        source, 
-                        target, 
-                        set_source, 
-                        set_target, 
+                        
                         set_feedback_start_position, 
                         set_feedback_end_position, 
                         get_edges,
@@ -561,7 +522,7 @@ def NodeView(
 @ft.component
 def PlotChartView(plot_chart: PlotChart, story: Story):
 
-    #print("PlotChartView")
+    print("PlotChartView")
 
     def get_new_node_menu_options() -> list[ft.Control]:
         return [
@@ -596,8 +557,8 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
 
     # State
     new_item_position = ft.use_ref(None)
-    source, set_source = ft.use_state(None)   # Source widget id for establishing new connection
-    target, set_target = ft.use_state(None)   # Target widget id for establishing new connection
+    #source, set_source = ft.use_state(None)   # Source widget id for establishing new connection
+    #target, set_target = ft.use_state(None)   # Target widget id for establishing new connection
     feedback_start_position, set_feedback_start_position = ft.use_state(None)   # Feedback when creating a new connection
     feedback_end_position, set_feedback_end_position = ft.use_state(None)   # Feedback when creating a new connection
 
@@ -605,10 +566,7 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
         lambda: [
             NodeView(
                 node, 
-                source, 
-                target, 
-                set_source, 
-                set_target,
+                
                 set_feedback_start_position,
                 set_feedback_end_position,
                 plot_chart.sever_edges,
@@ -618,7 +576,7 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
                 plot_chart.delete_edge,
             ) for node in plot_chart.nodes.values()
         ],
-        dependencies=plot_chart.nodes
+        dependencies=[plot_chart.nodes]
     )
 
     edge_ctrls = ft.use_memo(
@@ -629,7 +587,7 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
                 plot_chart.view_mode
             ) for edge in plot_chart.edges
         ],
-        dependencies=(plot_chart.edges, plot_chart.view_mode)
+        dependencies=[plot_chart.edges, plot_chart.view_mode]
     )
 
     # Stack that holdes our nodes and edges
@@ -721,3 +679,13 @@ def did_mount(plot_chart: PlotChart):
     if plot_chart.has_shown_new_widget_toast == False:
         ft.context.page.show_dialog(shad.Toast("Right click the plot chart background to add new events.", duration=ft.Duration(seconds=8)))
         plot_chart.has_shown_new_widget_toast = True
+
+
+source: str = None
+target: str = None
+def set_source(node_id: str):
+    global source
+    source = node_id
+def set_target(node_id: str):
+    global target
+    target = node_id
