@@ -73,11 +73,13 @@ def get_card_options(note: Note, idx: int, card: Card) -> list[ft.Control]:
         shad.MenuItem(
             leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20, rotate=math.pi),
             content="Move Left",
+            disabled=idx == 0,
             on_click=lambda: note.move_card(idx, -1),
         ),
         shad.MenuItem(
             leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20),
             content="Move Right",
+            disabled=idx >= len(note.cards) - 1,
             on_click=lambda: note.move_card(idx, 1),
         ),
         shad.MenuItem(
@@ -85,7 +87,6 @@ def get_card_options(note: Note, idx: int, card: Card) -> list[ft.Control]:
             content="Mark Done" if card.strikethrough == False else "Mark Undone",
             on_click=lambda: card.__setattr__('strikethrough', not card.strikethrough),
         ),
-        
         shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
         shad.MenuItem(
             leading=ft.Icon(ft.Icons.DELETE_OUTLINE_OUTLINED, size=20, color=ft.Colors.ERROR),
