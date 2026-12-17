@@ -98,8 +98,6 @@ def get_card_options(note: Note, idx: int, card: Card) -> list[ft.Control]:
 @ft.component
 def CardView(idx: int, card: Card, note: Note) -> ft.Card:
 
-    print("CardView")
-
     # Memoize the menu items for the card to avoid unnecessary recalculations
     menu_items = ft.use_memo(lambda: get_card_options(note, idx, card), [idx, card, card.color, card.strikethrough])
 
@@ -144,7 +142,6 @@ def CardView(idx: int, card: Card, note: Note) -> ft.Card:
         on_blur=lambda e: card.__setattr__('body', e.control.value), 
     )  
 
-
     card_ctrl = ft.Card(
         ft.Container(
             ft.Column([
@@ -167,8 +164,6 @@ def CardView(idx: int, card: Card, note: Note) -> ft.Card:
 @ft.component
 def NoteView(note: Note, story: Story):
     ''' Reloads/Rebuilds our widget based on current data '''
-
-    print("NoteView")
 
     # Create the new card and scroll to it
     async def handle_create_card(e=None):
