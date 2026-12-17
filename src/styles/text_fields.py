@@ -69,6 +69,7 @@ class NoLabelTextField(TextField):
         self.content_padding=kwargs.get('content_padding', ft.Padding.all(0))
         self.capitalization=ft.TextCapitalization.SENTENCES
         self.bgcolor=kwargs.get('bgcolor', ft.Colors.SURFACE_CONTAINER_HIGHEST)
+        self.weight=kwargs.get('weight', ft.FontWeight.W_500)
         
 # Underlined Text Fields
 @ft.control
@@ -99,7 +100,7 @@ class SmallTextField(TextField):
 
         self.label_style = ft.TextStyle(weight=ft.FontWeight.W_500, size=12)
         self.content_padding=ft.Padding.all(4)
-        self.text_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT, size=12)
+        self.text_style=ft.TextStyle(color=ft.Colors.ON_SURFACE_VARIANT, size=12, weight=ft.FontWeight.W_500)
         self.capitalization=ft.TextCapitalization.SENTENCES
         self.multiline=True
         self.text_align=ft.TextAlign.CENTER

@@ -430,19 +430,19 @@ def NodeView(
     is_dragging, set_is_dragging = ft.use_state(False)
     is_mac = ft.context.page.platform.is_apple()
 
-    # Text field for editing the node's description
-    description_ctrl = SmallTextField(
-        node.description,
-        on_change=lambda e: node.__setattr__('description', e.control.value),
-        expand=True
-    )
-
     # Label of the node
     label_tf = NoLabelTextField(
         value=node.label,
         on_blur=lambda e: node.__setattr__('label', e.control.value),
         text_align=ft.TextAlign.CENTER,
         margin=ft.Margin.only(top=12),
+    )
+
+    # Text field for editing the node's description
+    description_ctrl = SmallTextField(
+        node.description,
+        on_change=lambda e: node.__setattr__('description', e.control.value),
+        expand=True
     )
 
     # Container to highlight and style when hovering this node
@@ -456,7 +456,7 @@ def NodeView(
         right=CONNECTOR_WIDTH / 2, 
         top=0, 
         bottom=0,
-        shadow=STACK_ITEM_HIGHLIGHT_SHADOW(ft.Colors.with_opacity(0.25, ft.Colors.WHITE), 0) if highlighting or is_dragging else None,
+        shadow=STACK_ITEM_UNHIGHLIGHT_SHADOW(ft.Colors.with_opacity(0.1, ft.Colors.WHITE)) if highlighting or is_dragging else None,
         content=ft.Column([
             label_tf,      # Title text field
             ft.Divider(ft.Colors.SURFACE_CONTAINER_LOW, 2),     # Divider between title and description
@@ -557,8 +557,6 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
 
     # State
     new_item_position = ft.use_ref(None)
-    #source, set_source = ft.use_state(None)   # Source widget id for establishing new connection
-    #target, set_target = ft.use_state(None)   # Target widget id for establishing new connection
     feedback_start_position, set_feedback_start_position = ft.use_state(None)   # Feedback when creating a new connection
     feedback_end_position, set_feedback_end_position = ft.use_state(None)   # Feedback when creating a new connection
 
