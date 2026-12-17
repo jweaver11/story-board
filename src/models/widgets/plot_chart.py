@@ -103,8 +103,8 @@ class PlotChart(Widget):
 
     def delete_node(self, node_id: str):
         if node_id in self.nodes:
-            del self.nodes[node_id]
             self.sever_edges(node_id)
+            del self.nodes[node_id]
 
     def delete_edge(self, edge: Edge):
         if edge in self.edges:
@@ -574,6 +574,7 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
                 plot_chart.get_edges,
                 plot_chart.create_edge,
                 plot_chart.delete_edge,
+                key=node.id,
             ) for node in plot_chart.nodes.values()
         ],
         dependencies=[plot_chart.nodes]
