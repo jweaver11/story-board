@@ -147,7 +147,7 @@ def Sidebar(
     footer: ft.Control=None,
 ):
 
-    print("Sidebar")
+    #print("Sidebar")
     
     # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
     sidebar_header = ft.Row(
