@@ -558,10 +558,6 @@ class Story:
 
         self.widgets = widgets  # Apply them all at once so we don't reload like crazy
 
-    
-
-    
-
     def widget_builder(self, tag: str) -> callable:
         from models.widgets.manuscript import Manuscript
         from models.widgets.note import Note
@@ -615,7 +611,7 @@ class Story:
                 return Template
         
     # Called to create a new widget based on tag (document, note, character, etc)
-    async def create_widget(self, title: str, tag: str, directory_path: str=None, color: str="primary", update: bool=True) -> ft.Control:
+    async def create_widget(self, title: str, tag: str, directory_path: str=None, update: bool=True, **kwargs) -> ft.Control:
         ''' Creates our new widget based on the tag passed in and directory_path passed in'''
         from utils.check_unique import check_widget_unique
 
@@ -626,11 +622,6 @@ class Story:
         if not check_widget_unique(self, title, None, tag, directory_path):
             ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
             return
-        
-        # Special widgets that need specific handling before creation
-        #match tag:
-            #case "canvas" | "map":
-                #data = {'canvas_data': data} if data is not None else None
 
         title = sanitize(title)
         if not title:
@@ -642,7 +633,8 @@ class Story:
             title=title, 
             directory_path=directory_path, 
             tag=tag,
-            color=color,
+            **kwargs
+            #color=color,
         )
 
         if not widget:
