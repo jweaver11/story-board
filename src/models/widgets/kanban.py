@@ -42,11 +42,11 @@ class Board:
         self.cards.pop(idx)
 
     def reorder_card(self, e: ft.OnReorderEvent):
-        old_index = e.old_index
-        new_index = e.new_index
-        if old_index == new_index:
+        if e.old_index == e.new_index:
             return
-        self.cards.insert(new_index, self.cards.pop(old_index))
+        cards = list(self.cards)
+        cards.insert(e.new_index, cards.pop(e.old_index))
+        self.cards[:] = cards
 
     def set_color(self, color: str):
         self.color = color
@@ -74,8 +74,10 @@ class Kanban(Widget):
     def reorder_board(self, e: ft.OnReorderEvent):
         if e.old_index == e.new_index:
             return
-        self.boards.insert(e.new_index, self.boards.pop(e.old_index))
-
+        boards = list(self.boards)
+        boards.insert(e.new_index, boards.pop(e.old_index))
+        self.boards[:] = boards
+        
 @ft.component
 def CardView(card: Card, idx: int, delete_card: callable):
 
@@ -136,7 +138,6 @@ def CardView(card: Card, idx: int, delete_card: callable):
             ]
         ),
         bgcolor=CARD_BG_COLOR,
-        key=card_key.current,
         border_radius=8, 
         margin=ft.Margin.symmetric(vertical=5, horizontal=0),
     )
@@ -192,10 +193,10 @@ def BoardView(idx: int, board: Board, delete_board: callable):
     
     card_ctrls = ft.use_memo(
         lambda: [
-            CardView(card, idx, board.delete_card)  
+            CardView(card, idx, board.delete_card, key=id(card))  
             for idx, card in enumerate(board.cards)
         ],
-        dependencies=board.cards
+        dependencies=[board.cards]
     )
 
     card_list = ft.ReorderableListView(
@@ -241,7 +242,6 @@ def BoardView(idx: int, board: Board, delete_board: callable):
         width=BOARD_WIDTH, 
         bgcolor=BOARD_BG_COLOR, 
         margin=ft.Margin.only(top=10, left=10), 
-        key=board_key.current,
         border_radius=8,
     )
 
@@ -257,7 +257,7 @@ def KanbanView(kanban: Kanban, story: Story):
     print("KanbanView")
 
     board_ctrls = [
-        BoardView(idx, board, kanban.delete_board) 
+        BoardView(idx, board, kanban.delete_board, key=id(board)) 
         for idx, board in enumerate(kanban.boards)
     ]
 
