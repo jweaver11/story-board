@@ -32,6 +32,7 @@ from styles.popovers import ColorPopover, IconPopover, SizePopover
 from styles.icons import all_icons, location_icons
 from styles.tooltip import Tooltip
 from styles.sidebar_notes import NotesColumn
+from styles.interactive_viewer import InteractiveViewer
 
 MAP_WIDTH = 2000
 MAP_HEIGHT = 1000
@@ -694,17 +695,13 @@ def MapView(map: Map, story: Story) -> ft.Container:
     )
 
     # Interactive viewer for our map
-    iv = ft.InteractiveViewer(
+    iv = InteractiveViewer(
         content=ft.Stack([
             background,
             map_controller,        # Gesture detector for our map
             location_stack,        # Stack with our map locations
             label_stack,           # Stack with our map labels
         ], alignment=ft.Alignment.CENTER),
-        expand=3, 
-        constrained=False,
-        scale_factor=800, boundary_margin=1500,
-        min_scale=0.01, max_scale=3.0,
     )
 
     # Lazy build our sidebar controls if we are showing a plot point in the sidebar or not

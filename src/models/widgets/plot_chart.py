@@ -18,6 +18,7 @@ from dataclasses import dataclass, field
 from styles.search_bar import RelevantCharactersSearchBar
 from styles.sidebar_notes import NotesColumn
 from utils.clamp import clamp_position
+from styles.interactive_viewer import InteractiveViewer
 
 NODE_WIDTH = 200
 NODE_HEIGHT = 200
@@ -659,7 +660,7 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
         #plot_chart.edge_stack.controls.append(plot_chart.Edge(plot_chart, edge))
 
     # Interactive viewer to hold the stack for UI manipulation
-    iv = ft.InteractiveViewer(
+    iv = InteractiveViewer(
         content=ft.Stack(
             width=FIXED_STACK_WIDTH, 
             height=FIXED_STACK_HEIGHT,
@@ -690,10 +691,6 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
                 )
             ]
         ),
-        expand=3, 
-        constrained=False,
-        scale_factor=800, boundary_margin=1500,
-        min_scale=0.02, max_scale=3.0,
     )
 
     # Set our mounted function

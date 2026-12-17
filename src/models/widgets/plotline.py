@@ -16,6 +16,7 @@ from styles.search_bar import RelevantCharactersSearchBar
 from styles.icons import all_icons, plot_point_icons
 from styles.sidebar_notes import NotesColumn
 from utils.clamp import clamp_position
+from styles.interactive_viewer import InteractiveViewer
 
 # Class for markers on the plotline
 @ft.observable
@@ -652,7 +653,7 @@ def PlotlineView(plotline: Plotline, story: Story):
     )
 
     # Holds our drawing so we can interact with it, zoom, pan, etc.
-    iv = ft.InteractiveViewer(
+    iv = InteractiveViewer(
         content=ft.Stack([
             ft.Container(   # Background image
                 image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
@@ -678,9 +679,6 @@ def PlotlineView(plotline: Plotline, story: Story):
             divisions_stack,
 
         ], width=PLOTLINE_WIDTH, height=PLOTLINE_HEIGHT, alignment=ft.Alignment.CENTER),
-        constrained=False, expand=True,
-        scale_factor=800, boundary_margin=1500,
-        min_scale=0.02, max_scale=3.0,
     )
 
 
