@@ -6,22 +6,12 @@ Maps are widgets that have their own drawing canvas, background image, informati
 from styles.text_styles import TextShadow
 from flet_color_pickers import ColorPicker
 import flet as ft
-from collections import deque
 from models.widget import Widget, Sidebar, WidgetView, Description
 from models.views.story import Story
-#from models.dataclasses.canvas_state import State
 import flet.canvas as cv
-import math
-import json
-import base64
-from io import BytesIO
-from PIL import Image
 import asyncio
-from styles.text_fields import TextField
-import time
 import uuid
 import os
-from PIL import Image, ImageColor
 import flet_shadcn_ui as shad
 from styles.text_fields import SidebarTitleTextField
 from styles.text_styles import ContextMenuTextStyle
@@ -362,6 +352,7 @@ def LocationView(location: Location, show_location: callable, delete_location: c
         new_left = left + e.local_delta.x
         new_top = top + e.local_delta.y
 
+        # Clamp
         new_left = clamp_position(new_left, MAP_WIDTH, LOCATION_WIDTH // 2 + STACK_CUSHION)
         new_top = clamp_position(new_top, MAP_HEIGHT, LOCATION_HEIGHT.get(location.icon_size, 30) // 2 + STACK_CUSHION)
 

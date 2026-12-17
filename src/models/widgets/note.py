@@ -8,7 +8,8 @@ import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 import math
 from dataclasses import dataclass, field
-from styles.popovers import ColorPopover
+from styles.popovers import ColorPopover, SizePopover
+
 
 CARD_SIZES = ("Small", "Medium", "Large")
 
@@ -44,6 +45,11 @@ class Note(Widget):
         if 0 <= idx < len(self.cards):
             del self.cards[idx]
 
+    def set_card_size(self, size: str):
+        self.card_size = size
+        print(f"Card size set to: {size}")
+        self.notify()
+
     # Move a card up or down in the list
     def move_card(self, idx: int, offset: int):
         cards = self.cards
@@ -62,8 +68,7 @@ def get_card_options(note: Note, idx: int, card: Card) -> list[ft.Control]:
 
     return [
         ColorPopover(note, icon_color=card.color, set_color=set_color),
-        #shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-        SizePopover(note, card.color),
+        SizePopover(note, card.color, note.set_card_size),
         shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
         shad.MenuItem(
             leading=ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, card.color, 20, rotate=math.pi),
@@ -90,18 +95,22 @@ def get_card_options(note: Note, idx: int, card: Card) -> list[ft.Control]:
     ]
 
 @ft.component
-def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
+def CardView(idx: int, card: Card, note: Note) -> ft.Card:
+
+    print("CardView")
 
     # Memoize the menu items for the card to avoid unnecessary recalculations
     menu_items = ft.use_memo(lambda: get_card_options(note, idx, card), [idx, card, card.color, card.strikethrough])
 
-    match card_size:
-        case "small":
+    match note.card_size:
+        case "Small":
             pixel_size = 300
-        case "medium":
+        case "Medium":
             pixel_size = 400
-        case "large":
+        case "Large":
             pixel_size = 500
+        case "Beefy":
+            pixel_size = 600
         case _:
             pixel_size = 400
 
@@ -143,7 +152,6 @@ def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
                 body_tf
             ], spacing=0, expand=True),
             bgcolor=ft.Colors.with_opacity(0.05, card.color),
-            #border=ft.Border.all(1, ft.Colors.with_opacity(0.2, color)),
             border_radius=4,
             data=idx
         ),
@@ -159,6 +167,8 @@ def CardView(card_size: str, idx: int, card: Card, note: Note) -> ft.Card:
 def NoteView(note: Note, story: Story):
     ''' Reloads/Rebuilds our widget based on current data '''
 
+    print("NoteView")
+
     # Create the new card and scroll to it
     async def handle_create_card(e=None):
         note.create_card()
@@ -169,7 +179,7 @@ def NoteView(note: Note, story: Story):
     # Column to hold our cards textfields
     card_row = ft.Row(
         controls=[
-            *[CardView(note.card_size, idx, card, note) for idx, card in enumerate(note.cards)],
+            *[CardView(idx, card, note) for idx, card in enumerate(note.cards)],     # Don't memo, since any changes that trigger the note would rebuild anyway
             shad.Button(
                 ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY), 
                 bgcolor=ft.Colors.SURFACE, hover_bgcolor=ft.Colors.SURFACE_CONTAINER, 
@@ -186,33 +196,4 @@ def NoteView(note: Note, story: Story):
         note,
         ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO),
         padding=10
-    )
-
-@ft.component
-def SizePopover(note: Note, card_color: str):
-
-    def set_size(size: str):
-        set_open(False)
-        note.__setattr__('card_size', size)
-
-    open, set_open = ft.use_state(False)
-
-    return shad.Popover(
-        shad.MenuItem(
-            leading=ft.Icon(ft.Icons.OPEN_IN_FULL_OUTLINED, card_color, size=20),
-            content=ft.Row([ft.Text("Card Size"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
-            trailing=ft.Icons.ARROW_RIGHT,
-            on_click=lambda: set_open(not open),
-            close_on_click=False,
-        ),
-        ft.Column([
-            shad.MenuItem(
-                content=str(size),
-                on_click=lambda e: set_size(e.control.data.lower()), 
-                data=size,
-                expand=True
-            ) for size in CARD_SIZES
-        ], tight=True, spacing=0, width=100),
-        open=open,
-        on_dismiss=lambda: set_open(False)
     )

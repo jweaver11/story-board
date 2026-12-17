@@ -179,6 +179,7 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         selected_index=selected_idx,  
         on_change=tab_change,
         animation_duration=100,
+        key="workspace_tabs",
         content=ft.Column(
             expand=True, spacing=0,
             controls=[
@@ -195,5 +196,6 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         border_radius=6,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         margin=ft.Margin.only(bottom=6, right=6),
-        content=tabs
+        content=tabs,
+        key="workspace_container"
     )
