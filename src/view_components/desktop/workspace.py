@@ -131,6 +131,8 @@ def build_views_list(workspace_widgets: list[Widget], story: Story) -> list[ft.C
 # Our workspace object that is stored in our story object
 @ft.component
 def Workspace(story: Story, selected_idx: int, hide_widget: callable):
+
+    print("Workspace")
     
     # Sets our new selected index when we change tabs and updates the tab bar indicator color to match the new selected tab
     async def tab_change(e: ft.Event):
@@ -152,10 +154,7 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
     workspace_widgets = ft.use_memo(
         lambda: [story.get_widget_by_id(w_id) for w_id in story.visible_widgets],
         [story.visible_widgets, widget_identities],
-    )
-    
-
-            
+    )    
         
     # Build at tab bar with tabs for each widget
     active_widget = workspace_widgets[selected_idx] if workspace_widgets and len(workspace_widgets) > selected_idx else None
@@ -172,8 +171,6 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         controls=widget_views,     # Adds each widget
         expand=True
     )
-
-
 
     # Build our tabs control
     tabs = ft.Tabs(

@@ -9,7 +9,7 @@ import flet as ft
 from collections import deque
 from models.widget import Widget, Sidebar, WidgetView, Description
 from models.views.story import Story
-from models.dataclasses.canvas_state import State
+#from models.dataclasses.canvas_state import State
 import flet.canvas as cv
 import math
 import json
@@ -541,8 +541,6 @@ def MapView(map: Map, story: Story) -> ft.Container:
                 map.background_image = None
                 map.background_color = color
                 ft.context.page.pop_dialog()
-
-            close_popovers()
             
             color = map.background_color
             color_picker = ColorPicker(
@@ -559,15 +557,6 @@ def MapView(map: Map, story: Story) -> ft.Container:
                 ], 
             )
             ft.context.page.show_dialog(dlg)
-            
-
-        def toggle_bg_popover(e=None):
-            bg_popover.open = not bg_popover.open
-            bg_popover.update()
-        def close_popovers(e=None):
-            bg_popover.open = False
-            bg_popover.update()
-            
 
         return [
             ft.Row([ft.Text(f"{map.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
@@ -590,11 +579,12 @@ def MapView(map: Map, story: Story) -> ft.Container:
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             
-            bg_popover := shad.Popover(
+            shad.Popover(
                 shad.MenuItem(
                     content=ft.Row([ft.Text("Background"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                     leading=ft.Icon(ft.Icons.IMAGE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    on_click=toggle_bg_popover, close_on_click=False, 
+                    #on_click=toggle_bg_popover, 
+                    close_on_click=False, 
                 ),
                 ft.Column([
                     ft.Row([ft.Text(f"Custom", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
@@ -628,7 +618,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
                         data="map_bg_space.jpg", on_click=handle_set_built_in_image,
                     ), 
                 ], tight=True, width=150, spacing=0),
-                on_dismiss=close_popovers
+                #on_dismiss=close_popovers
             ),
         ]
 

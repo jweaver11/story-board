@@ -8,7 +8,7 @@ import flet as ft
 from collections import deque
 from models.widget import Widget
 from models.views.story import Story
-from models.dataclasses.canvas_state import State
+#from models.dataclasses.canvas_state import State
 import flet.canvas as cv
 import math
 import json
@@ -99,7 +99,7 @@ class Canvas(Widget):
         )
 
         # State tracking for canvas drawing info
-        self.state = State()                # Used for tracking our coords and current drawing data for the active stroke/shape being applied
+        #self.state = State()                # Used for tracking our coords and current drawing data for the active stroke/shape being applied
 
         # Constants for canvas sizing
         self.CANVAS_WIDTH = self.data.get('canvas_data', {}).get('width', 0)    

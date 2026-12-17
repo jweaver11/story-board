@@ -23,8 +23,6 @@ RAIL_RESIZER_WIDTH = 8
 @ft.component
 def TreeViewRail():
 
-    #print("TreeViewRail")
-
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
     story: Story = ft.use_context(StoryContext)
@@ -108,12 +106,10 @@ def TreeViewRail():
         
             
         if tag == "folder":
-            color = settings.default_folder_color
             await story.create_folder(name=title, color=settings.default_folder_color)
         else:
-            color = settings.widget_defaults.get(tag, {}).get('color', "primary")
-            print("Color is ", color)
-            await story.create_widget(title, tag, color=color)
+            kwargs = settings.widget_defaults.get(tag, {})
+            await story.create_widget(title, tag, **kwargs)
 
     async def change_sort_method(e: ft.Event[ft.MenuItemButton]):
         sort_method = e.control.data

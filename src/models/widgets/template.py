@@ -88,28 +88,6 @@ class Template(Widget):
             self.sections = {name: self.sections[name] for name in section_names}
             self.selected_index = new_index
 
-        '''
-        old_index = index - 1   # Offset for the overview tab
-        new_index = old_index + e.control.data
-
-        # Clamp new index to valid range - should be impossible but just in case
-        if new_index < 0 or new_index >= tabs.length:
-            return
-
-        # Update the data
-        section_items = list(template.sections.items())
-        
-        section_items[old_index], section_items[new_index] = section_items[new_index], section_items[old_index]
-        
-        new_sections = dict(section_items)
-        
-        template.data['sections'] = new_sections
-        template.update_data(**{'sections': template.sections, 'selected_index': new_index + 1})
-        tabs.selected_index = new_index + 1
-        tab_buttons.selected_index = new_index + 1
-
-        '''
-
     def add_field(self, section_name: str, field_name: str, value: str=""):
         field_name = sanitize(field_name) or ""
         if not field_name:  # Handle empty

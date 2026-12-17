@@ -6,7 +6,7 @@ import flet as ft
 from models.widget import Widget
 from models.views.story import Story
 import flet.canvas as cv
-from models.dataclasses.canvas_state import State
+#from models.dataclasses.canvas_state import State
 import math
 import asyncio
 import base64
@@ -58,7 +58,7 @@ class CanvasBoard(Widget):
 
 
 
-        self.state: State = State()     # State model from tracking our drawing state
+        #self.state: State = State()     # State model from tracking our drawing state
         self.active_path: cv.Path
 
         self.panels_row: ft.Row
