@@ -29,6 +29,7 @@ CONNECTOR_HEIGHT = 30
 
 NODE_BG_COLOR = ft.Colors.SURFACE_CONTAINER_HIGHEST
 CONNECTOR_COLOR = ft.Colors.GREY_800
+EDGE_COLOR = ft.Colors.WHITE
 
 # Offsets for the feedback
 FEEDBACK_OFFSET_X = (NODE_WIDTH / 2)    # Only as wide as the image
@@ -85,21 +86,15 @@ class PlotChart(Widget):
         label = f"Event {len(self.nodes) + 1}"
 
         # Clamp
-        left = clamp_position(left, FIXED_STACK_WIDTH, NODE_WIDTH // 2+ STACK_CUSHION)
-        top = clamp_position(top, FIXED_STACK_HEIGHT, NODE_HEIGHT // 2+ STACK_CUSHION)
+        left = clamp_position(left, FIXED_STACK_WIDTH, NODE_WIDTH // 2 + STACK_CUSHION)
+        top = clamp_position(top, FIXED_STACK_HEIGHT, NODE_HEIGHT // 2 + STACK_CUSHION)
 
         new_node = Node(label=label, left=left, top=top)
         self.nodes[new_node.id] = new_node
 
-        # Clamp
-        #if self.new_node_position[0] < NODE_STACK_PADDING + STACK_CUSHION:
-            #self.new_node_position = (NODE_STACK_PADDING + STACK_CUSHION, self.new_node_position[1])
-        #elif self.new_node_position[0] > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
-            #self.new_node_position = (FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION, self.new_node_position[1])
-        #if self.new_node_position[1] < NODE_STACK_PADDING + STACK_CUSHION:
-            #self.new_node_position = (self.new_node_position[0], NODE_STACK_PADDING + STACK_CUSHION)
-        #elif self.new_node_position[1] > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
-            #self.new_node_position = (self.new_node_position[0], FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION)
+    def create_edge(self, source: str, target: str):
+        new_edge = Edge(source=source, target=target)
+        self.edges.append(new_edge)
 
     def delete_node(self, node_id: str):
         if node_id in self.nodes:
@@ -151,7 +146,7 @@ class PlotChart(Widget):
           
         
     # Class for the Edges/Links between our nodes that show up as a line on the stack
-    class Edge(cv.Canvas):
+    class OldEdge(cv.Canvas):
         def __init__(self, widget: 'PlotChart', data: dict):
             self.source_node = data.get('source')
             self.target_node = data.get('target')
@@ -294,29 +289,174 @@ class PlotChart(Widget):
                     
                 ]
 
+# Produces a canvas to draw our connection on the stack
+@ft.component
+def EdgeView(source_node: Node, target_node: Node, view_mode: str) -> ft.Container:
+        
+    # Draws our connection between our two widgetacter Nodes based on position
+    def draw_connection():
+
+        # Grab our start and end positions from the source and target nodes
+        start_x = source_node.left
+        start_y = source_node.top
+        end_x = target_node.left
+        end_y = target_node.top
+
+        # Grab our three paints
+        line_paint = EDGE_PAINT.get('line').copy()
+        highlight_paint = EDGE_PAINT.get('highlight').copy()
+        shadow_paint = EDGE_PAINT.get('shadow').copy()
+
+        # Update the colors
+        highlight_opacity = float(str(highlight_paint.color).split(',')[-1])
+        shadow_opacity = float(str(shadow_paint.color).split(',')[-1])
+        line_paint.color = EDGE_COLOR
+        highlight_paint.color = ft.Colors.with_opacity(highlight_opacity, EDGE_COLOR)
+        shadow_paint.color = ft.Colors.with_opacity(shadow_opacity, EDGE_COLOR)
+
+        # Adjust for offsets and connectors
+        if start_x < end_x:
+            start_x += NODE_WIDTH / 2 - 2
+            end_x -= NODE_WIDTH / 2 - 2
+        else:
+            end_x += NODE_WIDTH / 2 - 2
+            start_x -= NODE_WIDTH / 2 - 2
+
+        # Straight edges between nodes
+        if view_mode == "straight":
+            
+            # Three lines for the glow effect around the edge
+            return [
+                cv.Line(start_x, start_y, end_x, end_y, paint=line_paint),
+                cv.Line(start_x, start_y, end_x, end_y, paint=highlight_paint),
+                cv.Line(start_x, start_y, end_x, end_y, paint=shadow_paint),
+            ]
+
+        # ZigZags between nodes
+        elif view_mode == "zigzag":
+            mid_x = (start_x + end_x) / 2
+            # Three lines for the glow effect around the edge
+            return [
+
+                # Line
+                cv.Path(
+                    paint=line_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.LineTo(mid_x, start_y),
+                        cv.Path.LineTo(mid_x, end_y),
+                        cv.Path.LineTo(end_x, end_y),
+                    ]
+                ),
+
+                # Highlight
+                cv.Path(
+                    paint=highlight_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.LineTo(mid_x, start_y),
+                        cv.Path.LineTo(mid_x, end_y),
+                        cv.Path.LineTo(end_x, end_y),
+                    ]
+                ),
+
+                # Shadow
+                cv.Path(
+                    paint=shadow_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.LineTo(mid_x, start_y),
+                        cv.Path.LineTo(mid_x, end_y),
+                        cv.Path.LineTo(end_x, end_y),
+                    ]
+                ),
+            ]
+
+        # Curved edges between nodes
+        else:
+            direction = 1 if start_x < end_x else -1
+            start_x += direction 
+            end_x -= direction 
+            handle_length = abs(end_x - start_x) / 2
+            
+            return [
+            
+                # Line
+                cv.Path(
+                    paint=line_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.CubicTo(
+                            start_x + direction * handle_length, start_y,
+                            end_x - direction * handle_length, end_y,
+                            x=end_x, y=end_y
+                        ),
+                    ]
+                ),
+
+                # Highlight
+                cv.Path(
+                    paint=highlight_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.CubicTo(
+                            start_x + direction * handle_length, start_y,
+                            end_x - direction * handle_length, end_y,
+                            x=end_x, y=end_y
+                        ),
+                    ]
+                ),
+
+                # Shadow
+                cv.Path(
+                    paint=shadow_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.CubicTo(
+                            start_x + direction * handle_length, start_y,
+                            end_x - direction * handle_length, end_y,
+                            x=end_x, y=end_y
+                        ),
+                    ]
+                ),
+            ]
+
+    return ft.Container(
+        ignore_interactions=True,
+        content=cv.Canvas(
+            shapes=draw_connection(),
+            width=FIXED_STACK_WIDTH,
+            height=FIXED_STACK_HEIGHT
+        )
+    )
 
 @ft.component
 def NodeConnector(
     node: Node,
     side: str,
 
+    # State
+    source: str,
+    target: str,
+    set_source: callable,
+    set_target: callable,
+
     # State feedback refs
     fsp: ft.Ref, 
     fep: ft.Ref,
     set_feedback_start_position: callable,
     set_feedback_end_position: callable,
+    create_edge: callable,
      
 ):
 
     def handle_enter_connector(e: ft.PointerEvent[ft.GestureDetector]):
         ''' Highlight the connector when we enter it, and set it as the target node if we're dragging from another node.'''
-        return
-        if self.widget.source_node:   
-            self.widget.target_node = e.control.data
+        
+        if source:   
+            set_target(node.id)
+        set_highlighting(True)
 
-        # Visual highlight
-        e.control.content.shadow = ft.BoxShadow(10, 20, ft.Colors.with_opacity(0.25, ft.Colors.WHITE))
-        e.control.update()
     def handle_exit_connector(e: ft.PointerEvent[ft.GestureDetector]):
         ''' Set us as not the target node and stop highlighting'''
         return
@@ -327,6 +467,7 @@ def NodeConnector(
 
     # Creates our new edge (link) between nodes
     def _create_new_edge(e: ft.PointerEvent[ft.GestureDetector]):
+        
         return
         
         # Remove our visual feedback
@@ -403,9 +544,10 @@ def NodeConnector(
     # Update our state trackers for new edges and show visual feedback
     async def start_new_edge(e: ft.PointerEvent[ft.Control]):
         # Set our feedbacks start and end to the same starting point
-        fsp.current = (node.left + e.local_position.x - FEEDBACK_OFFSET_X, node.left + e.local_position.y - FEEDBACK_OFFSET_Y)
-        fep.current = (node.top + e.local_position.x - FEEDBACK_OFFSET_X, node.top + e.local_position.y - FEEDBACK_OFFSET_Y)
-        set_feedback_start_position((fsp.current[0], fsp.current[1]))
+        #fsp.current = (node.left + e.local_position.x - FEEDBACK_OFFSET_X, node.left + e.local_position.y - FEEDBACK_OFFSET_Y)
+        #fep.current = (node.top + e.local_position.x - FEEDBACK_OFFSET_X, node.top + e.local_position.y - FEEDBACK_OFFSET_Y)
+        #set_feedback_start_position((fsp.current[0], fsp.current[1]))
+        set_source(node.id)
         return
         self.widget.source_node = e.control.data
         #self.widget.source_side = e.control.data.get('side')
@@ -432,7 +574,9 @@ def NodeConnector(
         line.y2 = e.global_position.y
         self.page.overlay[-1].update()
 
-    # Returns a connectino point for each side of the node
+    # State
+    highlighting, set_highlighting = ft.use_state(False)
+    is_connecting, set_is_connecting = ft.use_state(False)
 
     return ft.GestureDetector(
         ft.Container(
@@ -440,8 +584,11 @@ def NodeConnector(
                 ft.Icons.KEYBOARD_ARROW_LEFT_OUTLINED if side == "right" else ft.Icons.KEYBOARD_ARROW_RIGHT_OUTLINED, 
                 ft.Colors.PRIMARY, size=CONNECTOR_WIDTH - 2,
             ), 
-            height=CONNECTOR_HEIGHT, width=CONNECTOR_WIDTH, #border=ft.Border.all(1, color=ft.Colors.OUTLINE),
-            border_radius=40, bgcolor=CONNECTOR_COLOR,
+            height=CONNECTOR_HEIGHT, 
+            width=CONNECTOR_WIDTH, 
+            border_radius=40, 
+            bgcolor=CONNECTOR_COLOR,
+            shadow=ft.BoxShadow(10, 20, ft.Colors.with_opacity(0.25, ft.Colors.WHITE)) if highlighting or is_connecting else None
         ), 
         mouse_cursor=ft.MouseCursor.PRECISE,
         on_enter=handle_enter_connector,  
@@ -469,8 +616,9 @@ def NodeView(
     set_feedback_start_position: callable,
     set_feedback_end_position: callable,
 
-    # Deleting this node
-    delete_node: callable
+    # Other callables
+    delete_node: callable,
+    create_edge: callable,
 
 ) -> ft.Stack:
 
@@ -484,8 +632,8 @@ def NodeView(
         new_top = top + e.local_delta.y
 
         # Clamp
-        new_left = clamp_position(new_left, FIXED_STACK_WIDTH, NODE_WIDTH // 2+ STACK_CUSHION)
-        new_top = clamp_position(new_top, FIXED_STACK_HEIGHT, NODE_HEIGHT // 2+ STACK_CUSHION)
+        new_left = clamp_position(new_left, FIXED_STACK_WIDTH, NODE_WIDTH // 2 + STACK_CUSHION)
+        new_top = clamp_position(new_top, FIXED_STACK_HEIGHT, NODE_HEIGHT // 2 + STACK_CUSHION)
 
         # Set and update
         set_left(new_left)
@@ -590,8 +738,8 @@ def NodeView(
                 controls=[
                     highlight_ctrl,
                     drag_handle,
-                    NodeConnector(node, "left", fsp, fep, set_feedback_start_position, set_feedback_end_position),
-                    NodeConnector(node, "right", fsp, fep, set_feedback_start_position, set_feedback_end_position),
+                    NodeConnector(node, "left", set_source, set_target, fsp, fep, set_feedback_start_position, set_feedback_end_position, create_edge),
+                    NodeConnector(node, "right", set_source, set_target, fsp, fep, set_feedback_start_position, set_feedback_end_position, create_edge),
                 ]
             ),
         )
@@ -650,15 +798,27 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
                 set_target,
                 set_feedback_start_position,
                 set_feedback_end_position,
-                plot_chart.delete_node
+                plot_chart.delete_node,
+                plot_chart.create_edge,
             ) for node in plot_chart.nodes.values()
         ],
         dependencies=plot_chart.nodes
     )
 
+    edge_ctrls = ft.use_memo(
+        lambda: [
+            EdgeView(
+                plot_chart.nodes.get(edge.source),
+                plot_chart.nodes.get(edge.target),
+                plot_chart.view_mode
+            ) for edge in plot_chart.edges
+        ],
+        dependencies=[plot_chart.edges, plot_chart.view_mode]
+    )
+
     # Stack that holdes our nodes and edges
     node_stack = ft.Stack(node_ctrls, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
-    edge_stack = ft.Stack([], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
+    edge_stack = ft.Stack(edge_ctrls, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
 
     # Canvas to show the feedback line when creating a new edges
     feedback_canvas = cv.Canvas(
