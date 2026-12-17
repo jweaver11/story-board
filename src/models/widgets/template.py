@@ -570,7 +570,7 @@ def TemplateView(template: Template, story: Story):
         lambda: [overview_view] + [
             Section(template, section_name, section_data) for section_name, section_data in template.sections.items()
         ],
-        dependencies=[template.sections.keys(), template.images]
+        dependencies=[template.sections, template.images]
     )
 
     # Our tab views
