@@ -130,49 +130,53 @@ class Map(Widget):
     def delete_location(self, location_id: str):
         if location_id in self.locations:
             del self.locations[location_id]
+            if self.visible_location == location_id:
+                self.visible_location = ""
 
     def show_location(self, location_id: str):
         if location_id in self.locations:
             self.sidebar_visible = True
             self.visible_location = location_id
 
+# Options when setting the image of a widget. Either upload, set a canvas, or clear image
+def set_location_image_items(location: Location, show_divider: bool=True) -> list[ft.Control]:
+    
+    # Called when clicking our upload image button 
+    async def upload_image(e: ft.Event):
+
+        files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "webp"])
+        if files:
+
+            file_path = files[0].path
+            try:
+                import base64
+
+                with open(file_path, "rb") as image_file:
+                    encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
+                    # Save to our data
+                    location.thumbnail = f"{encoded_string}"
+            except Exception:
+                pass
+
+    # Build the options
+    return [
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, location.color, size=20),
+            content="Upload Image",
+            on_click=upload_image,
+        ),
+        shad.Separator(ft.Margin.symmetric(vertical=4), visible=show_divider),
+        shad.MenuItem(
+            leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ft.Colors.ERROR, size=20),
+            content="Clear Image",
+            on_click=lambda: location.__setattr__("thumbnail", ""),
+        )
+    ]
+
 @ft.component
 def LocationSidebarBody(location: Location) -> ft.Column:
 
-    # Options when setting the image of a widget. Either upload, set a canvas, or clear image
-    def set_mw_image_options() -> list[ft.Control]:
-        
-        # Called when clicking our upload image button 
-        async def upload_image(e: ft.Event):
-
-            files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "webp"])
-            if files:
-
-                file_path = files[0].path
-                try:
-                    import base64
-
-                    with open(file_path, "rb") as image_file:
-                        encoded_string = base64.b64encode(image_file.read()).decode('utf-8')
-                        # Save to our data
-                        location.thumbnail = f"{encoded_string}"
-                except Exception:
-                    pass
-
-        # Build the options
-        return [
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY),
-                content="Upload Image",
-                on_click=upload_image,
-            ),
-            shad.Separator(ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.HIDE_IMAGE_OUTLINED, ft.Colors.ERROR),
-                content="Clear Image",
-                on_click=lambda: location.__setattr__("thumbnail", ""),
-            )
-        ]
+    
 
     highlighting, set_highlighting = ft.use_state(False)
     sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
@@ -199,7 +203,7 @@ def LocationSidebarBody(location: Location) -> ft.Column:
             mouse_cursor=ft.MouseCursor.CLICK, 
             drag_interval=20
         ), 
-        set_mw_image_options(),
+        set_location_image_items(location),
         open_on_tap=True,
         tooltip=Tooltip("Upload an Image for this location"),
     )
@@ -333,6 +337,7 @@ def LocationView(location: Location, show_location: callable, delete_location: c
                 content="Rename", 
                 on_click=focus_label, 
             ),
+            *set_location_image_items(location, False),
             shad.Separator(ft.Margin.symmetric(vertical=4)),
             ColorPopover(location, location.color, location.set_color),
             IconPopover(location, location.icon, location.color, location_icons, location.set_icon),
@@ -637,13 +642,13 @@ def MapView(map: Map, story: Story) -> ft.Container:
     )
 
     label_ctrls = ft.use_memo(
-        lambda: [LabelView(label, map.delete_label) for label in map.labels.values()],
-        dependencies=map.labels
+        lambda: [LabelView(label, map.delete_label, key=id(label)) for label in map.labels.values()],
+        dependencies=[map.labels]
     )
 
     location_ctrls = ft.use_memo(
-        lambda: [LocationView(location, map.show_location, map.delete_location) for location in map.locations.values()],
-        dependencies=map.locations
+        lambda: [LocationView(location, map.show_location, map.delete_location, key=id(location)) for location in map.locations.values()],
+        dependencies=[map.locations]
     )
 
     # Stack to hold our labels

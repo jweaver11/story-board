@@ -87,8 +87,7 @@ class Settings:
         },
         'map': {
             'color': "primary",
-            'locked': False,   # If the map is in draw mode or not
-            'background_image_type': "default",   # Type of background image, can be default, custom, etc.
+            #'locked': False,   # If the map is in draw mode or not
             'background_color': None,
             'background_image': "map_bg_fantasy_dark.png",   # Default background image for new maps
         },
