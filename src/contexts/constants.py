@@ -13,13 +13,7 @@ FONTS_DIRECTORY_PATH = os.path.join(APP_DATA_PATH, "fonts")
 FIXED_STACK_WIDTH = 5000
 FIXED_STACK_HEIGHT = 3000
 FIXED_STACK_PADDING = 50
-
 STACK_CUSHION = 25
-
-# Plotline constants
-PLOTLINE_WIDTH = 2000
-PLOTLINE_HEIGHT = 1000
-PLOTLINE_PADDING = 75
 
 # Context menu constants
 MAX_CONTEXT_MENU_WIDTH = 200
@@ -34,7 +28,7 @@ EDGE_PAINT: dict[str, ft.Paint] = {
 }
 
 # Map of icon sizes for plot points and locations
-ICON_SIZES = {"small": 30, "medium": 65, "large": 100, "beefy": 150}
+ICON_SIZES = {"small": 30, "medium": 65, "large": 100, "beefy": 150, "Small": 30, "Medium": 65, "Large": 100, "Beefy": 150}
 
 # Highlight and unhighlight shadows for stack items
 def STACK_ITEM_HIGHLIGHT_SHADOW(color: str, spread_radius: int=5, blur_radius: int=20) -> ft.BoxShadow:

@@ -141,8 +141,6 @@ def node_menu_items(label: str, id: str, sever_edges: callable, delete_node: cal
 # Produces a canvas to draw our connection on the stack
 @ft.component
 def EdgeView(source_node: Node, target_node: Node, view_mode: str) -> ft.Container:
-
-    print("EdgeView")
         
     # Draws our connection between our two widgetacter Nodes based on position
     def draw_connection():
@@ -391,8 +389,6 @@ def NodeView(
 
 ) -> ft.Stack:
 
-    print("NodeView")
-
     # Moves the node on the stack and updates the drawing that connects the edges
     def move_node(e: ft.DragUpdateEvent):
         
@@ -520,8 +516,6 @@ def NodeView(
 
 @ft.component
 def PlotChartView(plot_chart: PlotChart, story: Story):
-
-    print("PlotChartView")
 
     def get_new_node_menu_options() -> list[ft.Control]:
         return [

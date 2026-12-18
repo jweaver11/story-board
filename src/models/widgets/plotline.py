@@ -6,17 +6,27 @@ from models.views.story import Story
 from models.widget import Widget, WidgetView, Sidebar, Description
 import flet.canvas as cv
 import uuid
-from contexts.constants import PLOTLINE_PADDING, PLOTLINE_WIDTH, PLOTLINE_HEIGHT, ICON_SIZES
+from contexts.constants import ICON_SIZES
 from styles.text_fields import SidebarTitleTextField
 import flet_shadcn_ui as shad
 from styles.text_styles import ContextMenuTextStyle
 from dataclasses import dataclass, field
-from styles.popovers import ColorPopover, IconPopover
+from styles.popovers import ColorPopover, IconPopover, SizePopover
 from styles.search_bar import RelevantCharactersSearchBar
 from styles.icons import all_icons, plot_point_icons
 from styles.sidebar_notes import NotesColumn
 from utils.clamp import clamp_position
 from styles.interactive_viewer import InteractiveViewer
+
+PLOT_POINT_WIDTH = 150
+
+# Plotline constants
+PLOTLINE_WIDTH = 2000
+PLOTLINE_HEIGHT = 1000
+PLOTLINE_PADDING = 75
+
+MARKER_WIDTH = PLOTLINE_PADDING * 2
+MARKER_HEIGHT = PLOTLINE_HEIGHT / 2
 
 # Class for markers on the plotline
 @ft.observable
@@ -53,6 +63,10 @@ class PlotPoint:
 
     def set_icon(self, icon: str):
         self.icon = icon
+
+    def set_icon_size(self, icon_size: str):
+        if icon_size in ICON_SIZES:
+            self.icon_size = icon_size
 
     def add_relevant_character(self, char_id: str):
         if char_id not in self.relevant_characters:
@@ -131,7 +145,7 @@ class Plotline(Widget):
 
     # Create a new plot point on the plotline
     def create_plot_point(self, left: int):
-        left = clamp_position(left, PLOTLINE_WIDTH, PLOTLINE_PADDING)
+        left += PLOT_POINT_WIDTH // 2
 
         # Create the new sidebar
         new_plot_point = PlotPoint(left=left)
@@ -143,7 +157,7 @@ class Plotline(Widget):
 
     # Creates a marker in data and a control on the event stack. Has no info for sidebar
     def create_marker(self, left: int):
-        left = clamp_position(left, PLOTLINE_WIDTH, PLOTLINE_PADDING)
+        left += MARKER_WIDTH // 2
         new_marker = Marker(left=left)
         self.markers[new_marker.id] = new_marker
 
@@ -239,8 +253,8 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
         horizontal_alignment=ft.CrossAxisAlignment.CENTER, 
         offset=ft.Offset(-0.5, 0),
         animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
-        height=PLOTLINE_HEIGHT / 2,
-        width=PLOTLINE_PADDING * 2,
+        height=MARKER_HEIGHT,
+        width=MARKER_WIDTH,
         left=left,
         spacing=0,
         controls=[
@@ -313,6 +327,7 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable, delete_plot_
             shad.Separator(ft.Margin.symmetric(vertical=4)),
             ColorPopover(plot_point, plot_point.color, plot_point.set_color),
             IconPopover(plot_point, plot_point.icon, plot_point.color, starting_icons=plot_point_icons, set_icon=plot_point.set_icon),
+            SizePopover(plot_point, plot_point.color, set_size=plot_point.set_icon_size),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
                 on_click=lambda: delete_plot_point(plot_point.id),
@@ -359,7 +374,7 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable, delete_plot_
         text_style=ft.TextStyle(size=16, weight=ft.FontWeight.BOLD),
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         multiline=True, 
-        dense=True, width=150,
+        dense=True, width=PLOT_POINT_WIDTH,
         on_change=lambda e: plot_point.__setattr__('title', e.control.value),
         capitalization=ft.TextCapitalization.SENTENCES,
         label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY),
@@ -372,7 +387,7 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable, delete_plot_
         bgcolor=ft.Colors.TRANSPARENT, 
         text_style=ft.TextStyle(size=12, color=ft.Colors.ON_SURFACE_VARIANT),
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-        multiline=True, dense=True, width=150,
+        multiline=True, dense=True, width=PLOT_POINT_WIDTH,
         on_change=lambda e: plot_point.__setattr__('description', e.control.value),
         capitalization=ft.TextCapitalization.SENTENCES,
         content_padding=ft.Padding.all(0),
@@ -559,7 +574,6 @@ def PlotlineView(plotline: Plotline, story: Story):
         on_enter=lambda: set_highlight_plotline(True),
         on_exit=lambda: set_highlight_plotline(False),
         on_hover=set_position,
-        #on_tap=show_plotline_info,
         hover_interval=20,
         margin=ft.Margin.symmetric(horizontal=PLOTLINE_PADDING),
         width=PLOTLINE_WIDTH,
@@ -570,18 +584,20 @@ def PlotlineView(plotline: Plotline, story: Story):
             open_on_tap=True, 
             expand=True,
             content=ft.Container(
-                expand=True, ignore_interactions=True, 
-                shadow=ft.BoxShadow(20, 40, ft.Colors.with_opacity(0.15, plotline.color)) if highlight_plotline else None,
+                expand=True, 
+                ignore_interactions=True, 
+                height=4,
+                shadow=ft.BoxShadow(0, 10, ft.Colors.with_opacity(0.02, plotline.color)) if highlight_plotline else None,
             ),
         )
     )
 
     marker_ctrls = ft.use_memo(
-        lambda: [MarkerView(marker, plotline.delete_marker) for marker in plotline.markers.values()],
+        lambda: [MarkerView(marker, plotline.delete_marker, key=marker.id) for marker in plotline.markers.values()],
         dependencies=plotline.markers
     )
     plot_point_ctrls = ft.use_memo(
-        lambda: [PlotPointView(plot_point, plotline.show_plot_point, plotline.delete_plot_point) for plot_point in plotline.plot_points.values()],
+        lambda: [PlotPointView(plot_point, plotline.show_plot_point, plotline.delete_plot_point, key=plot_point.id) for plot_point in plotline.plot_points.values()],
         dependencies=plotline.plot_points
     )
 
@@ -610,7 +626,7 @@ def PlotlineView(plotline: Plotline, story: Story):
         value=plotline.start_label, dense=True,
         capitalization=ft.TextCapitalization.SENTENCES,
         bgcolor=ft.Colors.TRANSPARENT,
-        on_blur=lambda: plotline.update_label('start_label', start_label.value),
+        on_change=lambda: plotline.update_label('start_label', start_label.value),
         content_padding=ft.Padding.all(0),
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         data='start_label', visible=plotline.show_division_labels,
@@ -626,7 +642,7 @@ def PlotlineView(plotline: Plotline, story: Story):
         value=plotline.end_label, dense=True,
         capitalization=ft.TextCapitalization.SENTENCES,
         bgcolor=ft.Colors.TRANSPARENT,
-        on_blur=lambda: plotline.update_label('end_label', end_label.value),
+        on_change=lambda: plotline.update_label('end_label', end_label.value),
         content_padding=ft.Padding.all(0),
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         data='end_label', visible=plotline.show_division_labels,
@@ -642,7 +658,7 @@ def PlotlineView(plotline: Plotline, story: Story):
         value=plotline.time_label, dense=True,
         capitalization=ft.TextCapitalization.SENTENCES,
         bgcolor=ft.Colors.TRANSPARENT,
-        on_blur=lambda: plotline.update_label('time_label', time_label.value), 
+        on_change=lambda: plotline.update_label('time_label', time_label.value), 
         visible=plotline.show_division_labels,
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         data='time_label',
