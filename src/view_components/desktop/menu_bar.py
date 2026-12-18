@@ -416,9 +416,10 @@ def MenuBar():
     return ft.Container(
         bgcolor=ft.Colors.SURFACE, 
         content=ft.Row(
-            spacing=0, visible=not page.platform.is_mobile(),
+            spacing=0, 
+            visible=not page.platform.is_mobile(),
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
-            margin=ft.Margin.only(left=10),
+            margin=ft.Margin.only(left=6),
             controls=[
                 file_options,    # File options button
                 ft.Row([        # Row that has alpha text, info button, and settings button

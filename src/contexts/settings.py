@@ -106,9 +106,15 @@ class Settings:
             'preview_direction': "vertical",            # Default direction for comic preview, can be vertical or horizontal
             'preview_scale': 2,                         # Scale of the images in the preview, 1 = 1:1, 2 = 2:1, etc. 
         },
-        'chart': {
+        'radar_chart': {
             'color': "primary",
-            # Bar chart settings
+            'round': True,   # If chart is round or polygon based on nodes
+            'tick_count': 2,    # Number of lines between the center and outer edge of the chart
+            'show_tick_labels': False,      # Whether to show the labels for each tick line or not
+            'rotate_node_titles': True,    # Whether to keep our titles flat and not rotate them with the chart or not
+        },
+        'bar_chart': {
+            'color': "primary",
             'show_labels': True,           
             'rod_shape': "rounded",          
             'rod_width': 30,     
@@ -116,11 +122,6 @@ class Settings:
             'stack_rods': False,      
             'show_horizontal_grid_lines': True,
             'show_vertical_grid_lines': False,
-            # Radar chart settings
-            'make_chart_round': True,   # If chart is round or polygon based on nodes
-            'tick_count': 2,    # Number of lines between the center and outer edge of the chart
-            'show_tick_labels': False,      # Whether to show the labels for each tick line or not
-            'rotate_node_titles': True,    # Whether to keep our titles flat and not rotate them with the chart or not
         },
         'connection_map': {
             'color': "primary",

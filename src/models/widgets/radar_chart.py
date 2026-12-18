@@ -19,7 +19,7 @@ class Dataset:
     title: str = "Data Set 1"
     color: str = "primary"
     expanded: bool = False
-    entries: list[int] = field(default_factory=lambda: [0, 20, 20, 20, 20])
+    entries: list[int] = field(default_factory=lambda: [10, 10, 10, 10, 10])
 
     # Update the value of a specified entry in this dataset
     def set_entry(self, entry_idx: int, new_value: int, radar_chart: 'RadarChart'):
@@ -41,14 +41,14 @@ class RadarChart(Widget):
     # Chart metadata
     min_value: int = 0
     max_value: int = 20
-    make_chart_round: bool = True
+    round: bool = True
+    show_tick_labels: bool = False
+    rotate_node_titles: bool = True
     tick_count: int = 2
-    show_tick_labels = False
-    rotate_node_titles = True
 
     # Nodes (each label) and the datasets with the values to each node. Num entries must == len(nodes)
     nodes: list[str] = field(default_factory=lambda: ["Node 1", "Node 2", "Node 3", "Node 4", "Node 5"])
-    datasets: list[Dataset] = field(default_factory=lambda: [Dataset()])
+    datasets: list[Dataset] = field(default_factory=lambda: [Dataset(entries=[10, 10, 10, 10, 10])])
 
     def __post_init__(self):
         self.datasets = [
@@ -57,7 +57,8 @@ class RadarChart(Widget):
         ]
 
     def add_dataset(self):
-        self.datasets.append(Dataset())
+        mid_value = self.max_value // 2
+        self.datasets.append(Dataset(entries=[mid_value for _ in self.nodes]))
 
     def delete_dataset(self, idx: int):
         if 0 <= idx < len(self.datasets):
@@ -87,26 +88,26 @@ class RadarChart(Widget):
         if self.tick_count > self.max_value:
             self.tick_count = self.max_value
 
+    # Set the new minimum value for the radar chart
     def set_min_value(self, new_min: int):
-        self.min_value = new_min
-        if self.min_value > self.max_value:
-            self.max_value = self.min_value
-        for ds in self.datasets:
-            for i in range(len(ds.entries)):
-                if ds.entries[i] < self.min_value:
-                    ds.entries[i] = self.min_value
+        if new_min < self.max_value:    # Make sure the new min is less than the current max value
+            self.min_value = new_min
+            for ds in self.datasets:    # Make sure every entry is not below the new min value
+                for i in range(len(ds.entries)):
+                    if ds.entries[i] < self.min_value:
+                        ds.entries[i] = self.min_value
 
+    # Set the new max value for the radar chart
     def set_max_value(self, new_max: int):
-        self.max_value = new_max
-        if self.max_value < self.min_value:
-            self.min_value = self.max_value
-        for ds in self.datasets:
-            for i in range(len(ds.entries)):
-                if ds.entries[i] > self.max_value:
-                    ds.entries[i] = self.max_value
+        if new_max > self.min_value:    # Make sure its bigger than the min value
+            self.max_value = new_max
+            for ds in self.datasets:    # Make sure every entry does not exceed the new max value
+                for i in range(len(ds.entries)):
+                    if ds.entries[i] > self.max_value:
+                        ds.entries[i] = self.max_value
 
 # The SidebarEntry component creates a control for each entry in a dataset with a slider to adjust its value.
-@ft.component
+#@ft.component
 def SidebarEntry(dataset: Dataset, entry_idx: int, value: int, radar_chart: RadarChart) -> ft.Row:
     return ft.Row([
         ft.Text(str(radar_chart.min_value), weight=ft.FontWeight.BOLD, theme_style=ft.TextThemeStyle.LABEL_LARGE),
@@ -133,7 +134,7 @@ def SidebarDataset(radar_chart: RadarChart, dataset: Dataset, idx: int) -> ft.Ex
         [
             shad.MenuItem(
                 content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                on_click=lambda e, c=color: dataset.set_color(c, radar_chart), close_on_click=True, data=(idx, color),
+                on_click=lambda e, c=color: dataset.set_color(c, radar_chart), close_on_click=True, 
                 expand=True
             ) for color in colors
         ],
@@ -144,7 +145,7 @@ def SidebarDataset(radar_chart: RadarChart, dataset: Dataset, idx: int) -> ft.Ex
         title=ft.Text(dataset.title, weight=ft.FontWeight.BOLD, theme_style=ft.TextThemeStyle.LABEL_LARGE),
         trailing=ft.IconButton(
             ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 
-            mouse_cursor=ft.MouseCursor.CLICK, data=idx,
+            mouse_cursor=ft.MouseCursor.CLICK,
             on_click=lambda: radar_chart.delete_dataset(idx)
         ),
         dense=True, tile_padding=ft.Padding.only(left=10, right=10), controls_padding=ft.Padding.only(right=20, left=20),
@@ -161,15 +162,17 @@ def SidebarDataset(radar_chart: RadarChart, dataset: Dataset, idx: int) -> ft.Ex
 
 # Creates a control for our keys above our chart with a color indicator and editable title
 @ft.component
-def DatasetKey(dataset: Dataset) -> ft.Container:
-    return ft.Container(
-        ft.Row([
+def DatasetKey(dataset: Dataset) -> ft.Row:
+    return ft.Row(
+        tight=True, 
+        spacing=6,
+        margin=6,
+        controls=[
             ft.Container(
                 height=30, width=80, 
                 border=ft.Border.all(2, dataset.color), 
                 bgcolor=ft.Colors.with_opacity(0.2, dataset.color)
             ),
-            #ft.Text(ds.get('title', "Data Set"), style=ft.TextStyle(weight=ft.FontWeight.BOLD)),
             ft.TextField(
                 dataset.title, dense=True,
                 border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
@@ -178,36 +181,30 @@ def DatasetKey(dataset: Dataset) -> ft.Container:
                 content_padding=4, capitalization=ft.TextCapitalization.SENTENCES,
                 width=140, bgcolor=ft.Colors.TRANSPARENT, multiline=True
             ),
-        ], tight=True, spacing=6),
-        border_radius=ft.BorderRadius.all(4), padding=ft.Padding.all(6),
-        #margin=ft.Margin.only(left=10),
+        ]
     )
 
 # Creates the node control in the sidebar
 @ft.component
-def SidebarNode(radar_chart: RadarChart, title: str, idx: int) -> ft.Container:
-    return ft.Container(
-        ft.TextField(
-            value=title, 
-            dense=True, data=idx, expand=True,
-            on_change=lambda e: radar_chart.set_node_title(idx, e.control.value),
-            content_padding=4,
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            text_style=ft.TextStyle(size=14, weight=ft.FontWeight.BOLD),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            suffix=ft.IconButton(       #  Delete button
-                ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 
-                mouse_cursor="click" if idx >= 3 else None, 
-                data=idx,
-                on_click=lambda: radar_chart.delete_node(idx) if idx >= 3 else None,
-                opacity=1 if idx >= 3 else 0,
-                disabled=idx < 3
-            )    
-        ),
-        border_radius=4,
+def SidebarNode(radar_chart: RadarChart, title: str, idx: int) -> ft.TextField:
+    return ft.TextField(
+        value=title, 
+        dense=True, data=idx, expand=True,
+        on_change=lambda e: radar_chart.set_node_title(idx, e.control.value),
+        content_padding=4,
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        text_style=ft.TextStyle(size=14, weight=ft.FontWeight.BOLD),
+        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+        suffix=ft.IconButton(       #  Delete button
+            ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 
+            mouse_cursor="click" if idx >= 3 else None, 
+            data=idx,
+            on_click=lambda: radar_chart.delete_node(idx) if idx >= 3 else None,
+            opacity=1 if idx >= 3 else 0,
+            disabled=idx < 3
+        )    
     )
 
-#@ft.component
 # Cant be a component, because chart needs to ctrl straight away
 def DatasetView(dataset: Dataset) -> fch.RadarDataSet:
     return fch.RadarDataSet(
@@ -220,8 +217,6 @@ def DatasetView(dataset: Dataset) -> fch.RadarDataSet:
 # The masterview for the radar charts
 @ft.component
 def RadarChartView(radar_chart: RadarChart, story: Story):
-
-    print("RadarChartView")
     
     # Build our dataset controls for the chart
     dataset_chart_ctrls = [
@@ -235,7 +230,7 @@ def RadarChartView(radar_chart: RadarChart, story: Story):
         border_color=ft.Colors.TRANSPARENT,
         entry_radius=4,
         entries=[
-            fch.RadarDataSetEntry(radar_chart.min_value if idx == 0 else radar_chart.max_value) for idx, node in enumerate(radar_chart.nodes)
+            fch.RadarDataSetEntry(radar_chart.min_value if idx == 0 else radar_chart.max_value) for idx, _ in enumerate(radar_chart.nodes)
         ],
     )
 
@@ -249,7 +244,7 @@ def RadarChartView(radar_chart: RadarChart, story: Story):
         #on_event=lambda e: print(e),
         #radar_border_side=ft.BorderSide(1, ft.Colors.OUTLINE),
         #border=ft.Border.all(1, ft.Colors.OUTLINE),
-        titles=[fch.RadarChartTitle(title, None if radar_chart.rotate_node_titles else 360) for title in radar_chart.nodes],
+        titles=[fch.RadarChartTitle(title, None if radar_chart.rotate_node_titles else 360, 0.1) for title in radar_chart.nodes],
         center_min_value=True,
         tick_count=radar_chart.tick_count,
         ticks_text_style=ft.TextStyle(
@@ -259,7 +254,7 @@ def RadarChartView(radar_chart: RadarChart, story: Story):
         title_text_style=ft.TextStyle(size=24, weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE),
         animation=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         title_position_percentage_offset=0.1,
-        radar_shape=fch.RadarShape.CIRCLE if radar_chart.make_chart_round else fch.RadarShape.POLYGON,
+        radar_shape=fch.RadarShape.CIRCLE if radar_chart.round else fch.RadarShape.POLYGON,
         interactive=True
     )    
 
@@ -283,8 +278,8 @@ def RadarChartView(radar_chart: RadarChart, story: Story):
             HighlightButton(ft.Icon(ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY), is_round=True, use_padding=True),
             [
                 shad.Switch(
-                    label="Make Chart Round", value=radar_chart.make_chart_round,
-                    on_change=lambda: radar_chart.__setattr__('make_chart_round', not radar_chart.make_chart_round),
+                    label="Make Chart Round", value=radar_chart.round,
+                    on_change=lambda: radar_chart.__setattr__('round', not radar_chart.round),
                     margin=ft.Margin.all(10)
                 ),
                 shad.Switch(
