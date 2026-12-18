@@ -439,8 +439,8 @@ def WidgetNodeView(
         set_source(ref_widget.id)        
 
         # Set our feedbacks start and end to the same starting point
-        fsp.current = (node.left + e.local_position.x - FEEDBACK_OFFSET_X, node.top + e.local_position.y - FEEDBACK_OFFSET_Y)
-        fep.current = (node.left + e.local_position.x - FEEDBACK_OFFSET_X, node.top + e.local_position.y - FEEDBACK_OFFSET_Y)
+        fsp.current = (node.left + e.local_position.x - FEEDBACK_OFFSET_X, node.top + e.local_position.y - FEEDBACK_OFFSET_Y + 25)
+        fep.current = (node.left + e.local_position.x - FEEDBACK_OFFSET_X, node.top + e.local_position.y - FEEDBACK_OFFSET_Y + 25)
         set_feedback_start_position((fsp.current[0], fsp.current[1]))
 
     # Update the visual feedback to follow our mouse as we drag to create a new edge
@@ -608,7 +608,8 @@ def WidgetNodeView(
             style=ft.TextStyle(NODE_LABEL_HEIGHT, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
             text_align=ft.TextAlign.CENTER,
             width=NODE_SIZE,
-            overflow=ft.TextOverflow.ELLIPSIS
+            overflow=ft.TextOverflow.ELLIPSIS,
+            #height=NODE_LABEL_HEIGHT,
         ),
         on_pan_update=move_widget_node,
         mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
@@ -622,6 +623,7 @@ def WidgetNodeView(
         border=ft.Border.all(1, ref_widget.color),
         shadow=STACK_ITEM_HIGHLIGHT_SHADOW(ref_widget.color) if highlighting else STACK_ITEM_UNHIGHLIGHT_SHADOW(ref_widget.color),
         bgcolor=ft.Colors.SURFACE,
+        clip_behavior=ft.ClipBehavior.HARD_EDGE,
         content=shad.ContextMenu(
             items=get_widget_node_menu_items(),
             content=ft.GestureDetector(
@@ -646,12 +648,13 @@ def WidgetNodeView(
 
     return ft.Column(
         width=NODE_IMAGE_SIZE,    # Pad for border radius
-        height=NODE_SIZE,   # Pad for border radius
+        #height=NODE_SIZE,   # Pad for border radius
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         spacing=0,
         left=node.left,
         top=node.top,
         offset=ft.Offset(-0.5, -0.5),
+        tight=True,
         animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
         controls=[
             shad.ContextMenu(
@@ -806,19 +809,14 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
             *icon_ctrls,
             *node_ctrls,
 
-            # Drag target to accept widget drags from the rail
+            # Drag target to accept widget drags from the rail, and holds our feedback canvas
             ft.DragTarget(    
-                ft.Container(expand=True, ignore_interactions=True),
+                ft.Container(expand=True, ignore_interactions=True, content=feedback_canvas),
                 expand=True, group="widgets",
                 on_accept=accept_drag,
             ),
 
-            # Feedback line for new connections as they are being made
-            ft.Container(
-                expand=True, 
-                ignore_interactions=True,
-                content=feedback_canvas,
-            )
+            
         ]
     )
 
