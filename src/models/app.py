@@ -56,7 +56,7 @@ class App:
         ''' Returns the currently active story if there is one'''
         
         page = ft.context.page
-        if not page.route.startswith("/stories/"):
+        if not page.route.startswith("stories/"):
             return None
         for story in self.stories.values():
             if story.route.lstrip("/") == page.route.lstrip("/"):
@@ -67,6 +67,7 @@ class App:
         ''' Saves our story on page '''
         story = self.get_active_story()
         if story:
+            print(f"Saving story: {story.title}")
             await story.save_widgets()
             await story.save_file() # Save the story's file
 

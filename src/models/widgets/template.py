@@ -63,12 +63,7 @@ class Template(Widget):
             index = [i for i, (k, v) in enumerate(data) if k == section_name][0]
             data.pop(index)
             self.sections = dict(data)
-            if self.selected_index > len(self.sections):
-                self.selected_index = max(0, len(self.sections - 1))    # Offset overview tab
-
-            # Adjust the selected index if the removed section was before the current selection
-            if index < self.selected_index:
-                self.selected_index = max(0, self.selected_index - 1)
+            self.selected_index = min(self.selected_index, len(self.sections))
 
     def rename_section(self, section_name: str, new_section_name: str):
         new_section_title = sanitize(new_section_name)
@@ -89,7 +84,9 @@ class Template(Widget):
             section_name = section_names.pop(old_index)
             section_names.insert(new_index, section_name)
             self.sections = {name: self.sections[name] for name in section_names}
-            self.selected_index = new_index
+            self.selected_index = new_index + 1
+            # Dictionary equality ignores order, so this assignment may not notify.
+            self.notify()
 
     def add_field(self, section_name: str, field_name: str, value: str=""):
         field_name = sanitize(field_name) or ""
@@ -421,11 +418,11 @@ def SectionTab(template: Template, index: int, section_name: str):
             ),
             shad.MenuItem(
                 "Move Left", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20, rotate=math.pi),
-                on_click=lambda: template.move_section(index, -1), disabled=index <= 1
+                on_click=lambda: template.move_section(index - 1, index - 2), disabled=index <= 1
             ),
             shad.MenuItem(
                 "Move Right", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20),
-                on_click=lambda: template.move_section(index, 1), disabled=index >= len(template.sections)
+                on_click=lambda: template.move_section(index - 1, index), disabled=index >= len(template.sections)
             ),
             shad.Separator(ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(  # Delete section option
@@ -471,13 +468,10 @@ def TemplateView(template: Template, story: Story):
         lambda: [
             ft.Text("Overview")
         ] + [
-            SectionTab(template, index + 1, section_name) for index, section_name in enumerate(template.sections)
+            SectionTab(template, index + 1, section_name, key=f"section-{index}:{template.id}") for index, section_name in enumerate(template.sections)
         ],
-        dependencies=[template.sections.keys()]
+        dependencies=[tuple(template.sections)]
     )    
-
-    
-    
 
     thumbnail = ft.Container()  # Just a container to hold the one larger image
 
@@ -573,7 +567,7 @@ def TemplateView(template: Template, story: Story):
         lambda: [overview_view] + [
             Section(template, section_name, section_data) for section_name, section_data in template.sections.items()
         ],
-        dependencies=[template.sections, template.images]
+        dependencies=[tuple(template.sections), template.sections, template.images]
     )
 
     # Our tab views

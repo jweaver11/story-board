@@ -286,12 +286,10 @@ class Story:
             # Adjust so we maintain tab position if removed widget was lower idx than current one
             if removed_index < self.workspace_selected_index:
                 self.workspace_selected_index = max(0, self.workspace_selected_index - 1)
-                yield
 
             # Clamp the workspace_selected_index to the remaining widgets
             if self.workspace_selected_index > len(remaining) - 1:
                 self.workspace_selected_index = len(remaining) - 1
-                yield 
 
             # Touch the observable by reassigning the list
             self.visible_widgets = remaining
