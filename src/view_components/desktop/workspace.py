@@ -55,12 +55,12 @@ def get_widget_view(widget: Widget, story: Story):
 
 # Placeholder tab control for when there are no widgets in the workspace
 def create_placeholder_tab_ctrl() -> ft.Tab:
-    return ft.Tab(" <- Add Widget")
+    return ft.Tab(" ")
 
 # Placeholder tab view for when there are no widgets in the workspace
 def create_placeholder_tab_view() -> ft.Container:
     return ft.Container(
-        ft.Text(" ", theme_style=ft.TextThemeStyle.TITLE_LARGE), 
+        ft.Text("Select or create a widget to get started", theme_style=ft.TextThemeStyle.TITLE_LARGE, color=ft.Colors.ON_SURFACE_VARIANT), 
         expand=True, alignment=ft.Alignment.CENTER
     )
 
@@ -106,10 +106,11 @@ def WorkspaceTabBar(active_widget: Widget | None, workspace_widgets: list[Widget
     return ft.TabBar(
         tabs=tab_controls,
         scrollable=True,
-        indicator_color=active_widget.color if active_widget else ft.Colors.PRIMARY,
+        indicator_color=active_widget.color if active_widget else ft.Colors.TRANSPARENT,
         divider_height=2,
         enable_feedback=False,
         label_padding=ft.Padding.only(left=6),
+        width=0 if not workspace_widgets else None
     )
 
 def build_views_list(workspace_widgets: list[Widget], story: Story) -> list[ft.Control]:
@@ -130,9 +131,9 @@ def build_views_list(workspace_widgets: list[Widget], story: Story) -> list[ft.C
 
 # Our workspace object that is stored in our story object
 @ft.component
-def Workspace(story: Story, selected_idx: int, hide_widget: callable):
+def Workspace(story: Story, selected_idx: int, hide_widget: callable, visible: bool=True):
 
-    print("Workspace")
+    #print("Workspace")
     
     # Sets our new selected index when we change tabs and updates the tab bar indicator color to match the new selected tab
     async def tab_change(e: ft.Event):
@@ -180,7 +181,7 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         selected_index=selected_idx,  
         on_change=tab_change,
         animation_duration=100,
-        key="workspace_tabs",
+        key=f"{story.id}:workspace_tabs",
         content=ft.Column(
             expand=True, spacing=0,
             controls=[
@@ -197,6 +198,7 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable):
         border_radius=6,
         border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
         margin=ft.Margin.only(bottom=6, right=6),
+        visible=visible,
         content=tabs,
-        key="workspace_container"
+        key=f"{story.id}:workspace_container"
     )

@@ -20,6 +20,7 @@ from models.views.loading import LoadingView
 from utils.configure_page import configure_page
 from models.views.story import StoryView
 from models.views.welcome import WelcomeView
+from models.views.tutorial import TutorialView
 from utils.sanitize import sanitize
 from contexts.contexts import AppContext, SettingsContext, StoryContext
 from contexts.settings import Settings
@@ -55,6 +56,8 @@ class App:
         ''' Returns the currently active story if there is one'''
         
         page = ft.context.page
+        if not page.route.startswith("/stories/"):
+            return None
         for story in self.stories.values():
             if story.route.lstrip("/") == page.route.lstrip("/"):
                 return story
@@ -118,7 +121,7 @@ class App:
     
     
     # Called when app creates a new story. Accepts our title, page reference, a template, and a type
-    def create_story(self, title: str, template: str = "default") -> Story:
+    def create_story(self, title: str, template: str="default", change_route: bool=True) -> Story:
         ''' Creates the new story object and has it run its 'startup' method. Changes route so our view displays the new story '''
 
         ft.context.page.run_task(self.save_current_story)
@@ -128,7 +131,8 @@ class App:
         
         # Create a new story object and add it to our stories dict
         self.stories[story.id] = story
-        ft.context.page.navigate(story.route)
+        if change_route:
+            ft.context.page.navigate(story.route)
 
         return story
 
@@ -148,7 +152,7 @@ def StoryRoute() -> ft.View:
 
     # Grab current route and extract the story ID from it
     current_route = ft.context.page.route
-    story_id = current_route.split("/")[-1]  
+    story_id = current_route.split("/")[-1]  if current_route.startswith("/stories/") else ""
 
     # Grab our app and create the story
     app: App = ft.use_context(AppContext)
@@ -170,14 +174,12 @@ def StoryRoute() -> ft.View:
 @ft.component
 def build_router():
 
-    #print("Route is ", ft.context.page.route)
-
     return ft.Router(
         [
             ft.Route(index=True, component=HomeView),
             ft.Route("welcome", component=WelcomeView),
             ft.Route("loading", component=LoadingView),
-            #ft.Route(path="tutorial", component=lambda: TutorialView()),
+            ft.Route("tutorial", component=TutorialView),     # Will create its own story to run the tutorial with
             ft.Route("stories/:story_id", component=StoryRoute)
         ],
         not_found=ErrorView(),

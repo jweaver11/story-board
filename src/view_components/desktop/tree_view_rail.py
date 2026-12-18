@@ -21,7 +21,9 @@ RAIL_RESIZER_WIDTH = 8
 
 # Class is created in main on program startup
 @ft.component
-def TreeViewRail():
+def TreeViewRail(visible: bool=True, rail_width: int=None):
+
+    #print("TreeViewRail")
 
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
@@ -48,8 +50,6 @@ def TreeViewRail():
                 await story.move_folder(identifier, story.get_content_directory_path())
             except (OSError, ValueError) as ex:
                 page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
-
-    
 
 
     # Called when new category button or menu option is clicked
@@ -416,11 +416,11 @@ def TreeViewRail():
         # Set the new value
         set_rail_width(new_width)
 
-    def set_size():
+    def set_size(e=None):
         settings.__setattr__('tree_view_rail_width', rail_width)
         set_is_resizing(False)
 
-    rail_width, set_rail_width = ft.use_state(settings.tree_view_rail_width)
+    rail_width, set_rail_width = ft.use_state(rail_width if rail_width is not None else settings.tree_view_rail_width)
 
     # The actual resizer for the active rail (gesture detector)
     tree_view_rail_resizer = ft.GestureDetector(
@@ -428,7 +428,7 @@ def TreeViewRail():
         mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
         on_pan_start=lambda: set_is_resizing(True),
         on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
-        on_pan_end=lambda: set_size(),  # Save the resize when app is done dragging
+        on_pan_end=set_size,  # Save the resize when app is done dragging
         drag_interval=40,
         width=RAIL_RESIZER_WIDTH,
         visible=not ft.context.page.platform.is_mobile()
@@ -462,6 +462,7 @@ def TreeViewRail():
     return ft.Row(
         spacing=0,
         tight=True,
+        visible=visible,
         controls=[
             rail_container,
             tree_view_rail_resizer

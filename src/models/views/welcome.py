@@ -27,16 +27,6 @@ def WelcomeView() -> ft.View:
         opacity=0 if not animating else 1,      # Opacity gets changed in main
         animate_opacity=ft.Animation(5000, ft.AnimationCurve.EASE_IN_OUT),
     )
-
-    run_tutorial_button = shad.Button(
-        "Run Tutorial", 
-        size=shad.ButtonSize.LG,
-        on_click=lambda: page.navigate("/"), 
-        variant=shad.ButtonVariant.OUTLINE,
-        opacity=0 if not animation_done else 1,
-        disabled=not animation_done,
-        animate_opacity=ft.Animation(250, ft.AnimationCurve.EASE_IN_OUT),
-    )
     skip_tutorial_button = shad.Button(
         "Skip Tutorial", 
         size=shad.ButtonSize.LG,
@@ -46,6 +36,16 @@ def WelcomeView() -> ft.View:
         disabled=not animation_done,
         animate_opacity=ft.Animation(250, ft.AnimationCurve.EASE_IN_OUT),
     )
+    run_tutorial_button = shad.Button(
+        "Run Tutorial", 
+        size=shad.ButtonSize.LG,
+        on_click=lambda: page.navigate("/tutorial"), 
+        variant=shad.ButtonVariant.OUTLINE,
+        opacity=0 if not animation_done else 1,
+        disabled=not animation_done,
+        animate_opacity=ft.Animation(250, ft.AnimationCurve.EASE_IN_OUT),
+    )
+    
 
     return ft.View(
         route="/welcome",

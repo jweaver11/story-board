@@ -983,10 +983,11 @@ def ResourcesView(app, settings: Settings, story: Story=None):
     ''' Loads our resources settings view '''
     page = ft.context.page
 
-    async def _run_tutorial(e=None):
-        page.show_dialog(shad.Toast("The tutorial is not currently available."))
+    async def run_tutorial(e=None):
+        await app.save_current_story()
+        page.navigate("/tutorial")
 
-    async def _discord_clicked(e=None):
+    async def discord_clicked(e=None):
         webbrowser.open("https://discord.gg/FMXPwxB5G3")
 
     
@@ -999,13 +1000,13 @@ def ResourcesView(app, settings: Settings, story: Story=None):
             ft.Row([
                 ft.Container(
                     ft.Text("Click here to Run Tutorial", color=ft.Colors.PRIMARY, theme_style=ft.TextThemeStyle.BODY_MEDIUM, weight=ft.FontWeight.W_500), 
-                    on_click=_run_tutorial,
+                    on_click=run_tutorial,
                 ),
                 ft.Container(
                     ft.IconButton(
                         ft.Icons.SCHOOL_OUTLINED,
                         icon_color=ft.Colors.PRIMARY,
-                        on_click=_run_tutorial,  mouse_cursor="click", bgcolor=ft.Colors.SURFACE,
+                        on_click=run_tutorial, mouse_cursor="click", bgcolor=ft.Colors.SURFACE,
                         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=4)),
                         tooltip="Click here to run the tutorial"
                     ),
@@ -1014,13 +1015,13 @@ def ResourcesView(app, settings: Settings, story: Story=None):
                 ft.Text("Join our", theme_style=ft.TextThemeStyle.BODY_MEDIUM, color=ft.Colors.ON_SURFACE_VARIANT, ),
                 ft.Container(
                     ft.Text("Discord", color=ft.Colors.PRIMARY, theme_style=ft.TextThemeStyle.BODY_MEDIUM, weight=ft.FontWeight.W_500),
-                    on_click=_discord_clicked,
+                    on_click=discord_clicked,
                 ),
                 ft.Container(
                     ft.IconButton(
                         ft.Icons.DISCORD,
                         icon_color=ft.Colors.PRIMARY,
-                        on_click=_discord_clicked,  mouse_cursor="click", bgcolor=ft.Colors.SURFACE,
+                        on_click=discord_clicked,  mouse_cursor="click", bgcolor=ft.Colors.SURFACE,
                         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=4)),
                         tooltip="Click here to join our Discord"
                     ),

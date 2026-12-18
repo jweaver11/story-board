@@ -28,6 +28,7 @@ from google.auth.exceptions import RefreshError, TransportError
 from googleapiclient.errors import HttpError
 import webbrowser
 import httplib2
+from utils.tutorial import run_tutorial
 
 # Folders that sit inside the story
 @ft.observable
@@ -49,6 +50,7 @@ class Story:
     tag: str = "story"
     id: str = field(default_factory=lambda: str(uuid.uuid4()))  
     route: str = None
+    is_tutorial_story: bool = False     # Whether the tutorial route was called for this story. We will handle things differently
 
     # The template used for this story, and if we have created its content yet
     template: str = "blank"
@@ -68,9 +70,9 @@ class Story:
         # Set our route and create template content
         self.route = f"stories/{self.id}"
         if self.template_created == False:
-            ft.context.page.run_task(self.create_template_content)
             self.template_created = True
-
+            ft.context.page.run_task(self.create_template_content)
+            
         # Load our folders into dataclass objects
         self.folders = {
             folder_path: Folder(**folder_data)
@@ -134,6 +136,7 @@ class Story:
 
     # Creates our template content based on the selected template
     async def create_template_content(self):
+
         match self.template:
             case "blank":   # None. Stories that are loaded (not just created) run this, so their content remains empty/unchanged
                 summary = await self.create_widget("Summary", "manuscript", update=False)
@@ -230,10 +233,10 @@ class Story:
             ft.context.page.show_dialog(shad.Toast(f"Deleted {widget.title}"))
 
     # Called to show the widget in the workspace
-    async def show_widget(self, e: ft.Event[ft.Control]):
+    async def show_widget(self, e: ft.Event[ft.Control]=None, widget_id: str=None):
         ''' Shows this widget in the workspace if it is hidden '''
 
-        widget_id = e.control.data
+        widget_id = e.control.data if e else widget_id
         if not widget_id:
             print("Error: No widget ID found in event control data")
             return
@@ -469,7 +472,10 @@ class Story:
         await self.save_file()
         self.notify()
         
-    def start_periodic_worker(self):
+    def start_periodic_worker(self, page: ft.Page):
+        #if page.route == "/tutorial":
+            #page.overlay.append(run_tutorial(self))
+            #return
         self._periodic_worker_running = True
         self._periodic_worker = ft.context.page.run_task(self._periodic_save_widget)
 
@@ -704,7 +710,6 @@ class Story:
 
         match action:
             case 'create':
-
                 if not self.app.is_cloud_authed():
                     ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to create {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
                     return (False, "Not authenticated")
@@ -799,13 +804,13 @@ def StoryView(story: Story) -> ft.View:
     from view_components.desktop.tree_view_rail import TreeViewRail
     from view_components.desktop.workspace import Workspace
 
-    print("StoryView")
     app = ft.use_context(AppContext)
 
-    # Set our specific event to detect keyboard events for the story
-    ft.context.page.title = f"StoryBoard (alpha) - {story.title}"   # Set our page title
+    # Set ourp age title
+    ft.context.page.title = f"StoryBoard (alpha) - {story.title}"   
 
-    ft.on_mounted(lambda: story.start_periodic_worker())
+    # Set auto saving and unset it when we unmount
+    ft.on_mounted(lambda: story.start_periodic_worker(ft.context.page))
     ft.on_unmounted(story.on_view_unmount)
 
 

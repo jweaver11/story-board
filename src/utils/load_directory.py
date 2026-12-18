@@ -50,7 +50,7 @@ def load_directory_controls(
     def _canon_path(p: str) -> str:
         return os.path.normcase(os.path.normpath(p))
 
-    print("Loading Directory Controls", "TreeViewRail" if in_base_directory else "RailFolder")
+    #print("Loading Directory Controls", "TreeViewRail" if in_base_directory else "RailFolder")
     
     try: 
 

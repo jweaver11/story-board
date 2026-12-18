@@ -28,8 +28,6 @@ from typing import Callable, Optional, cast
 @ft.component
 def MenuBar():
 
-    print("MenuBar")
-
     page = ft.context.page
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
@@ -406,12 +404,7 @@ def MenuBar():
         ],
     )
 
-
-
-    
-
     settings_button = HighlightButton(content=ft.Icon(ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY), use_padding=True, on_tap=handle_settings_clicked)
-
 
     return ft.Container(
         bgcolor=ft.Colors.SURFACE, 
