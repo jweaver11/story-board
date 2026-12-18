@@ -28,7 +28,6 @@ from typing import Callable, Optional, cast
 @ft.component
 def MenuBar():
 
-    page = ft.context.page
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
     story = ft.use_context(StoryContext)
@@ -38,8 +37,8 @@ def MenuBar():
     def handle_create_story(e):
         ''' Opens a dialog to create a new story. Checks story is unique or not '''
 
-        if page.route == "/tutorial":
-            return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+        if ft.context.page.route == "/tutorial":
+            return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
         
         async def submit_new_story(e=None):
             ''' Creates a new story with the given title '''
@@ -47,7 +46,7 @@ def MenuBar():
             title = story_title_field.value.strip()
             
             if not title or not check_story_unique(app, title, None):
-                page.show_dialog(shad.Toast(
+                ft.context.page.show_dialog(shad.Toast(
                     "Story title cannot be empty" if not title else f"A story named '{title}' already exists",
                     variant=shad.ToastVariant.DESTRUCTIVE,
                 ))
@@ -100,8 +99,8 @@ def MenuBar():
     async def handle_open_story(e=None):
         ''' Opens a dialog to open an existing story '''
 
-        if page.route == "/tutorial":
-            return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+        if ft.context.page.route == "/tutorial":
+            return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
         
 
@@ -184,9 +183,8 @@ def MenuBar():
             ft.context.page.pop_dialog()
 
             if source == "cloud":
-                page = ft.context.page
                 if app.cloud_syncing:
-                    page.show_dialog(shad.Toast("A cloud sync is already in progress.", variant=shad.ToastVariant.DESTRUCTIVE))
+                    ft.context.page.show_dialog(shad.Toast("A cloud sync is already in progress.", variant=shad.ToastVariant.DESTRUCTIVE))
                     return
                 active = app.get_active_story()
                 if active and os.path.basename(os.path.normpath(active.get_directory_path())) == story_id:
@@ -194,23 +192,20 @@ def MenuBar():
                     return
                 app.cloud_syncing = True
                 try:
-                    page.show_dialog(shad.Toast("Pulling changes from your google drive..."))
+                    ft.context.page.show_dialog(shad.Toast("Pulling changes from your google drive..."))
                     await app.save_current_story()
                     story = await google_drive.import_story_cloud(app, story_id)
                 except Exception as ex:
-                    page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
+                    ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
                     return
                 finally:
                     app.cloud_syncing = False
-                page.show_dialog(shad.Toast("Pulled story from Google Drive"))
+                ft.context.page.show_dialog(shad.Toast("Pulled story from Google Drive"))
             else:
                 await app.save_current_story()
                 story = app.stories[story_id]
 
-            await ft.context.page.push_route(story.route)
-            
-            ft.context.page.update()
-
+            ft.context.page.navigate(story.route)
 
         open_button = shad.Button("Open", on_click=open_selected_story, disabled=True, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM)
 
@@ -239,8 +234,8 @@ def MenuBar():
 
     def handle_rename_story(e: ft.Event=None):
 
-        if page.route == "/tutorial":
-            return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+        if ft.context.page.route == "/tutorial":
+            return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
         async def rename_story(e=None):
             ft.context.page.pop_dialog()
@@ -303,13 +298,13 @@ def MenuBar():
 
     async def handle_settings_clicked(e=None):
         ''' Goes to the settings page '''
-        if page.route == "/tutorial":
-            return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+        if ft.context.page.route == "/tutorial":
+            return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
         set_show_settings_dlg(True)
     
     async def handle_delete_story(e=None):
-        if page.route == "/tutorial":
-            return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+        if ft.context.page.route == "/tutorial":
+            return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
 
         async def confirm_delete(e=ft.Event):
             try:
@@ -333,14 +328,13 @@ def MenuBar():
 
                 
 
-                page = ft.context.page
                 async def delete_cloud_copy():
                     try:
                         await asyncio.to_thread(google_drive.delete_story, story_id)
-                        page.show_dialog(shad.Toast(f"{title} deleted successfully (also removed from Google Drive).", variant=shad.ToastVariant.DESTRUCTIVE))
+                        ft.context.page.show_dialog(shad.Toast(f"{title} deleted successfully (also removed from Google Drive).", variant=shad.ToastVariant.DESTRUCTIVE))
                     except Exception as ex:
-                        page.show_dialog(shad.Toast(f"{title} deleted locally, but the cloud copy could not be deleted: {google_drive.describe_error(ex)}", variant=shad.ToastVariant.DESTRUCTIVE))
-                page.run_task(delete_cloud_copy)
+                        ft.context.page.show_dialog(shad.Toast(f"{title} deleted locally, but the cloud copy could not be deleted: {google_drive.describe_error(ex)}", variant=shad.ToastVariant.DESTRUCTIVE))
+                ft.context.page.run_task(delete_cloud_copy)
 
             except Exception as e:
                 print(f"Error deleting story: {e}")
@@ -410,7 +404,7 @@ def MenuBar():
         bgcolor=ft.Colors.SURFACE, 
         content=ft.Row(
             spacing=0, 
-            visible=not page.platform.is_mobile(),
+            visible=not ft.context.page.platform.is_mobile(),
             alignment=ft.MainAxisAlignment.SPACE_BETWEEN,
             margin=ft.Margin.only(left=6),
             controls=[
@@ -430,20 +424,3 @@ def MenuBar():
             ]
         )
     )
-
-    page.appbar = ft.AppBar(
-        file_options,
-        title=story.data.get('title') if story else "StoryBoard",
-        actions=[
-            ft.Text(
-                "Alpha", color=ft.Colors.PRIMARY, weight=ft.FontWeight.BOLD, 
-                tooltip="Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs"
-            ),  # Feedback button
-            ft.Icon(
-                ft.Icons.INFO_OUTLINED, color=ft.Colors.PRIMARY, scale=.5, 
-                tooltip="Storyboard is currently in alpha. Bugs are expected. More features coming soon! \nJoin the Discord (Settings -> Resources) to suggest your features and report bugs"
-            ),
-            CloudButton(app),
-            settings_button,   # Settings button
-        ]
-    ) if page.platform.is_mobile() else None

@@ -13,7 +13,7 @@ from view_components.desktop.workspace import Workspace
 from contexts.contexts import AppContext, StoryContext
 import uuid
 
-LAST_TUTORIAL_STEP = 23
+LAST_TUTORIAL_STEP = 22
 INITIAL_RAIL_WIDTH = 275
 
 # Sets page title after mounting
@@ -40,8 +40,6 @@ story = None
 @ft.component
 def TutorialView() -> ft.View:
     global story
-
-    #print("TutorialView Called")
 
     # Grab the app context, and set the story value. Set the page title
     app = ft.use_context(AppContext)
@@ -224,58 +222,53 @@ def TutorialOverlay(
                 set_arrow_flip(ft.Flip(True))
                 set_workspace_visible(True)
             case 7:
-                set_tip_title_text("Google Doc")
-                set_tip_text("Create and edit google docs from within your story in StoryBoard.\n\n" \
-                    "This widget is disabled until you connect your Google account (and in the tutorial).")
-                await create_widget("google_doc")
-            case 8:
                 set_tip_title_text("Manuscript")
                 set_tip_text("The meat and potatoes for creating all novel-based stories.\n\n" \
                     "Similar to Google Docs and Microsoft Word, use the manuscript widget as your built-in text editor.\n\n" \
                     "Many widgets have sidebars on the right side for additional info and options.")
                 await create_widget("manuscript")
-            case 9:
+            case 8:
                 set_tip_title_text("Note")
                 set_tip_text("The perfect note-card organization board for all your ideas, themes, research, and anything else you can imagine.")
                 await create_widget("note")
-            case 10:
+            case 9:
                 set_tip_title_text("Kanban")
                 set_tip_text("A widget for organizing tasks and story elements in a Kanban board style." \
                 "\n\nCreate columns for different stages of your workflow and move cards between them as you progress." \
                 "\n\nOpen settings -> templates to customize your Kanban template.")
                 await create_widget("kanban")
-            case 11:
+            case 10:
                 set_tip_title_text("Plotline")
                 set_tip_text("Plotlines help visualize your Story's progression using plot points and markers." \
                 "\n\nRight click the plotline to add new plot points or markers, and to see the rest of the options. " \
                 "These options can be set to default for all new Plotlines in settings -> widgets" \
                 "\n\nThis widget also works well for tracking D&D Campaigns :)")
                 await create_widget("plotline")
-            case 12:
+            case 11:
                 set_tip_title_text("Plot Chart")
                 set_tip_text("As the alternative to Plotlines, Plot Charts allow you to organize your Story's progression in a node-edge based structure." \
                 "\n\nThese particularly shine when you need to track complex storylines with multiple branching paths." \
                 "\n\nRight click anywhere on the stack to add a new Node, then drag the connectors to connect to other Nodes.")
                 await create_widget("plot_chart")
-            case 13:
+            case 12:
                 set_tip_title_text("Map")
                 set_tip_text("A widget for visualizing the geography of your world." \
                 "\n\nRight click the map to create locations with fleshed out information, or change the background image." \
                 "\n\nDraw your own maps using StoryBoard, or upload an existing file to use as the map.")
                 await create_widget("map")
-            case 14:
+            case 13:
                 set_tip_title_text("Radar Chart")
                 set_tip_text("The radar chart is the ultimate vizualization of any power system in your story." \
                 "\n\nUse it to compare different characters, abilities, or any other elements in your story." \
                 "\n\nUse the sidebar to add new datasets and nodes, and adjust options about the chart.")
                 await create_widget("radar_chart")
-            case 15:
+            case 14:
                 set_tip_title_text("Bar Chart")
                 set_tip_text("One of the most common ways to visualize data in your story." \
                 "\n\nUse it to compare different characters, abilities, or any other elements in your story." \
                 "\n\nUse the sidebar to add new groups and rods, and adjust options about the chart.")
                 await create_widget("bar_chart")
-            case 16:
+            case 15:
                 set_tip_title_text("Connection Map")
                 set_tip_text("Visualize connections between characters or any other widgets in your story." \
                 "\n\nDrag widgets from the rail onto the stack to add them to the Connection Map. Drag between characters to create or delete a connection."
@@ -289,43 +282,43 @@ def TutorialOverlay(
                 set_arrow_icon(ft.Icons.ARROW_BACK)
                 set_arrow_rotate(None)
 
-            case 17:
+            case 16:
                 set_tip_title_text("Character")
                 set_tip_text("A widget for all the characters in your story." \
                 "\n\nFlesh out your characters looks, personality, origin, arcs, etc." \
                 "\n\nOpen settings -> templates to customize your character template.")
                 await create_widget("character")   
-            case 18:
+            case 17:
                 set_tip_title_text("World")
                 set_tip_text("Build your world(s) in your story in their entirety." \
                 "\n\nCreate your lore, power systems, government, geography and more!" \
                 "\n\nOpen settings -> templates to customize your world template.")
                 await create_widget("world")   
-            case 19:
+            case 18:
                 set_tip_title_text("Weapon")
                 set_tip_text("A widget for all weapons in your story." \
                 "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
                 "\n\nOpen settings -> templates to customize your weapon template.")
                 await create_widget("weapon")
-            case 20:
+            case 19:
                 set_tip_title_text("Armor")
                 set_tip_text("A widget for all armor in your story." \
                 "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
                 "\n\nOpen settings -> templates to customize your armor template.")
                 await create_widget("armor")
-            case 21:
+            case 20:
                 set_tip_title_text("Item")
                 set_tip_text("A widget for all items, weapons, armor, and MacGuffins in your story." \
                 "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
                 "\n\nOpen settings -> templates to customize your item template.")
                 await create_widget("item")
-            case 22:
+            case 21:
                 set_tip_title_text("MacGuffin")
                 set_tip_text("A widget for all MacGuffins in your story." \
                 "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \
                 "\n\nOpen settings -> templates to customize your MacGuffin template.")
                 await create_widget("macguffin")
-            case 23:
+            case 22:
                 set_tip_title_text("Tutorial Complete!")
                 set_tip_text("Get out there and create your masterpiece!")
                 set_tip_left(ft.context.page.width / 2 - 137.5)

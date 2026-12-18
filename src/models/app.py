@@ -152,7 +152,7 @@ def StoryRoute() -> ft.View:
 
     # Grab current route and extract the story ID from it
     current_route = ft.context.page.route
-    story_id = current_route.split("/")[-1]  if current_route.startswith("/stories/") else ""
+    story_id = current_route.split("/")[-1]  if current_route.startswith("stories/") else ""
 
     # Grab our app and create the story
     app: App = ft.use_context(AppContext)
