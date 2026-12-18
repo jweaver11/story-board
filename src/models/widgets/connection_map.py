@@ -688,8 +688,8 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
             ft.context.page.show_dialog(shad.Toast("Widget is already on the map.", duration=ft.Duration(seconds=8)))
             return
 
-        left = e.local_position.x + (NODE_SIZE)
-        top = e.local_position.y + (NODE_SIZE)
+        left = e.local_position.x + NODE_SIZE // 2
+        top = e.local_position.y 
 
         # Clamp our position to be within the fixed stack boundaries
         left = clamp_position(left, FIXED_STACK_WIDTH, NODE_SIZE // 2 + STACK_CUSHION)
@@ -825,21 +825,24 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
     # Interactive viewer to hold the stack for UI manipulation
     iv = InteractiveViewer(
-        content=shad.ContextMenu(
-            content=ft.Stack([
-                ft.Container(   # BG Image
-                    image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
-                    expand=True, border_radius=4, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, 
+        content=ft.Stack([
+            ft.Container(   # BG Image
+                image=ft.DecorationImage("flow_chart_background.png", repeat=ft.ImageRepeat.REPEAT),
+                
+                expand=True, 
+                border_radius=4, 
+                width=FIXED_STACK_WIDTH,
+                height=FIXED_STACK_HEIGHT, 
+                content=shad.ContextMenu(
+                    items=get_menu_items(connection_map.set_view_mode),
+                    expand=True,
+                    content=ft.Container(expand=True, ignore_interactions=True),
                 ),
-                connections_stack,
-            ]),
-            items=get_menu_items(connection_map.set_view_mode),
-            expand=True,
-            width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT
-        ),
+            ),
+            connections_stack,
+        ]),
+         
     )
-
-    #connection_map.sidebar_notes_label.margin = None
 
     # Set our mounted function
     ft.on_mounted(lambda: did_mount(connection_map))

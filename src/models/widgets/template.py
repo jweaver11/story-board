@@ -445,15 +445,12 @@ def change_tab(template: Template, e: ft.Event[ft.Control]):
 @ft.component
 def TemplateView(template: Template, story: Story):
 
-    print("TemplateView")
-
     # Show the tf to the right of the tabs to name a new section and hide the button
     async def new_section_clicked(e=None):
         set_adding_new_section(True)
         await asyncio.sleep(0.05)
         await tab_header_ref.current.scroll_to(offset=-1, duration=ft.Duration(milliseconds=200))
         await new_section_tf_ref.current.focus()
-
 
     # Grab the settings context to load template data after creation. This just returns early/no logic if already loaded
     settings = ft.use_context(SettingsContext)
