@@ -12,9 +12,8 @@ from styles.highlight_button import HighlightButton
 from styles.tooltip import Tooltip
 from styles.buttons import PopupMenuButton, PopupMenuItem
 from styles.icons import all_icons, all_icons
-from styles.text_styles import ContextMenuTextStyle
 from utils.sanitize import sanitize
-
+from styles.text_styles import context_menu_text
 
 @ft.component
 def NewItemPopover(new_item_clicked: callable):
@@ -104,7 +103,7 @@ def NewItemPopover(new_item_clicked: callable):
                 visible=False
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            ft.Row([ft.Text(f"Templates", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text("Templates"),
             shad.MenuItem(
                 leading=ft.Icon(all_icons.get('character', 'error'), ft.Colors.PRIMARY, size=20), content="Character",
                 data="character", on_click=new_item_clicked_wrapper, close_on_click=True,
@@ -183,7 +182,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             
         # Add our remaining built in options: rename, color change, delete
         return [
-            ft.Row([ft.Text(f"{folder.name}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{folder.name}"),
             NewItemPopover(new_item_clicked),
             ColorPopover(folder),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)), 

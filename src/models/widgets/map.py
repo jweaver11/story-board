@@ -14,7 +14,7 @@ import uuid
 import os
 import flet_shadcn_ui as shad
 from styles.text_fields import SidebarTitleTextField
-from styles.text_styles import ContextMenuTextStyle
+from styles.text_styles import context_menu_text
 from contexts.constants import STACK_CUSHION
 from dataclasses import dataclass, field
 from utils.clamp import clamp_position
@@ -227,7 +227,7 @@ def LabelView(label: Label, delete_label: callable) -> ft.GestureDetector:
     # Returns our options for our label
     def get_label_options() -> list[shad.MenuItem]:
         return [
-            ft.Row([ft.Text(f"{label.value}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{label.value}"),
             shad.MenuItem(        # Edit label text
                 "Rename",
                 leading=ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.WHITE, size=20),
@@ -326,7 +326,7 @@ def LocationView(location: Location, show_location: callable, delete_location: c
     def get_menu_options() -> list[ft.Control]:
   
         return [
-            ft.Row([ft.Text(f"{location.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{location.title}"),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.INFO_OUTLINE, location.color, size=20),
                 content="Show Info",
@@ -555,7 +555,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
             ft.context.page.show_dialog(dlg)
 
         return [
-            ft.Row([ft.Text(f"{map.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{map.title}"),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.LOCATION_ON_OUTLINED, ft.Colors.PRIMARY, size=20), 
                 content="New Location",
@@ -583,7 +583,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
                     close_on_click=False, 
                 ),
                 ft.Column([
-                    ft.Row([ft.Text(f"Custom", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+                    context_menu_text("Custom"),
                     shad.MenuItem(      # Folders
                         leading=ft.Icon(ft.Icons.IMAGE_SEARCH_OUTLINED, ft.Colors.PRIMARY, size=20), content="Upload Image", 
                         tooltip="Upload an image to use as the background for this map",
@@ -596,7 +596,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
                         data="color",
                     ),
                     shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                    ft.Row([ft.Text(f"Built in", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+                    context_menu_text("Built in"),
                     shad.MenuItem(      # 1
                         "Dark Fantasy", leading=ft.Icon(ft.Icons.MAP_OUTLINED, ft.Colors.PRIMARY), 
                         data="map_bg_fantasy_dark.png", on_click=handle_set_built_in_image,

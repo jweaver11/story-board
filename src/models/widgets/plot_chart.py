@@ -11,7 +11,7 @@ import uuid
 from styles.text_fields import NoLabelTextField
 import flet_shadcn_ui as shad
 import math
-from styles.text_styles import ContextMenuTextStyle
+from styles.text_styles import context_menu_text
 from contexts.constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 from dataclasses import dataclass, field
 from styles.search_bar import RelevantCharactersSearchBar
@@ -124,7 +124,7 @@ class PlotChart(Widget):
 
 def node_menu_items(label: str, id: str, sever_edges: callable, delete_node: callable) -> list[ft.control]:
     return [
-        ft.Row([ft.Text(f"{label}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+        context_menu_text(f"{label}"),
         shad.MenuItem(
             on_click=lambda: sever_edges(id),
             content="Sever", 
@@ -519,14 +519,14 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
 
     def get_new_node_menu_options() -> list[ft.Control]:
         return [
-            ft.Row([ft.Text(f"{plot_chart.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{plot_chart.title}"),
             shad.MenuItem(
                 "New Event",
                 leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
                 on_click=lambda: plot_chart.create_node(new_item_position.current.x, new_item_position.current.y),
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            ft.Row([ft.Text(f"Views", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text("Views"),
             shad.MenuItem(
                 "Curved", data="curved",
                 leading=ft.Icon(ft.Icons.GESTURE, ft.Colors.PRIMARY, size=20),

@@ -14,7 +14,7 @@ import flet_shadcn_ui as shad
 import asyncio
 from styles.tooltip import Tooltip
 from styles.icons import widget_icons
-from styles.text_styles import ContextMenuTextStyle
+from styles.text_styles import context_menu_text
 from styles.highlight_button import HighlightButton
 
 RAIL_RESIZER_WIDTH = 8
@@ -120,7 +120,7 @@ def TreeViewRail():
         
 
         return [
-            ft.Row([ft.Text(f"Widgets", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text("Widgets"),
             shad.MenuItem(      # Folders
                 leading=ft.Icon(ft.Icons.FOLDER_OUTLINED, ft.Colors.PRIMARY, size=20), content="Folder", 
                 data="folder", on_click=new_item_clicked, close_on_click=True,
@@ -201,7 +201,7 @@ def TreeViewRail():
                 visible=False
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-            ft.Row([ft.Text(f"Templates", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text("Templates"),
             shad.MenuItem(
                 leading=ft.Icon(widget_icons.get('character', 'error'), ft.Colors.PRIMARY, size=20), content="Character",
                 data="character", on_click=new_item_clicked, close_on_click=True,
@@ -268,8 +268,7 @@ def TreeViewRail():
 
     def sort_options() -> list[ft.Control]:
         return [
-            ft.Row([ft.Text(f"Sort", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-             
+            context_menu_text("Sort"),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.SORT_BY_ALPHA_OUTLINED, ft.Colors.PRIMARY, size=20), content="Alphabetical", 
                 trailing="Desc",

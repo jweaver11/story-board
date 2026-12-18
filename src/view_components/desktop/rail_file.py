@@ -4,7 +4,7 @@ from styles.popovers import ColorPopover
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 from styles.icons import all_icons
-from styles.text_styles import ContextMenuTextStyle
+from styles.text_styles import context_menu_text
 from contexts.contexts import AppContext
 
 # Class for items within a tree view on the rail
@@ -40,7 +40,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
             ft.context.page.show_dialog(dlg)
 
         return [
-            ft.Row([ft.Text(f"{widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{widget.title}"),
             ColorPopover(widget),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(

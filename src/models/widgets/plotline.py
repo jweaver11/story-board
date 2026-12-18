@@ -9,7 +9,7 @@ import uuid
 from contexts.constants import ICON_SIZES
 from styles.text_fields import SidebarTitleTextField
 import flet_shadcn_ui as shad
-from styles.text_styles import ContextMenuTextStyle
+from styles.text_styles import context_menu_text
 from dataclasses import dataclass, field
 from styles.popovers import ColorPopover, IconPopover, SizePopover
 from styles.search_bar import RelevantCharactersSearchBar
@@ -225,7 +225,7 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
             await rename_tf_ref.current.focus()
                 
         return [
-            ft.Row([ft.Text(f"{marker.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{marker.title}"),
             shad.MenuItem(
                 on_click=handle_rename,
                 content="Rename", 
@@ -316,7 +316,7 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable, delete_plot_
 
     plot_point_menu_items = ft.use_memo(
         lambda: [
-            ft.Row([ft.Text(f"{plot_point.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{plot_point.title}"),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.INFO_OUTLINE, plot_point.color, size=20),
                 content="Show Info",
@@ -437,8 +437,7 @@ def PlotlineView(plotline: Plotline, story: Story):
     def get_new_event_menu_options() -> list[ft.Control]:        
 
         return [
-            ft.Row([ft.Text(f"{plotline.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-
+            context_menu_text(f"{plotline.title}"),
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.CIRCLE_OUTLINED, ft.Colors.PRIMARY, size=20), content="New Plot Point",
                 on_click=lambda: plotline.create_plot_point(new_item_position.current.x), 

@@ -13,7 +13,7 @@ from contexts.constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT
 import flet_shadcn_ui as shad
 from styles.tooltip import Tooltip
 from styles.icons import widget_icons
-from styles.text_styles import ContextMenuTextStyle
+from styles.text_styles import context_menu_text
 from contexts.constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
 import math
 from dataclasses import dataclass, field
@@ -114,7 +114,7 @@ class ConnectionMap(Widget):
 def get_menu_items(set_view_mode: callable) -> list[ft.Control]:
 
     return [
-        ft.Row([ft.Text(f"Views", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+        context_menu_text("Views"),
         shad.MenuItem( 
             "Curved", 
             leading=ft.Icon(ft.Icons.GESTURE, ft.Colors.PRIMARY, size=20),
@@ -132,7 +132,7 @@ def get_menu_items(set_view_mode: callable) -> list[ft.Control]:
         ),
         shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
         ft.Row([
-            ft.Text("Drag widgets from the rail to add them to the map.",  width=110, text_align=ft.TextAlign.CENTER, style=ContextMenuTextStyle(italic=True, size=12))
+            ft.Text("Drag widgets from the rail to add them to the map.",  width=110, text_align=ft.TextAlign.CENTER, size=12, italic=True, weight=ft.FontWeight.W_500, color=ft.Colors.ON_SURFACE_VARIANT)
         ], alignment=ft.MainAxisAlignment.CENTER)
     ]
 
@@ -538,7 +538,7 @@ def WidgetNodeView(
 
         # color, rename, sever connections, set image, remove from map
         return [
-            ft.Row([ft.Text(f"{ref_widget.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
+            context_menu_text(f"{ref_widget.title}"),
             ColorPopover(ref_widget),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
