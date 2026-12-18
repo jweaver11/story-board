@@ -131,7 +131,7 @@ def build_views_list(workspace_widgets: list[Widget], story: Story) -> list[ft.C
 
 # Our workspace object that is stored in our story object
 @ft.component
-def Workspace(story: Story, selected_idx: int, hide_widget: callable, visible: bool=True):
+def Workspace(story: Story, visible: bool=True):
 
     #print("Workspace")
     
@@ -148,8 +148,8 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable, visible: b
             story.notify()
 
     # Clamp select index
-    if selected_idx >= len(story.visible_widgets):
-        selected_idx = max(0, len(story.visible_widgets) - 1)
+    if story.workspace_selected_index >= len(story.visible_widgets):
+        story.workspace_selected_index = max(0, len(story.visible_widgets) - 1)
 
     # Grab only the visible widgets and sort them by their index
     widget_identities = tuple(id(story.get_widget_by_id(w_id)) for w_id in story.visible_widgets)
@@ -159,8 +159,8 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable, visible: b
     )    
         
     # Build at tab bar with tabs for each widget
-    active_widget = workspace_widgets[selected_idx] if workspace_widgets and len(workspace_widgets) > selected_idx else None
-    tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, hide_widget, key=f"{story.id}:workspace_tab_bar")
+    active_widget = workspace_widgets[story.workspace_selected_index] if workspace_widgets and len(workspace_widgets) > story.workspace_selected_index else None
+    tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, story.hide_widget, key=f"{story.id}:workspace_tab_bar")
 
     widget_views = ft.use_memo(
         #lambda: build_views_list(workspace_widgets, story),    # More performative builds
@@ -178,7 +178,7 @@ def Workspace(story: Story, selected_idx: int, hide_widget: callable, visible: b
     tabs = ft.Tabs(
         expand=True, 
         length=len(workspace_widgets) if workspace_widgets else 1,
-        selected_index=selected_idx,  
+        selected_index=story.workspace_selected_index,  
         on_change=tab_change,
         animation_duration=100,
         key=f"{story.id}:workspace_tabs",

@@ -73,7 +73,7 @@ def TutorialView() -> ft.View:
                                 expand=True,
                                 content=ft.Row([
                                     TreeViewRail(visible=tree_view_rail_visible, rail_width=INITIAL_RAIL_WIDTH),
-                                    Workspace(story, story.workspace_selected_index, story.hide_widget, visible=workspace_visible),
+                                    Workspace(story, visible=workspace_visible),
                                 ], spacing=0, expand=True)
                             ),
                         ]
@@ -140,7 +140,7 @@ def TutorialOverlay(
         title = widget_tag.replace("_", " ").title()
         for w in story.widgets.values():
             if w.tag == widget_tag: # If we already exist, just show it and return
-                await story.show_widget(widget_id=w.id)   
+                await story.show_widget(widget_id=w.id)
                 return
         await story.create_widget(title, widget_tag)
        
@@ -313,6 +313,13 @@ def TutorialOverlay(
                 "\n\nOpen settings -> templates to customize your item template.")
                 await create_widget("item")
             case 21:
+                set_tip_top(ft.context.page.height - 370)
+                set_tip_left(10)
+                set_arrow_left(235)
+                set_arrow_top(ft.context.page.height - 410)
+                set_arrow_icon(ft.Icons.ARROW_BACK)
+                set_arrow_flip(ft.Flip(True))
+                set_arrow_rotate(None)
                 set_tip_title_text("MacGuffin")
                 set_tip_text("A widget for all MacGuffins in your story." \
                 "\n\nFlesh out their size, abilities, looks, cost, and any other ideas you have!" \

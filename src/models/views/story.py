@@ -265,7 +265,8 @@ class Story:
         # Add the new widget id to the list and focus it
         # Reassign (not mutate) so the observable Story notifies and re-renders
         self.visible_widgets = [*self.visible_widgets, widget_id]
-        yield   # Wait for the update
+        #yield   # Wait for the update
+        await asyncio.sleep(0.1)
         self.workspace_selected_index = len(self.visible_widgets) - 1
 
     # Called to hide the widget from the workspace
@@ -826,7 +827,7 @@ def StoryView(story: Story) -> ft.View:
                 expand=True,
                 content=ft.Row([
                     TreeViewRail(),
-                    Workspace(story, story.workspace_selected_index, story.hide_widget),
+                    Workspace(story),
                 ], spacing=0, expand=True)
             ),
         ]
