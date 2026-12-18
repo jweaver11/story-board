@@ -296,7 +296,7 @@ def NodeConnector(
 ):
 
     # Creates our new edge (link) between nodes
-    def create_new_edge(e=None):
+    def handle_create_edge(e=None):
 
         # Reset highlighting and feedback positions
         set_highlighting(False)
@@ -337,7 +337,7 @@ def NodeConnector(
         set_feedback_start_position((fsp.current[0], fsp.current[1]))
         
     # Update the visual feedback to follow our mouse as we drag to create a new edge
-    def _update_line(e: ft.PointerEvent):
+    def update_feedback(e: ft.PointerEvent):
         fep.current = (fep.current[0] + e.local_delta.x, fep.current[1] + e.local_delta.y)
         set_feedback_end_position((fep.current[0], fep.current[1]))
 
@@ -364,8 +364,8 @@ def NodeConnector(
         on_enter=lambda: set_highlighting(True),  
         on_exit=lambda: set_highlighting(False), 
         on_pan_start=start_new_edge,   
-        on_pan_update=_update_line,   
-        on_pan_end=create_new_edge,  
+        on_pan_update=update_feedback,   
+        on_pan_end=handle_create_edge,  
         drag_interval=20,
         left=0 if side == "left" else None,
         right=0 if side == "right" else None,
