@@ -12,7 +12,7 @@ from styles.text_fields import NoLabelTextField
 import flet_shadcn_ui as shad
 import math
 from styles.text_styles import context_menu_text
-from contexts.constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
+from contexts.constants import STACK_CUSHION, EDGE_PAINT
 from dataclasses import dataclass, field
 from styles.search_bar import RelevantCharactersSearchBar
 from styles.sidebar_notes import NotesColumn

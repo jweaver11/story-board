@@ -22,9 +22,9 @@ CONTEXT_MENU_PADDING = 4
 
 # Paint of edges drawn on canvas for plot chart and connection maps
 EDGE_PAINT: dict[str, ft.Paint] = {
-    'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True),    # main line
-    'highlight': ft.Paint(ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10),   # highlight line
-    'shadow': ft.Paint(ft.Colors.with_opacity(0.02, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30),   # shadow line
+    'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True, stroke_cap=ft.StrokeCap.ROUND),    # main line
+    'highlight': ft.Paint(ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE), stroke_width=5, style="stroke", anti_alias=True, blur_image=10, stroke_cap=ft.StrokeCap.ROUND),   # highlight line
+    'shadow': ft.Paint(ft.Colors.with_opacity(0.02, ft.Colors.ON_SURFACE), stroke_width=50, style="stroke", anti_alias=True, blur_image=30, stroke_cap=ft.StrokeCap.ROUND),   # shadow line
 }
 
 # Map of icon sizes for plot points and locations
