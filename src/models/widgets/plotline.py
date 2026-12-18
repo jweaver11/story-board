@@ -314,8 +314,6 @@ def MarkerView(marker: Marker, delete_marker: callable) -> ft.Column:
 @ft.component
 def PlotPointView(plot_point: PlotPoint, show_plot_point: callable, delete_plot_point: callable):
 
-    print("PlotPointView")
-
     plot_point_menu_items = ft.use_memo(
         lambda: [
             ft.Row([ft.Text(f"{plot_point.title}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
@@ -434,8 +432,6 @@ def PlotPointView(plot_point: PlotPoint, show_plot_point: callable, delete_plot_
 
 @ft.component                  
 def PlotlineView(plotline: Plotline, story: Story):
-
-    print("PlotlineView")
 
     # Returns the menu options for creating new events or interacting with the plotline
     def get_new_event_menu_options() -> list[ft.Control]:        
