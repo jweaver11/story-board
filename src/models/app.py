@@ -175,7 +175,7 @@ def build_router():
     return ft.Router(
         [
             ft.Route(index=True, component=HomeView),
-            #ft.Route("welcome", component=WelcomeView),
+            ft.Route("welcome", component=WelcomeView),
             ft.Route("loading", component=LoadingView),
             #ft.Route(path="tutorial", component=lambda: TutorialView()),
             ft.Route("stories/:story_id", component=StoryRoute)

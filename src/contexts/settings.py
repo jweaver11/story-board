@@ -27,11 +27,8 @@ from utils.sanitize import sanitize
 @dataclass 
 class Settings:
 
-    # If first launch of the program
-    is_first_launch: bool = True 
-
     # Page settings
-    page_route: str = "/"
+    page_route: str = "/welcome"    # Start at the welcome route
     window_maximized: bool = True
     page_width: int = 0
     page_height: int = 0
