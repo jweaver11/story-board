@@ -81,10 +81,6 @@ class Kanban(Widget):
 @ft.component
 def CardView(card: Card, idx: int, delete_card: callable):
 
-    print("CardView")
-    
-    card_key = ft.use_ref(lambda: str(uuid.uuid4()))
-
     is_mac = ft.context.page.platform.is_apple()
 
     decoration = ft.TextDecoration.LINE_THROUGH if card.strikethrough else ft.TextDecoration.NONE
@@ -183,8 +179,6 @@ def BoardHeader(idx: int, board: Board, delete_board: callable) -> ft.Control:
 @ft.component
 def BoardView(idx: int, board: Board, delete_board: callable):
 
-    print("BoardView")
-
     # Adds a card with scrolling to bottom
     async def add_card(e=None):
         board.add_card()
@@ -253,8 +247,6 @@ def BoardView(idx: int, board: Board, delete_board: callable):
 
 @ft.component
 def KanbanView(kanban: Kanban, story: Story):
-
-    print("KanbanView")
 
     async def add_board(e=None):
         kanban.add_board()

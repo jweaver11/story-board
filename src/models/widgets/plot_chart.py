@@ -5,7 +5,6 @@ from models.views.story import Story
 from models.widget import Widget, WidgetView, Sidebar
 from styles.text_fields import SmallTextField, TextField
 import flet.canvas as cv
-from styles.colors import colors
 import asyncio
 from contexts.constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT, FIXED_STACK_PADDING
 import uuid
@@ -361,7 +360,7 @@ def NodeConnector(
             width=CONNECTOR_WIDTH, 
             border_radius=40, 
             bgcolor=CONNECTOR_COLOR,
-            shadow=ft.BoxShadow(10, 20, ft.Colors.with_opacity(0.25, ft.Colors.WHITE)) if highlighting else None
+            shadow=ft.BoxShadow(5, 10, ft.Colors.with_opacity(0.25, ft.Colors.WHITE)) if highlighting else None
         ), 
         mouse_cursor=ft.MouseCursor.PRECISE,
         on_enter=lambda: set_highlighting(True),  
@@ -456,7 +455,7 @@ def NodeView(
         right=CONNECTOR_WIDTH / 2, 
         top=0, 
         bottom=0,
-        shadow=STACK_ITEM_UNHIGHLIGHT_SHADOW(ft.Colors.with_opacity(0.1, ft.Colors.WHITE)) if highlighting or is_dragging else None,
+        shadow=ft.BoxShadow(0, 2, color=ft.Colors.with_opacity(0.25, ft.Colors.WHITE)) if highlighting or is_dragging else None,
         content=ft.Column([
             label_tf,      # Title text field
             ft.Divider(ft.Colors.SURFACE_CONTAINER_LOW, 2),     # Divider between title and description
@@ -607,14 +606,6 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
 
     #sidebar_notes_label.margin = None
     sidebar_body_ctrls = [RelevantCharactersSearchBar(plot_chart, story)]
-        
-    # Add our nodes and edges to the stack/canvas
-    #for node_data in plot_chart.data.get('nodes', []):
-        #plot_chart.node_stack.controls.append(plot_chart.Node(plot_chart, node_data))
-
-    # Go through and draw our edges on the canvas
-    #for edge in plot_chart.data.get('edges', []):
-        #plot_chart.edge_stack.controls.append(plot_chart.Edge(plot_chart, edge))
 
     # Interactive viewer to hold the stack for UI manipulation
     iv = InteractiveViewer(

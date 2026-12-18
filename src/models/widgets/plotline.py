@@ -82,6 +82,7 @@ class Plotline(Widget):
     tag: str = "plotline"
 
     # Plotline labels and divisions
+    starting_division_count: int = 9
     time_label: str = "Years"
     start_label: str = "0"
     end_label: str = "10"

@@ -78,16 +78,15 @@ class Settings:
         },
         'plotline': {
             'color': "primary",
-            'show_division_labels': True,  # Whether to show each divisions label or not
-            'starting_division_count': 9,    # Default number of divisions for new plotlines
-            'plot_point_color': "white",   # Default color for new plot points
+            #'show_division_labels': True,  # Whether to show each divisions label or not
+            #'starting_division_count': 9,    # Default number of divisions for new plotlines
+            #'plot_point_color': "white",   # Default color for new plot points
         },
         'canvas_board': {
             'color': "primary",
         },
         'map': {
             'color': "primary",
-            #'locked': False,   # If the map is in draw mode or not
             'background_color': None,
             'background_image': "map_bg_fantasy_dark.png",   # Default background image for new maps
         },
@@ -631,6 +630,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                             on_change=lambda e: settings.set_widget_default('plotline', show_division_labels=e.control.value),
                         ),
                     ], margin=ft.Margin.only(top=10), spacing=20),
+                    visible=False
                 ), 
 
                 Card(
@@ -641,9 +641,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                         shad.Select(
                             label="Default Background Image",
                             value=map_selection or (
-                                settings.widget_defaults.get("map", {}).get('background_image_type')
-                                if settings.widget_defaults.get("map", {}).get('background_image_type') != "default"
-                                else settings.widget_defaults.get("map", {}).get('background_image', "map_bg_fantasy_dark.png")
+                               settings.widget_defaults.get("map", {}).get('background_image', "map_bg_fantasy_dark.png")
                             ),
                             on_change=update_map_bg_image,
                             options=[
@@ -663,6 +661,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                             visible=False,
                         ),
                     ], margin=ft.Margin.only(top=10), spacing=20),
+                    
                 ),
             
                 Card(
