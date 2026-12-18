@@ -199,8 +199,6 @@ def get_icon_menu_items(connection: Connection, toggle_notes: callable, delete_c
 # Just for drawing the connection on the canvas, and icon on the stack
 @ft.component
 def ConnectionEdge(source_node: WidgetNode, target_node: WidgetNode, connection: Connection, view_mode: str):
-
-    print("ConnectionEdge")
         
     # Draws our connection between our two widgetacter Nodes based on position
     def draw_connection():
@@ -341,8 +339,6 @@ def ConnectionEdge(source_node: WidgetNode, target_node: WidgetNode, connection:
 @ft.component
 def ConnectionIcon(connection: Connection, source_node: WidgetNode, target_node: WidgetNode, delete_connection: callable):    
 
-    print("ConnectionIcon") 
-
     async def toggle_notes(e=None):
         set_show_notes(not show_notes)
         connection.__setattr__('notes', notes_text_ref.current.value)
@@ -436,8 +432,6 @@ def WidgetNodeView(
     remove_widget: callable,
     rename_widget: callable
 ):
-
-    print("WidgetNodeView")
 
     # Start creating a new connection (edge) from this node
     def start_new_connection(e: ft.DragStartEvent):
@@ -588,15 +582,14 @@ def WidgetNodeView(
         
     # Moves our widget node or feedback on the stack
     async def move_widget_node(e: ft.DragUpdateEvent):
-        print("\n\nMove called")
 
         # Calc the new position based on the drag delta
         new_left = node.left + e.local_delta.x
         new_top = node.top + e.local_delta.y
 
         # Clamp
-        new_left = clamp_position(new_left, FIXED_STACK_WIDTH, STACK_CUSHION)
-        new_top = clamp_position(new_top, FIXED_STACK_HEIGHT, STACK_CUSHION)
+        new_left = clamp_position(new_left, FIXED_STACK_WIDTH, NODE_SIZE // 2 + STACK_CUSHION)
+        new_top = clamp_position(new_top, FIXED_STACK_HEIGHT, NODE_SIZE // 2 + STACK_CUSHION)
 
         node.left = new_left
         node.top = new_top
@@ -614,7 +607,7 @@ def WidgetNodeView(
             ref_widget.title, 
             style=ft.TextStyle(NODE_LABEL_HEIGHT, color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
             text_align=ft.TextAlign.CENTER,
-            max_width=NODE_SIZE,
+            width=NODE_SIZE,
             overflow=ft.TextOverflow.ELLIPSIS
         ),
         on_pan_update=move_widget_node,
@@ -677,8 +670,6 @@ def WidgetNodeView(
 def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     ''' Reloads/Rebuilds our widget based on current data '''
 
-    print("ConnectionMap")
-
     # Adds the widget to the stack if its not there
     def accept_drag(e: ft.DragTargetEvent):
         ''' Accepts a drag to add the widget to the connection map'''
@@ -697,12 +688,12 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
             ft.context.page.show_dialog(shad.Toast("Widget is already on the map.", duration=ft.Duration(seconds=8)))
             return
 
-        new_position = (e.local_position.x + (NODE_SIZE / 2), e.local_position.y + (NODE_SIZE / 2))
+        left = e.local_position.x + (NODE_SIZE)
+        top = e.local_position.y + (NODE_SIZE)
 
         # Clamp our position to be within the fixed stack boundaries
-        left += NODE_SIZE // 2
-        left = clamp_position(new_position[0], FIXED_STACK_WIDTH, STACK_CUSHION)
-        top = clamp_position(new_position[1], FIXED_STACK_HEIGHT, STACK_CUSHION)
+        left = clamp_position(left, FIXED_STACK_WIDTH, NODE_SIZE // 2 + STACK_CUSHION)
+        top = clamp_position(top, FIXED_STACK_HEIGHT, NODE_SIZE // 2 + STACK_CUSHION)
 
         connection_map.add_widget(widget_id, left, top)
 
@@ -738,8 +729,6 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
 
     def build_icon_ctrls() -> list[ft.component]:
 
-        print("Building icon controls")
-
         ctrls = []
 
         # Go through connections as a
@@ -758,7 +747,6 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
             target_node = connection_map.widgets.get(connection.target)
             
             if not source_node or not target_node:
-                print("Error finding position for connection:")
                 continue
 
             # Add the edge (line) between widgets and icon to represent the connection

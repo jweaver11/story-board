@@ -33,13 +33,16 @@ class Template(Widget):
     selected_index: int = 0 # Which section we have selected
 
     sections: dict = field(default_factory=dict)
+    has_created_section_data: bool = False
 
     # Build our section data if it doesn't already exist
     def load_template(self, settings):
         if not self.sections:
+            if self.has_created_section_data:   # Don't recreate after the first time
+                return
             data = deepcopy(settings.templates.get(self.tag, {}))
             self.sections = data
-
+            self.has_created_section_data = True
 
     def add_section(self, section_name: str):
         section_name = sanitize(section_name)
@@ -52,7 +55,7 @@ class Template(Widget):
             self.sections = data
             self.selected_index = len(self.sections)    # Offset for overview tab
         else:
-            ft.context.page.show_dialog(shad.Toast("Section name already exists.", variant=shad.ToastVariant.DESTRUCTIVE))
+            ft.context.page.show_dialog(shad.Toast("Section already exists.", variant=shad.ToastVariant.DESTRUCTIVE))
 
     def delete_section(self, section_name: str):
         if section_name in self.sections:
