@@ -55,6 +55,8 @@ def configure_page(app, settings: Settings, page: ft.Page):
     # Sets our app title
     page.title = "StoryBoard (alpha)"
     page.navigate(settings.page_route)
+    if settings.page_route == "/loading":
+        page.navigate("/")
 
     # Sets our themes based on settings
     page.theme = ft.Theme(color_scheme_seed=settings.theme_color)  

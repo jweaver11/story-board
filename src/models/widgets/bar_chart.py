@@ -238,8 +238,6 @@ def ChartGroup(chart: BarChart, idx: int, group_data: dict) -> fch.BarChartGroup
 def BarChartView(chart: BarChart, story: Story):
     ''' Main view for the bar chart widget'''
 
-    print("BarChartView")
-
     # Our bar chart
     chart_ctrl = fch.BarChart(
         groups=[ChartGroup(chart, idx, group) for idx, group in enumerate(chart.groups)],
