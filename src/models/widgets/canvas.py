@@ -8,7 +8,7 @@ import flet as ft
 from collections import deque
 from models.widget import Widget
 from models.views.story import Story
-#from models.dataclasses.canvas_state import State
+#from models.data.canvas_state import State
 import flet.canvas as cv
 import math
 import json
@@ -16,7 +16,7 @@ import base64
 from io import BytesIO
 from PIL import Image
 import asyncio
-#from models.dataclasses.canvas_shape import CanvasShape    
+#from models.data.canvas_shape import CanvasShape    
 from styles.text_fields import TextField
 import time
 import uuid

@@ -4,11 +4,8 @@ Template widget for characters, worlds, and items.
 
 import base64
 from copy import deepcopy
-
 import flet as ft
 import flet_shadcn_ui as shad
-
-from models.dataclasses.templates import get_template
 from models.views.story import Story
 from models.widget import Widget, WidgetView, Description
 from utils.sanitize import sanitize

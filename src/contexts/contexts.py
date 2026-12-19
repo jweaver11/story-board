@@ -13,8 +13,3 @@ StoryContext = ft.create_context(None)
 #PaintContext = ft.create_context(None)
 #DrawingContext = ft.create_context(None)
 #TextContext = ft.create_context(None)
-
-
-
-# Blocking the page context for heavy calcs
-#BlockerContext = ft.create_context(None)

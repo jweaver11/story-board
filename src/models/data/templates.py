@@ -1,11 +1,11 @@
 from copy import deepcopy
 
-from models.dataclasses.character_template import default_character_template_data
-from models.dataclasses.item_template import default_item_template_data
-from models.dataclasses.world_template import default_world_template_data
-from models.dataclasses.weapon_template import default_weapon_template_data
-from models.dataclasses.armor_template import default_armor_template_data
-from models.dataclasses.macguffin_template import default_macguffin_template_data
+from models.data.character_template import default_character_template_data
+from models.data.item_template import default_item_template_data
+from models.data.world_template import default_world_template_data
+from models.data.weapon_template import default_weapon_template_data
+from models.data.armor_template import default_armor_template_data
+from models.data.macguffin_template import default_macguffin_template_data
 
 
 TEMPLATE_DEFAULTS = {

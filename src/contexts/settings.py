@@ -7,18 +7,18 @@ import flet_shadcn_ui as shad
 from flet_color_pickers import ColorPicker
 from styles.card import Card
 import webbrowser
-from models.dataclasses.character_template import default_character_template_data
-from models.dataclasses.item_template import default_item_template_data
-from models.dataclasses.world_template import default_world_template_data
-from models.dataclasses.weapon_template import default_weapon_template_data
-from models.dataclasses.armor_template import default_armor_template_data
-from models.dataclasses.macguffin_template import default_macguffin_template_data
+from models.data.character_template import default_character_template_data
+from models.data.item_template import default_item_template_data
+from models.data.world_template import default_world_template_data
+from models.data.weapon_template import default_weapon_template_data
+from models.data.armor_template import default_armor_template_data
+from models.data.macguffin_template import default_macguffin_template_data
 from dataclasses import dataclass, field, fields
 from contexts.constants import APP_DATA_PATH, SETTINGS_FILE_PATH
 import os
 import json
 import math
-from models.dataclasses.templates import TEMPLATE_DEFAULTS
+from models.data.templates import TEMPLATE_DEFAULTS
 from styles.icons import widget_icons
 from styles.text_fields import SectionFieldTextField
 from utils.sanitize import sanitize

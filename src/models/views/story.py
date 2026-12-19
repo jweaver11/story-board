@@ -16,7 +16,6 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 import time
 import flet_shadcn_ui as shad
-from contexts.constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
 from dataclasses import dataclass, field, fields, asdict
 from contexts.contexts import AppContext, SettingsContext
 from utils.delete_file import delete_file
@@ -28,7 +27,6 @@ from google.auth.exceptions import RefreshError, TransportError
 from googleapiclient.errors import HttpError
 import webbrowser
 import httplib2
-from utils.tutorial import run_tutorial
 
 # Folders that sit inside the story
 @ft.observable
