@@ -196,7 +196,7 @@ def SettingsTitle(dlg_category: str, set_show: callable):
         settings_description.value = "Edit your your templates here for new widgets"
     elif dlg_category == 3:
         settings_title.value = "Resource"
-        settings_description.value = "Resources about StoryBoard and access to our Discord server"
+        settings_description.value = "Resources about StoryBoard and access to the tutorial"
     elif dlg_category == 4:
         settings_title.value = "Cloud"
         settings_description.value = "Manage your cloud connection to Google Drive"
@@ -986,11 +986,6 @@ def ResourcesView(app, settings: Settings, story: Story=None):
     async def run_tutorial(e=None):
         await app.save_current_story()
         page.navigate("/tutorial")
-
-    async def discord_clicked(e=None):
-        webbrowser.open("https://discord.gg/FMXPwxB5G3")
-
-    
     
     return ft.Container(
         expand=True,
@@ -1012,22 +1007,6 @@ def ResourcesView(app, settings: Settings, story: Story=None):
                     ),
                     border_radius=4, border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                 ),
-                ft.Text("Join our", theme_style=ft.TextThemeStyle.BODY_MEDIUM, color=ft.Colors.ON_SURFACE_VARIANT, ),
-                ft.Container(
-                    ft.Text("Discord", color=ft.Colors.PRIMARY, theme_style=ft.TextThemeStyle.BODY_MEDIUM, weight=ft.FontWeight.W_500),
-                    on_click=discord_clicked,
-                ),
-                ft.Container(
-                    ft.IconButton(
-                        ft.Icons.DISCORD,
-                        icon_color=ft.Colors.PRIMARY,
-                        on_click=discord_clicked,  mouse_cursor="click", bgcolor=ft.Colors.SURFACE,
-                        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=4)),
-                        tooltip="Click here to join our Discord"
-                    ),
-                    border_radius=4, border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-                ),
-                ft.Text("to be part of our community and see upcoming features!", theme_style=ft.TextThemeStyle.BODY_MEDIUM,),
             ], spacing=8, wrap=True), # Link
 
             Card(
