@@ -986,6 +986,9 @@ def ResourcesView(app, settings: Settings, story: Story=None):
     async def run_tutorial(e=None):
         await app.save_current_story()
         page.navigate("/tutorial")
+
+    def open_website(e=None):
+        webbrowser.open("https://storyboardstudio.org")
     
     return ft.Container(
         expand=True,
@@ -1007,7 +1010,24 @@ def ResourcesView(app, settings: Settings, story: Story=None):
                     ),
                     border_radius=4, border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
                 ),
+                ft.Container(
+                    ft.Text("Check out StoryBoard's website", color=ft.Colors.PRIMARY, theme_style=ft.TextThemeStyle.BODY_MEDIUM, weight=ft.FontWeight.W_500), 
+                    on_click=open_website,
+                    margin=ft.Margin.only(left=8)
+                ),
+                ft.Container(
+                    ft.IconButton(
+                        ft.Icons.WEB,
+                        icon_color=ft.Colors.PRIMARY,
+                        on_click=open_website, mouse_cursor="click", bgcolor=ft.Colors.SURFACE,
+                        style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=4)),
+                        tooltip="Click here to visit StoryBoard's website"
+                    ),
+                    border_radius=4, border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
+                ),
             ], spacing=8, wrap=True), # Link
+
+            
 
             Card(
                 "Google Doc",
