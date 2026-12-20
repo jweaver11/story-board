@@ -20,7 +20,7 @@ from models.widgets.note import NoteView
 from models.widgets.manuscript import ManuscriptView
 from models.widgets.template import TemplateView
 from models.widgets.bar_chart import BarChartView
-from models.widgets.connection_map import ConnectionMapView
+from models.widgets.relationship_map import RelationshipMapView
 from models.widgets.kanban import KanbanView
 from models.widgets.radar_chart import RadarChartView
 from models.widgets.plotline import PlotlineView
@@ -37,8 +37,8 @@ def get_widget_view(widget: Widget, story: Story):
             return NoteView(widget, story)
         case 'bar_chart':
             return BarChartView(widget, story)
-        case 'connection_map':
-            return ConnectionMapView(widget, story)
+        case 'relationship_map':
+            return RelationshipMapView(widget, story)
         case 'kanban':
             return KanbanView(widget, story)
         case 'radar_chart':

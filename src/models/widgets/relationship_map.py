@@ -57,7 +57,7 @@ class Connection:
 # Add label to the connection type. Allow changable symbols, colors, styles, etc
 @ft.observable
 @dataclass
-class ConnectionMap(Widget):
+class RelationshipMap(Widget):
 
     tag: str = "connection_map"
 
@@ -335,7 +335,7 @@ def ConnectionEdge(source_node: WidgetNode, target_node: WidgetNode, connection:
         )
     )
         
-# Icon represents an interactive icon for a connection between two widgets in the ConnectionMap.
+# Icon represents an interactive icon for a connection between two widgets in the RelationshipMap.
 @ft.component
 def ConnectionIcon(connection: Connection, source_node: WidgetNode, target_node: WidgetNode, delete_connection: callable):    
 
@@ -670,7 +670,7 @@ def WidgetNodeView(
     
 # Called after any changes happen to the data that need to be reflected in the UI
 @ft.component
-def ConnectionMapView(connection_map: ConnectionMap, story: Story):
+def RelationshipMapView(connection_map: RelationshipMap, story: Story):
     ''' Reloads/Rebuilds our widget based on current data '''
 
     # Adds the widget to the stack if its not there
@@ -858,7 +858,7 @@ def ConnectionMapView(connection_map: ConnectionMap, story: Story):
     )
     
 # Upon first creation, alert users how to add widgets to the stack
-def did_mount(connection_map: ConnectionMap):
+def did_mount(connection_map: RelationshipMap):
     if ft.context.page.route == "/tutorial":
         return
     if connection_map.has_shown_new_widget_toast == False:

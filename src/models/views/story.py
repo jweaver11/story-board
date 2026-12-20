@@ -569,7 +569,7 @@ class Story:
         from models.widgets.template import Template
         from models.widgets.plotline import Plotline
         from models.widgets.map import Map
-        from models.widgets.connection_map import ConnectionMap
+        from models.widgets.relationship_map import RelationshipMap
         from models.widgets.bar_chart import BarChart
         from models.widgets.radar_chart import RadarChart
         from models.widgets.comic_preview import ComicPreview
@@ -593,8 +593,8 @@ class Story:
                 return Plotline
             case "map":
                 return Map
-            case "connection_map":
-                return ConnectionMap
+            case "relationship_map":
+                return RelationshipMap
             case "bar_chart":
                 return BarChart
             case "radar_chart":

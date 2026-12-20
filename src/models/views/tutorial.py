@@ -269,11 +269,11 @@ def TutorialOverlay(
                 "\n\nUse the sidebar to add new groups and rods, and adjust options about the chart.")
                 await create_widget("bar_chart")
             case 15:
-                set_tip_title_text("Connection Map")
+                set_tip_title_text("Relationship Map")
                 set_tip_text("Visualize connections between characters or any other widgets in your story." \
-                "\n\nDrag widgets from the rail onto the stack to add them to the Connection Map. Drag between characters to create or delete a connection."
+                "\n\nDrag widgets from the rail onto the stack to add them to the Relationship Map. Drag between characters to create or delete a connection."
                 "\n\nThis widget can be particularly useful for romance stories.")
-                await create_widget("connection_map")   
+                await create_widget("relationship_map")   
                 set_tip_top(ft.context.page.height - 370)
                 set_tip_left(10)
                 set_arrow_left(tip_width - 40)

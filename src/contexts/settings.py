@@ -120,9 +120,9 @@ class Settings:
             'show_horizontal_grid_lines': True,
             'show_vertical_grid_lines': False,
         },
-        'connection_map': {
+        'relationship_map': {
             'color': "primary",
-            'view_mode': "curved",   # If the connection map is in straight, zigzag, or curved view
+            'view_mode': "curved",   # If the relationship map is in straight, zigzag, or curved view
         },
         'web_view': {
             'color': "primary",
@@ -527,7 +527,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                         DefaultWidgetColorSelector("plot_chart"),
                         DefaultWidgetColorSelector("map"),
                         DefaultWidgetColorSelector("chart"),
-                        DefaultWidgetColorSelector("connection_map"),
+                        DefaultWidgetColorSelector("relationship_map"),
                         DefaultWidgetColorSelector("canvas_board"),
                     ]
                 ),
@@ -678,13 +678,13 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                     ),
                 ),
                 Card(
-                    "Connection Map",
-                    "Default settings for new connection maps.",
+                    "Relationship Map",
+                    "Default settings for new relationship maps.",
                     content=shad.Select(
                         label="View Mode",
-                        value=settings.widget_defaults.get("connection_map", {}).get('view_mode', "curved"),
+                        value=settings.widget_defaults.get("relationship_map", {}).get('view_mode', "curved"),
                         on_change=set_widget_view_mode,
-                        data="connection_map",
+                        data="relationship_map",
                         options=[
                             shad.SelectOption(value="curved", text="Curved"),
                             shad.SelectOption(value="zigzag", text="ZigZag"),
@@ -1066,7 +1066,7 @@ def ResourcesView(app, settings: Settings, story: Story=None):
                 width=ft.context.page.width * 0.7
             ),
             Card(
-                "Connection Map",
+                "Relationship Map",
                 "A widget to visualize how your characters connect to each other within a story. See family trees, friends, enemies, guilds, etc.",
                 width=ft.context.page.width * 0.7
             ),

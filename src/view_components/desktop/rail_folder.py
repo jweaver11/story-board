@@ -83,8 +83,8 @@ def NewItemPopover(new_item_clicked: callable):
                 tooltip="Create a new world for your story. Choose from templates or create a default world."
             ),
             shad.MenuItem(
-                leading=ft.Icon(all_icons.get('connection_map', 'error'), ft.Colors.PRIMARY, size=20), content="Connection Map", 
-                data="connection_map", on_click=new_item_clicked_wrapper, close_on_click=True,
+                leading=ft.Icon(all_icons.get('relationship_map', 'error'), ft.Colors.PRIMARY, size=20), content="Relationship Map", 
+                data="relationship_map", on_click=new_item_clicked_wrapper, close_on_click=True,
                 tooltip="Visualize the connections between the characters in your story"
             ),  
             shad.MenuItem(
