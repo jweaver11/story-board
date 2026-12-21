@@ -1,16 +1,19 @@
 import flet as ft
-from view_components.menu_bar import MenuBar
+from view_components.desktop.menu_bar import MenuBar
 from styles.colors import dark_gradient
 import flet_shadcn_ui as shad
+from contexts.contexts import AppContext, SettingsContext
+from utils.check_unique import check_story_unique
 
 
 
 # Called when creating our home view (No stories exist or none active)
-def create_home_view(page: ft.Page) -> ft.View: 
+@ft.component
+def HomeView() -> ft.View: 
     ''' Creates a custom menu bar with new, open, and import new story buttons, and a create new story button in the middle'''
-    from models.app import app
 
-    menubar = MenuBar()
+    app = ft.use_context(AppContext)
+    page = ft.context.page
 
 
     # Called when file -> new is clicked
@@ -20,15 +23,22 @@ def create_home_view(page: ft.Page) -> ft.View:
         if page.route == "/tutorial":
             return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
         
-
         async def submit_new_story(e=None):
             ''' Creates a new story with the given title '''
 
             title = story_title_field.value.strip()
-
-            if app.create_new_story(title, ft.context.page, template=template.value) is None:
-                return  # Title was invalid or already used. Keep the dialog open
+            
+            if not title or not check_story_unique(app, title, None):
+                page.show_dialog(shad.Toast(
+                    "Story title cannot be empty" if not title else f"A story named '{title}' already exists",
+                    variant=shad.ToastVariant.DESTRUCTIVE,
+                ))
+                return None
             ft.context.page.pop_dialog()
+
+            if app.create_story(title, template=template.value) is None:
+                return  # Title was invalid or already used. Keep the dialog open
+            
 
         # Create a reference to the text field so we can access its value
         story_title_field = shad.Input(
@@ -69,10 +79,13 @@ def create_home_view(page: ft.Page) -> ft.View:
         ft.context.page.show_dialog(dlg)
 
 
+
     return ft.View(
-        route="/",
+        route=ft.use_view_path(),
+        disabled=app.cloud_syncing,
         controls=[
-            menubar,
+            MenuBar(),
+            
 
             # Row of workspaces rail to the left (None selected)
             ft.Container(

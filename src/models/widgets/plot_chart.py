@@ -2,22 +2,21 @@
 
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget
-from models.app import app
+from models.widget import Widget, WidgetView, Sidebar
 from styles.text_fields import SmallTextField, TextField
 import flet.canvas as cv
-from styles.snack_bar import SnackBar
-from styles.colors import colors
 import asyncio
-from constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT, FIXED_STACK_PADDING
+from contexts.constants import FIXED_STACK_WIDTH, FIXED_STACK_HEIGHT, FIXED_STACK_PADDING
 import uuid
 from styles.text_fields import NoLabelTextField
 import flet_shadcn_ui as shad
 import math
-from styles.text_styles import ContextMenuTextStyle
-from constants import STACK_CUSHION, EDGE_PAINT, STACK_ITEM_HIGHLIGHT_SHADOW, STACK_ITEM_UNHIGHLIGHT_SHADOW
+from styles.text_styles import context_menu_text
+from contexts.constants import STACK_CUSHION, EDGE_PAINT
+from dataclasses import dataclass, field
 
-
+from utils.clamp import clamp_position
+from styles.interactive_viewer import InteractiveViewer
 
 NODE_WIDTH = 200
 NODE_HEIGHT = 200
@@ -29,815 +28,573 @@ CONNECTOR_HEIGHT = 30
 
 NODE_BG_COLOR = ft.Colors.SURFACE_CONTAINER_HIGHEST
 CONNECTOR_COLOR = ft.Colors.GREY_800
+EDGE_COLOR = ft.Colors.WHITE
+
+# Offsets for the feedback
+FEEDBACK_OFFSET_X = (NODE_WIDTH / 2)    # Only as wide as the image
+FEEDBACK_OFFSET_Y = (NODE_HEIGHT / 2)    # Img + label height
 
 
+@ft.observable
+@dataclass
+class Node:
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    label: str = ""
+    description: str = ""
+    left: int = NODE_STACK_PADDING
+    top: int = NODE_STACK_PADDING
 
+@ft.observable
+@dataclass
+class Edge:
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+    source: str = ""
+    target: str = ""
+
+@ft.observable
+@dataclass
 class PlotChart(Widget):
 
-    # Constructor
-    def __init__(self, title: str, directory_path: str, story: Story, data: dict={}, is_new: bool = False):
-
-        # Initialize from our parent class 'Widget'. 
-        super().__init__(
-            title = title,                      # Title of the note
-            directory_path = directory_path,    # Path to our notes json file
-            story = story,                      # Reference to our story object
-            data = data,
-            is_new = is_new 
-        )
-
-        # If we're new, give default values for our data 
-        if self.is_new == True:
-            self.data.update({
-                # Widget data
-                'tag': "plot_chart",             # Tag to identify what type of object this is
-                'color': app.settings.get('widget_defaults', {}).get('plot_chart', {}).get('color'),
-
-                'view_mode': app.settings.get('widget_defaults', {}).get('plot_chart', {}).get('view_mode', False),   # If the plot chart is in spider web view or not
-                'relevant_characters': dict(),  # keys and name to relevant characters. {'id': {'id': "id_val", 'name': "name_val"}...}
-
-                'nodes': [],
-                  # List of all our Nodes/events
-                    #{'label': "", 'description': "", 'position': (100, 100), 'color': '#FFFFFF'}
-                 
-                'edges': [    # List of all our Links/Connections between nodes
-                    #{'source': "", 'target': ""}
-                ] 
-            },
-        )
-
-        # State and management
-        self.new_node_position = (NODE_STACK_PADDING, NODE_STACK_PADDING)     # Position we place new nodes
-        self.node_stack: ft.Stack           # Stack that holds our nodes (gesture detectors)
-        self.edge_stack: ft.Stack           # Stack that holds our edges (gesture detectors)
-
-        # State trackers
-        self.source_node: str = None        # Tracks which node we are dragging from when creating a new edge
-        self.target_node: str = None        # Tracks which node we are dragging to when creating a new edge
-
-
-    # Class for handling all node logic
-    class Node(ft.GestureDetector):
-
-        def __init__(self, widget: 'PlotChart',  data: dict={}):
-
-            # Initialize node properties
-            self.widget = widget
-            position = data.get('position', (NODE_STACK_PADDING, NODE_STACK_PADDING))
-
-            self.highlight_ctrl: ft.Container = ft.Container()
-
-            self.data: dict
-
-            super().__init__(
-                left=position[0],
-                top=position[1],
-                width=NODE_WIDTH, height=NODE_HEIGHT,
-                data=data,
-                on_enter=self.handle_enter_node, 
-                on_exit=self.handle_exit_node,
-                offset=ft.Offset(-0.5, -0.5),   # So we sit in the middle of our actual position
-                animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
-            )
-
-        def handle_enter_node(self, e=None):
-            ''' Highlight the node when mouse enters it and set it correctly '''
-            if self.widget.source_node:
-                self.highlight_ctrl.shadow = STACK_ITEM_HIGHLIGHT_SHADOW(ft.Colors.ON_SURFACE, 0)
-                self.highlight_ctrl.update()
-                self.widget.target_node = self.data.get('id', '')
-            
-
-        def handle_exit_node(self, e=None):
-            ''' Remove the highlight from the node when mouse exits it, and unmark us as a target '''
-            if self.widget.target_node == self.data.get('id', ''):
-                self.widget.target_node = None
-            self.highlight_ctrl.shadow = None
-            self.highlight_ctrl.update()
-            
-
-        # Moves the node on the stack and updates the drawing that connects the edges
-        async def move_node(self, e: ft.DragUpdateEvent):
-            
-            # Update us visually
-            self.left += e.local_delta.x
-            self.top += e.local_delta.y
-
-            # Clamp
-            if self.left < NODE_STACK_PADDING + STACK_CUSHION: 
-                self.left = NODE_STACK_PADDING + STACK_CUSHION 
-            elif self.left > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
-                self.left = FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION
-            if self.top < NODE_STACK_PADDING + STACK_CUSHION:
-                self.top = NODE_STACK_PADDING + STACK_CUSHION
-            elif self.top > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
-                self.top = FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION
-            self.update()
-            # Update data - Edge needs this to redraw as we drag, so we can't wait until drag is over
-            for node in self.widget.data.get('nodes', []):
-                if node.get('id', '') == self.data.get('id', ''):
-                    node['position'] = (self.left, self.top)
-                    break
-            # Redraw any relevant edges
-            for edge in self.widget.edge_stack.controls:
-                if isinstance(edge, self.widget.Edge) and (edge.source_node == self.data.get('id', '') or edge.target_node == self.data.get('id', '')):
-                    edge.draw_edge()   
-                    edge.update()
-
-        # Saves our new position when we are done dragging
-        async def save_position(self, e: ft.DragEndEvent):
-            # Make sure data is accurate
-            for node_data in self.widget.data.get('nodes', []):
-                if node_data.get('id', '') == self.data.get('id', ''):
-                    node_data['position'] = (self.left, self.top)
-                    break
-            self.widget.update_data(**{'nodes': self.widget.data.get('nodes', [])})
-            self.widget.set_mouse_coords(e) # Reset the menu position 
-
-        async def rename_clicked(self, e=None):
-            await self.title_tf.focus()
-
-        # Opens a menu with our options when right clicking a node
-        def node_menu_options(self) -> list[shad.MenuItem]:
-
-            def sever_connections(e=None):
-                # Logic to sever connections for this node
-                node_id = self.data.get('id', '')
-                self.widget.data['edges'] = [
-                    edge for edge in self.widget.data.get('edges', [])
-                    if edge.get('source', '') != node_id and edge.get('target', '') != node_id
-                ]
-                self.widget.edge_stack.controls = [
-                    shape for shape in self.widget.edge_stack.controls
-                    if not (isinstance(shape, self.widget.Edge) and (shape.source_node == node_id or shape.target_node == node_id))
-                ]
-                self.widget.update_data(**{'edges': self.widget.data.get('edges', [])})
-                self.widget.update()
-            
-            return [
-                ft.Row([ft.Text(f"{self.data.get('label', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-                shad.MenuItem(
-                    on_click=sever_connections,
-                    content="Sever", 
-                    leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ft.Colors.PRIMARY, size=20),
-                ),
-                shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                shad.MenuItem(
-                    on_click=self.delete_clicked,
-                    content="Delete",
-                    leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
-                )
-            ] 
-
-
-        # Handles deleting the node
-        async def delete_clicked(self, e: ft.Event):
-
-            # Remove the node from data
-            for idx, node in enumerate(self.widget.data.get('nodes', [])):
-                if node.get('id', '') == self.data.get('id', ''):
-                    self.widget.data['nodes'].pop(idx)
-                    self.widget.node_stack.controls.pop(idx)
-                    break
-            # Remove any edges connected to the node from data and canvas
-            self.widget.data['edges'] = [
-                edge for edge in self.widget.data.get('edges', [])
-                if edge.get('source', '') != self.data.get('id', '') and edge.get('target', '') != self.data.get('id', '')
-            ]
-            self.widget.edge_stack.controls = [
-                shape for shape in self.widget.edge_stack.controls
-                if not (isinstance(shape, self.widget.Edge) and (shape.source_node == self.data.get('id', '') or shape.target_node == self.data.get('id', '')))
-            ]
-
-            self.widget.update_data(**{'nodes': self.widget.data.get('nodes', []), 'edges': self.widget.data.get('edges', [])})
-
-            self.widget.update()
-
-        # Builds our node
-        def build(self):
-            
-            def handle_enter_connector(e: ft.PointerEvent[ft.GestureDetector]):
-                ''' Highlight the connector when we enter it, and set it as the target node if we're dragging from another node.'''
-                if self.widget.source_node:   
-                    self.widget.target_node = e.control.data
-
-                # Visual highlight
-                e.control.content.shadow = ft.BoxShadow(10, 20, ft.Colors.with_opacity(0.25, ft.Colors.ON_SURFACE))
-                e.control.update()
-            def handle_exit_connector(e: ft.PointerEvent[ft.GestureDetector]):
-                ''' Set us as not the target node and stop highlighting'''
-                self.widget.target_node = None
-                e.control.content.shadow = None
-                e.control.update()
-                self.handle_enter_node()    # Call enter to re-set the state tracking if we are dragging
-
-            # Creates our new edge (link) between nodes
-            def _create_new_edge(e: ft.PointerEvent[ft.GestureDetector]):
-                
-                # Remove our visual feedback
-                self.page.overlay.pop()
-                self.page.update()
-
-                # If its an incomplete edge (we didn't end on another node), reset and exit
-                if not self.widget.source_node or not self.widget.target_node:
-                    self.widget.source_node = None
-                    self.widget.target_node = None
-                    handle_exit_connector(e)   # Stops the highlight
-                    return  
-                
-                # Don't allow connections to self
-                if self.widget.source_node == self.widget.target_node:    # Don't allow connections to self
-                    return  
-                
-                # If the edge already exists, delete it
-                for edge_data in self.widget.data.get('edges', []):
-                    if (edge_data.get('source', '') == self.widget.source_node and edge_data.get('target', '') == self.widget.target_node) or (edge_data.get('source', '') == self.widget.target_node and edge_data.get('target', '') == self.widget.source_node):
-                        self.widget.data['edges'].remove(edge_data)
-                        self.widget.needs_file_write = True
-                        # Reset state trackers
-                        self.widget.source_node = None
-                        self.widget.target_node = None
-                        #self.widget.source_side = None
-                        #self.widget.target_side = None
-                        # Reload
-                        source_node = edge_data['source']
-                        target_node = edge_data['target']
-
-                        # Remove from edge canvas
-                        for edge in self.widget.edge_stack.controls:
-                            if not isinstance(edge, self.widget.Edge):
-                                continue
-                            if edge.source_node == source_node and edge.target_node == target_node:
-                                self.widget.edge_stack.controls.remove(edge)
-                                #print("Removing edge from canvas")
-                                break
-                            if edge.source_node == target_node and edge.target_node == source_node:
-                                self.widget.edge_stack.controls.remove(edge)
-                                #print("Removing edge from canvas")
-                                break
-                            
-                        self.widget.update_data(**{'edges': self.widget.data.get('edges', [])})
-                        self.widget.update()
-                        return   
-
-                # Save new edget to data with source, target, start, end, and default color
-                self.widget.data['edges'].append({
-                    'source': self.widget.source_node,
-                    'target': self.widget.target_node,
-                })
-                self.widget.update_data(**{'edges': self.widget.data.get('edges', [])})   # Update our data with the new edge
-
-                # Reset state trackers
-                self.widget.source_node = None
-                self.widget.target_node = None
-
-                # Re-render page to show new edge
-                handle_exit_connector(e)   # Stops the highlight
-
-                # Add edge to the canvas
-                self.widget.edge_stack.controls.append(
-                    self.widget.Edge(
-                        self.widget,
-                        self.widget.data.get('edges')[-1]
-                    )
-                )
-                self.widget.edge_stack.update()
-
-                
-
-            # Update our state trackers for new edges and show visual feedback
-            async def start_new_edge(e: ft.PointerEvent[ft.Control]):
-                self.widget.source_node = e.control.data
-                #self.widget.source_side = e.control.data.get('side')
-                self.page.overlay.append(
-                    ft.Container(
-                        cv.Canvas([
-                            cv.Line(
-                                e.global_position.x, e.global_position.y, 
-                                e.global_position.x, e.global_position.y, 
-                                ft.Paint("#FFFFFF", stroke_width=3, style="stroke")
-                            )
-                        ], expand=True), 
-                    expand=True, ignore_interactions=True
-                    )
-                )
-                # Change cursor for visual feedback
-                self.page.update()
-
-            # Update the visual feedback to follow our mouse as we drag to create a new edge
-            async def _update_line(e: ft.PointerEvent):
-                line: cv.Line = self.page.overlay[-1].content.shapes[-1]  # Get the last line we added
-                line.x2 = e.global_position.x
-                line.y2 = e.global_position.y
-                self.page.overlay[-1].update()
-
-            def _save_title(e: ft.Event[ft.TextField]):
-                for node_data in self.widget.data.get('nodes', []):
-                    if node_data.get('id', '') == self.data.get('id', ''):
-                        node_data['label'] = e.control.value
-                        break
-                self.widget.update_data(**{'nodes': self.widget.data.get('nodes', [])})
-
-  
-            # Saves the description for this node when the text field loses focus
-            async def _save_description(e: ft.Event[ft.TextField]):
-                for node_data in self.widget.data.get('nodes', []):
-                    if node_data.get('id', '') == self.data.get('id', ''):
-                        node_data['description'] = e.control.value
-                        break
-                self.widget.update_data(**{'nodes': self.widget.data.get('nodes', [])})
-
-            # Returns a connectino point for each side of the node
-            def build_connector(side: str = "left"):
-                return ft.GestureDetector(
-                    ft.Container(
-                        ft.Icon(
-                            ft.Icons.KEYBOARD_ARROW_LEFT_OUTLINED if side == "right" else ft.Icons.KEYBOARD_ARROW_RIGHT_OUTLINED, 
-                            ft.Colors.PRIMARY, size=CONNECTOR_WIDTH - 2,
-                        ), 
-                        height=CONNECTOR_HEIGHT, width=CONNECTOR_WIDTH, #border=ft.Border.all(1, color=ft.Colors.OUTLINE),
-                        border_radius=40, bgcolor=CONNECTOR_COLOR,
-                    ), 
-                    mouse_cursor=ft.MouseCursor.PRECISE,
-                    data=self.data.get('id'),                        
-                    on_enter=handle_enter_connector,  
-                    on_pan_start=start_new_edge,   
-                    on_pan_update=_update_line,   
-                    on_pan_end=_create_new_edge,  
-                    on_exit=handle_exit_connector,  
-                    drag_interval=20,
-                    left=0 if side == "left" else None,
-                    right=0 if side == "right" else None,
-                )
-
-
-            # Text field for editing the node's description
-            self.description_ctrl = SmallTextField(
-                self.data.get('description', ''),
-                on_blur=_save_description,
-                expand=True
-            )
-
-            self.title_tf = NoLabelTextField(
-                value=self.data.get('label', ''),
-                on_blur=_save_title,
-                text_align=ft.TextAlign.CENTER,
-                margin=ft.Margin.only(top=12),
-            )
-
-            self.highlight_ctrl = ft.Container(
-                expand=True, 
-                bgcolor=NODE_BG_COLOR,
-                border_radius=8, 
-                padding=ft.Padding.only(top=0, bottom=8, left=8, right=8),
-                alignment=ft.Alignment.TOP_CENTER,
-                left=CONNECTOR_WIDTH / 2, 
-                right=CONNECTOR_WIDTH / 2, 
-                top=0, 
-                bottom=0,
-                content=ft.Column([
-                    self.title_tf,      # Title text field
-                    ft.Divider(ft.Colors.SURFACE_CONTAINER_LOW, 2),     # Divider between title and description
-                    self.description_ctrl,  # Description text field
-                ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=6),
-            )
-
-            is_mac = self.page.platform.is_apple()
-            drag_handle = ft.GestureDetector(     # GD for moving the node via pan events
-                ft.Icon(ft.Icons.REMOVE, ft.Colors.OUTLINE),
-                on_pan_update=self.move_node,
-                on_pan_end=self.save_position,
-                mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
-                drag_interval=20,
-                top=0, 
-                offset=ft.Offset(0, -0.25)
-            )
-
-            # Our nodes content. Column with label, divider, description text field, and connection points
-            self.content = shad.ContextMenu(
-                items=self.node_menu_options(),
-                content=ft.Stack(   # Stack to hold our connectors and node
-                    alignment=ft.Alignment.CENTER, 
-                    clip_behavior=ft.ClipBehavior.NONE,
-                    controls=[
-                        self.highlight_ctrl,
-                        drag_handle,
-                        build_connector("left"),
-                        build_connector("right"),
-                    ]
-                ),
-            )
-            
-            
-                
-        
-    # Class for the Edges/Links between our nodes that show up as a line on the stack
-    class Edge(cv.Canvas):
-        def __init__(self, widget: 'PlotChart', data: dict):
-            self.source_node = data.get('source')
-            self.target_node = data.get('target')
-            self.widget = widget
-
-            super().__init__(
-                shapes=[],
-                width=FIXED_STACK_WIDTH,
-                height=FIXED_STACK_HEIGHT
-            )
-
-        def build(self):
-            self.content = ft.Container(width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, ignore_interactions=True)
-            self.draw_edge()
-
-        def draw_edge(self):
-            self.start_position = None
-            self.end_position = None
-
-            # Go find our start and end position based on the node data
-            for node_data in self.widget.data.get('nodes', []):
-                if node_data.get('id') == self.source_node:
-                    self.start_position = node_data.get('position', (0, 0))
-                elif node_data.get('id') == self.target_node:
-                    self.end_position = node_data.get('position', (0, 0))
-
-            # Catch errors
-            if not self.start_position or not self.end_position:
-                return
-
-            # Unpack into local vars so we don't mutate the stored tuples
-            start_x, start_y = self.start_position
-            end_x, end_y = self.end_position
-
-
-            # Straight edges between nodes
-            if self.widget.data.get('view_mode', '') == "straight":
-                # Adjust for in/out nodes
-                if start_x < end_x:
-                    start_x += NODE_WIDTH / 2
-                    end_x -= NODE_WIDTH / 2
-                else:
-                    end_x += NODE_WIDTH / 2
-                    start_x -= NODE_WIDTH / 2
-
-                # Three lines for the glow effect around the edge
-                self.shapes = [
-                    cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT.get('line')),
-                    cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT.get('highlight')),
-                    cv.Line(start_x, start_y, end_x, end_y, paint=EDGE_PAINT.get('shadow')),
-                ]
-
-            # ZigZags between nodes
-            elif self.widget.data.get('view_mode', '') == "zigzag":
-                mid_x = (start_x + end_x) / 2
-
-                # Three lines for the glow effect around the edge
-                self.shapes = [
-
-                    # Line
-                    cv.Path(
-                        paint=EDGE_PAINT.get('line'),
-                        elements=[
-                            cv.Path.MoveTo(start_x, start_y),
-                            cv.Path.LineTo(mid_x, start_y),
-                            cv.Path.LineTo(mid_x, end_y),
-                            cv.Path.LineTo(end_x, end_y),
-                        ]
-                    ),
-
-                    # Highlight
-                    cv.Path(
-                        paint=EDGE_PAINT.get('highlight'),
-                        elements=[
-                            cv.Path.MoveTo(start_x, start_y),
-                            cv.Path.LineTo(mid_x, start_y),
-                            cv.Path.LineTo(mid_x, end_y),
-                            cv.Path.LineTo(end_x, end_y),
-                        ]
-                    ),
-
-                    # Shadow
-                    cv.Path(
-                        paint=EDGE_PAINT.get('shadow'),
-                        elements=[
-                            cv.Path.MoveTo(start_x, start_y),
-                            cv.Path.LineTo(mid_x, start_y),
-                            cv.Path.LineTo(mid_x, end_y),
-                            cv.Path.LineTo(end_x, end_y),
-                        ]
-                    ),
-                ]
-
-            # Curved edges between nodes
-            else:
-                direction = 1 if start_x < end_x else -1
-                start_x += direction * NODE_WIDTH / 2
-                end_x -= direction * NODE_WIDTH / 2
-                handle_length = max(abs(end_x - start_x) / 2, CONNECTOR_WIDTH)
-                self.shapes = [
-
-                    # Line
-                    cv.Path(
-                        paint=EDGE_PAINT.get('line'),
-                        elements=[
-                            cv.Path.MoveTo(start_x, start_y),
-                            cv.Path.CubicTo(
-                                start_x + direction * handle_length, start_y,
-                                end_x - direction * handle_length, end_y,
-                                x=end_x, y=end_y
-                            ),
-                        ]
-                    ),
-
-                    # Highlight
-                    cv.Path(
-                        paint=EDGE_PAINT.get('highlight'),
-                        elements=[
-                            cv.Path.MoveTo(start_x, start_y),
-                            cv.Path.CubicTo(
-                                start_x + direction * handle_length, start_y,
-                                end_x - direction * handle_length, end_y,
-                                x=end_x, y=end_y
-                            ),
-                        ]
-                    ),
-
-                    # Shadow
-                    cv.Path(
-                        paint=EDGE_PAINT.get('shadow'),
-                        elements=[
-                            cv.Path.MoveTo(start_x, start_y),
-                            cv.Path.CubicTo(
-                                start_x + direction * handle_length, start_y,
-                                end_x - direction * handle_length, end_y,
-                                x=end_x, y=end_y
-                            ),
-                        ]
-                    ),
-                    
-                ]
+    tag: str = "plot_chart"
+    icon: str = "plot_chart"
+
+    
+    view_mode: str = "curved"
+    node_color: str = "white"
+
+    # List of all nodes in the plot chart
+    nodes: dict[str, Node] = field(default_factory=dict)
+
+    # List of all edges (connections) between nodes
+    edges: list[Edge] = field(default_factory=list)
+
+    # Load our connections from the initial data and convert any dicts to Connection instances
+    def __post_init__(self):
+        self.nodes = {
+            node_id: Node(**node_data) if isinstance(node_data, dict) else node_data
+            for node_id, node_data in self.nodes.items()
+        }
+        self.edges = [
+            Edge(**edge_data) if isinstance(edge_data, dict) else edge_data
+            for edge_data in self.edges
+        ]
 
     # Creates our node with given title if unique
-    async def create_node(self, e: ft.Event[ft.Control]):
+    def create_node(self, left: int, top: int):
 
         # Default label
-        node_label = f"Event {len(self.data.get('nodes', [])) + 1}"
+        label = f"Event {len(self.nodes) + 1}"
 
         # Clamp
-        if self.new_node_position[0] < NODE_STACK_PADDING + STACK_CUSHION:
-            self.new_node_position = (NODE_STACK_PADDING + STACK_CUSHION, self.new_node_position[1])
-        elif self.new_node_position[0] > FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION:
-            self.new_node_position = (FIXED_STACK_WIDTH - NODE_STACK_PADDING - STACK_CUSHION, self.new_node_position[1])
-        if self.new_node_position[1] < NODE_STACK_PADDING + STACK_CUSHION:
-            self.new_node_position = (self.new_node_position[0], NODE_STACK_PADDING + STACK_CUSHION)
-        elif self.new_node_position[1] > FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION:
-            self.new_node_position = (self.new_node_position[0], FIXED_STACK_HEIGHT - NODE_STACK_PADDING - STACK_CUSHION)
-        
+        left = clamp_position(left, FIXED_STACK_WIDTH, NODE_WIDTH // 2 + STACK_CUSHION)
+        top = clamp_position(top, FIXED_STACK_HEIGHT, NODE_HEIGHT // 2 + STACK_CUSHION)
 
-        self.data['nodes'].append({
-            'id': str(uuid.uuid4()),
-            'label': node_label, 
-            'position': self.new_node_position, 
-            'description': ""
-        })
-        self.update_data(**{'nodes': self.data['nodes']})
+        new_node = Node(label=label, left=left, top=top)
+        self.nodes[new_node.id] = new_node
 
-        # Add the node to the stack
-        self.node_stack.controls.append(self.Node(widget=self, data=self.data.get('nodes')[-1]))
+    def get_edges(self) -> list[Edge]:
+        return self.edges
 
-        self.update()
+    def create_edge(self, source: str, target: str):
+        new_edge = Edge(source=source, target=target)
+        self.edges.append(new_edge)
 
+    def delete_node(self, node_id: str):
+        if node_id in self.nodes:
+            self.sever_edges(node_id)
+            del self.nodes[node_id]
 
-    # Returns a sidebar control for a node
-    def create_node_sidebar_ctrl(self, idx: int, node_data: dict) -> ft.TextField:
-        async def update_node_description(e: ft.Event):
-            node_id = e.control.data
-            for node in self.data.get('nodes', []):
-                if node.get('id') == node_id:
-                    node['description'] = str(e.control.value)
-                    break
-            self.update_data(**{'nodes': self.data['nodes']})
-            for node in self.node_stack.controls:
-                if node.data.get('id') == node_id:
-                    node.description_ctrl.value = str(e.control.value)
-                    node.description_ctrl.update()
-        return ft.TextField(
-            value=node_data.get('description', ''),
-            on_change=update_node_description,
-            label=f"{node_data.get('label', f"Node {idx+1}")}",
-            text_style=ft.TextStyle(italic=True, color=ft.Colors.ON_SURFACE_VARIANT, size=14),
-            data=node_data.get('id'),
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            multiline=True, dense=True, expand=True, 
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            capitalization=ft.TextCapitalization.SENTENCES,
-            label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY)
+    def delete_edge(self, edge: Edge):
+        if edge in self.edges:
+            self.edges.remove(edge)
+
+    def sever_edges(self, node_id: str):
+        for edge in self.edges[:]:
+            if edge.source == node_id or edge.target == node_id:
+                self.edges.remove(edge)    
+
+def node_menu_items(label: str, id: str, sever_edges: callable, delete_node: callable) -> list[ft.control]:
+    return [
+        context_menu_text(f"{label}"),
+        shad.MenuItem(
+            on_click=lambda: sever_edges(id),
+            content="Sever", 
+            leading=ft.Icon(ft.Icons.LINK_OFF_OUTLINED, ft.Colors.PRIMARY, size=20),
+        ),
+        shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+        shad.MenuItem(
+            on_click=lambda: delete_node(id),
+            content="Delete",
+            leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20),
         )
+    ]   
 
+# Produces a canvas to draw our connection on the stack
+@ft.component
+def EdgeView(source_node: Node, target_node: Node, view_mode: str) -> ft.Container:
+        
+    # Draws our connection between our two widgetacter Nodes based on position
+    def draw_connection():
 
-    def set_mouse_coords(self, e: ft.PointerEvent):
-        self.new_node_position = (e.local_position.x, e.local_position.y)
-        super().set_mouse_coords(e)
+        # Grab our start and end positions from the source and target nodes
+        start_x = source_node.left
+        start_y = source_node.top
+        end_x = target_node.left
+        end_y = target_node.top
 
-    def create_sidebar_body_ctrls(self) -> list[ft.Control]:
-    
-        # Create a control for the relevant character in data, with a remove button
-        def create_relevant_character_ctrl(char_data: dict) -> ft.Row:
+        # Grab our three paints
+        line_paint = EDGE_PAINT.get('line').copy()
+        highlight_paint = EDGE_PAINT.get('highlight').copy()
+        shadow_paint = EDGE_PAINT.get('shadow').copy()
 
-            # Remove the character form data
-            def remove_relevant_character(e: ft.Event[ft.IconButton]):
-                char_id = e.control.data
-                if char_id in self.data.get('relevant_characters', []):
-                    self.data.get('relevant_characters', {}).pop(char_id, None)
-                    self.update_data(**{'relevant_characters': self.data.get('relevant_characters', [])})
-                    other_characters[char_id] = {'id': char_id, 'name': char_data.get('name')}
-                relevant_characters_row.controls.remove(e.control.parent.parent)
-                relevant_characters_row.update()
+        # Update the colors
+        highlight_opacity = float(str(highlight_paint.color).split(',')[-1])
+        shadow_opacity = float(str(shadow_paint.color).split(',')[-1])
+        line_paint.color = EDGE_COLOR
+        highlight_paint.color = ft.Colors.with_opacity(highlight_opacity, EDGE_COLOR)
+        shadow_paint.color = ft.Colors.with_opacity(shadow_opacity, EDGE_COLOR)
+
+        # Adjust for offsets and connectors
+        if start_x < end_x:
+            start_x += NODE_WIDTH / 2 - 2
+            end_x -= NODE_WIDTH / 2 - 2
+        else:
+            end_x += NODE_WIDTH / 2 - 2
+            start_x -= NODE_WIDTH / 2 - 2
+
+        # Straight edges between nodes
+        if view_mode == "straight":
+            
+            # Three lines for the glow effect around the edge
+            return [
+                cv.Line(start_x, start_y, end_x, end_y, paint=line_paint),
+                cv.Line(start_x, start_y, end_x, end_y, paint=highlight_paint),
+                cv.Line(start_x, start_y, end_x, end_y, paint=shadow_paint),
+            ]
+
+        # ZigZags between nodes
+        elif view_mode == "zigzag":
+            mid_x = (start_x + end_x) / 2
+            # Three lines for the glow effect around the edge
+            return [
+
+                # Line
+                cv.Path(
+                    paint=line_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.LineTo(mid_x, start_y),
+                        cv.Path.LineTo(mid_x, end_y),
+                        cv.Path.LineTo(end_x, end_y),
+                    ]
+                ),
+
+                # Highlight
+                cv.Path(
+                    paint=highlight_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.LineTo(mid_x, start_y),
+                        cv.Path.LineTo(mid_x, end_y),
+                        cv.Path.LineTo(end_x, end_y),
+                    ]
+                ),
+
+                # Shadow
+                cv.Path(
+                    paint=shadow_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.LineTo(mid_x, start_y),
+                        cv.Path.LineTo(mid_x, end_y),
+                        cv.Path.LineTo(end_x, end_y),
+                    ]
+                ),
+            ]
+
+        # Curved edges between nodes
+        else:
+            direction = 1 if start_x < end_x else -1
+            start_x += direction 
+            end_x -= direction 
+            handle_length = abs(end_x - start_x) / 2
+            
+            return [
+            
+                # Line
+                cv.Path(
+                    paint=line_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.CubicTo(
+                            start_x + direction * handle_length, start_y,
+                            end_x - direction * handle_length, end_y,
+                            x=end_x, y=end_y
+                        ),
+                    ]
+                ),
+
+                # Highlight
+                cv.Path(
+                    paint=highlight_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.CubicTo(
+                            start_x + direction * handle_length, start_y,
+                            end_x - direction * handle_length, end_y,
+                            x=end_x, y=end_y
+                        ),
+                    ]
+                ),
+
+                # Shadow
+                cv.Path(
+                    paint=shadow_paint,
+                    elements=[
+                        cv.Path.MoveTo(start_x, start_y),
+                        cv.Path.CubicTo(
+                            start_x + direction * handle_length, start_y,
+                            end_x - direction * handle_length, end_y,
+                            x=end_x, y=end_y
+                        ),
+                    ]
+                ),
+            ]
+
+    return ft.Container(
+        ignore_interactions=True,
+        content=cv.Canvas(
+            shapes=draw_connection(),
+            width=FIXED_STACK_WIDTH,
+            height=FIXED_STACK_HEIGHT
+        )
+    )
+
+@ft.component
+def NodeConnector(
+    # The node this connector sits in, and which side its on
+    node: Node,
+    side: str,
+
+    # State feedbacks that reflect the UI
+    set_feedback_start_position: callable,
+    set_feedback_end_position: callable,
+
+    # Data access functions
+    get_edges: callable,
+    create_edge: callable,
+    delete_edge: callable,
+):
+
+    # Creates our new edge (link) between nodes
+    def handle_create_edge(e=None):
+
+        # Reset highlighting and feedback positions
+        set_highlighting(False)
+        set_feedback_start_position(None)
+        set_feedback_end_position(None)
+        
+        # If its an incomplete edge (we didn't end on another node), reset and exit
+        if not source or not target:
+            set_source(None)
+            set_target(None)
+            return  
+        
+        # Don't allow connections to self
+        if source == target:    
+            set_source(None)
+            set_target(None)
+            return  
+
+        # Check if an edge already exists between the source and target nodes. If it does, remove it
+        for edge in get_edges():
+            if edge.source == source and edge.target == target or edge.source == target and edge.target == source:
+                delete_edge(edge)
+                set_source(None)
+                set_target(None)
                 return
+
+        # Otherwise, create the edge and reset states
+        create_edge(source, target)
+        set_source(None)
+        set_target(None)
     
-            return ft.Container( 
-                ft.Row([
-                    ft.Text(char_data.get('name'), weight=ft.FontWeight.BOLD, overflow=ft.TextOverflow.ELLIPSIS),   # Char name
-                    ft.IconButton(      # Remove button
-                        ft.Icons.CLOSE, ft.Colors.ERROR, tooltip=f"Remove {char_data.get('name')} from relevant characters for this plotline",
-                        mouse_cursor=ft.MouseCursor.CLICK,
-                        on_click=remove_relevant_character,
-                        data=char_data.get('id'), 
-                    )
-                    ], spacing=0, margin=ft.Margin.only(left=8), tight=True
-                ),
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, 
-                border_radius=4,
-                padding=ft.Padding.only(left=6),
-            )
-            
 
-        # Pass in the characters you want
-        def create_search_bar_ctrls(characters: list[dict]):
-            return [
-                ft.ListTile(
-                    title=ft.Text(char_data.get('name')),
-                    data=char_data,
-                    on_click=handle_adding_relevant_characters,
-                ) for char_data in characters
-            ] 
-
-        # Adds the character to data and a control to the column
-        async def handle_adding_relevant_characters(e: ft.Event[ft.IconButton]):
-            new_char_data = e.control.data
-            new_char_id = new_char_data.get('id')
-            self.data.get('relevant_characters', {})[new_char_id] = new_char_data
-            self.update_data(**{'relevant_characters': self.data.get('relevant_characters', [])})
-            relevant_characters_row.controls.append(create_relevant_character_ctrl(new_char_data))
-            relevant_characters_row.update()
-            await close_search_bar()
-
-        # Handles when we type in search bar to filter our characters list
-        async def handle_change(e: ft.Event[ft.SearchBar]):
-            nonlocal character_search_bar, other_characters
-            query = e.control.value.strip().lower()
-            matching = [
-                {
-                    'id': char_data.get('id'),
-                    'name': char_data.get('name') 
-                } for char_data in other_characters.values() if char_data.get('name').lower().startswith(query) and char_data.get('id') not in self.data.get('relevant_characters', {})
-            ] if query else [
-                {
-                    'id': char_data.get('id'), 
-                    'name': char_data.get('name')
-                } for char_data in other_characters.values()
-            ]
-            character_search_bar.controls = create_search_bar_ctrls(matching)
-            character_search_bar.update()
-
-        # Opens search bar and populates correct controls
-        async def open_search_bar(e=None):
-            character_search_bar.controls = create_search_bar_ctrls([char_data for char_data in other_characters.values() if char_data.get('id') not in self.data.get('relevant_characters', {})])
-            character_search_bar.update()
-            await character_search_bar.open_view()
-
-        # Reset the value of the search bar
-        def reset_search_bar(e=None):
-            character_search_bar.value = ""
-            character_search_bar.update()
-
-        # When closing search bar, reset it and close the view
-        async def close_search_bar(e=None):
-            reset_search_bar()
-            await character_search_bar.close_view()
-
-        # All other characters in our story that are not relevant to this plot point, so we can add them
-        other_characters = {
-            widget.data.get('id'): {
-                'id': widget.data.get('id'), 
-                'name': widget.data.get('title')
-            } for widget in self.story.widgets.values() if widget.data.get('tag') == 'character' and widget.data.get('id') not in self.data.get('relevant_characters', {})
-        }        
-
-        # Build UI to display all relevant characters in our data
-        relevant_characters_row = ft.Row(
-            [create_relevant_character_ctrl(char_data) for char_data in self.data.get('relevant_characters', {}).values()],
-            wrap=True, margin=ft.Margin.only(bottom=10)
-        )
-
-        # Search bar for adding relevant characters
-        character_search_bar = ft.SearchBar(
-            value="", view_elevation=4,
-            controls=create_search_bar_ctrls([char_data for char_data in other_characters.values() if char_data.get('id') not in self.data.get('relevant_characters', {})]), 
-            bar_padding=ft.Padding.only(left=6, right=6),
-            divider_color=ft.Colors.PRIMARY,
-            bar_bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            bar_hint_text="Search character names here",
-            bar_shape=ft.RoundedRectangleBorder(radius=4),
-            view_shape=ft.RoundedRectangleBorder(radius=4),
-            bar_size_constraints=ft.BoxConstraints(min_height=40, max_height=50, max_width=400),
-            on_tap=open_search_bar,
-            on_tap_outside_bar=close_search_bar,
-            on_change=handle_change,
-            on_blur=reset_search_bar,
-            capitalization=ft.TextCapitalization.WORDS,
-        )
-
+    # Set our source to this node and set the feedback points
+    def start_new_edge(e=None):
+        set_source(node.id)
+        fsp.current = (node.left + (FEEDBACK_OFFSET_X if side == "right" else -FEEDBACK_OFFSET_X), node.top)
+        fep.current = (node.left + (FEEDBACK_OFFSET_X if side == "right" else -FEEDBACK_OFFSET_X), node.top)
+        set_feedback_start_position((fsp.current[0], fsp.current[1]))
         
-        
+    # Update the visual feedback to follow our mouse as we drag to create a new edge
+    def update_feedback(e: ft.PointerEvent):
+        fep.current = (fep.current[0] + e.local_delta.x, fep.current[1] + e.local_delta.y)
+        set_feedback_end_position((fep.current[0], fep.current[1]))
 
+    # State
+    highlighting, set_highlighting = ft.use_state(False)
+
+    # Feedback start and end positions for connection lines that we can track
+    fsp = ft.use_ref(None)
+    fep = ft.use_ref(None)
+
+    return ft.GestureDetector(
+        ft.Container(
+            ft.Icon(
+                ft.Icons.KEYBOARD_ARROW_LEFT_OUTLINED if side == "right" else ft.Icons.KEYBOARD_ARROW_RIGHT_OUTLINED, 
+                ft.Colors.PRIMARY, size=CONNECTOR_WIDTH - 2,
+            ), 
+            height=CONNECTOR_HEIGHT, 
+            width=CONNECTOR_WIDTH, 
+            border_radius=40, 
+            bgcolor=CONNECTOR_COLOR,
+            shadow=ft.BoxShadow(5, 10, ft.Colors.with_opacity(0.25, ft.Colors.WHITE)) if highlighting else None
+        ), 
+        mouse_cursor=ft.MouseCursor.PRECISE,
+        on_enter=lambda: set_highlighting(True),  
+        on_exit=lambda: set_highlighting(False), 
+        on_pan_start=start_new_edge,   
+        on_pan_update=update_feedback,   
+        on_pan_end=handle_create_edge,  
+        drag_interval=20,
+        left=0 if side == "left" else None,
+        right=0 if side == "right" else None,
+    )
+    
+
+@ft.component
+def NodeView(
+    node: Node, 
+    
+    # Feedback for creating new edges
+    set_feedback_start_position: callable,
+    set_feedback_end_position: callable,
+
+    # Other callables
+    sever_edges: callable,
+    delete_node: callable,
+    get_edges: callable,
+    create_edge: callable,
+    delete_edge: callable,
+
+) -> ft.Stack:
+
+    # Moves the node on the stack and updates the drawing that connects the edges
+    def move_node(e: ft.DragUpdateEvent):
+        
+        # Update us visually
+        new_left = left + e.local_delta.x
+        new_top = top + e.local_delta.y
+
+        # Clamp
+        new_left = clamp_position(new_left, FIXED_STACK_WIDTH, NODE_WIDTH // 2 + STACK_CUSHION)
+        new_top = clamp_position(new_top, FIXED_STACK_HEIGHT, NODE_HEIGHT // 2 + STACK_CUSHION)
+
+        # Set and update actual node data to trigger any edge views to update
+        set_left(new_left)
+        set_top(new_top)
+        node.left = new_left
+        node.top = new_top
+
+    def handle_enter_node(e=None):
+        ''' Highlight the node when mouse enters it and set it correctly '''
+        if source:
+            set_target(node.id)
+        set_highlighting(True)
+
+    def handle_exit_node(e=None):
+        ''' Remove the highlight from the node when mouse exits it, and unmark us as a target '''
+        #if target == node.id:
+        set_target(None)
+        set_highlighting(False)
+                
+    # State
+    left, set_left = ft.use_state(node.left)
+    top, set_top = ft.use_state(node.top)
+    highlighting, set_highlighting = ft.use_state(False)
+    is_dragging, set_is_dragging = ft.use_state(False)
+    is_mac = ft.context.page.platform.is_apple()
+
+    # Label of the node
+    label_tf = NoLabelTextField(
+        value=node.label,
+        on_blur=lambda e: node.__setattr__('label', e.control.value),
+        text_align=ft.TextAlign.CENTER,
+        margin=ft.Margin.only(top=12),
+    )
+
+    # Text field for editing the node's description
+    description_ctrl = SmallTextField(
+        node.description,
+        on_change=lambda e: node.__setattr__('description', e.control.value),
+        expand=True
+    )
+
+    # Container to highlight and style when hovering this node
+    highlight_ctrl = ft.Container(
+        expand=True, 
+        bgcolor=NODE_BG_COLOR,
+        border_radius=8, 
+        padding=ft.Padding.only(top=0, bottom=8, left=8, right=8),
+        alignment=ft.Alignment.TOP_CENTER,
+        left=CONNECTOR_WIDTH / 2, 
+        right=CONNECTOR_WIDTH / 2, 
+        top=0, 
+        bottom=0,
+        shadow=ft.BoxShadow(0, 2, color=ft.Colors.with_opacity(0.25, ft.Colors.WHITE)) if highlighting or is_dragging else None,
+        content=ft.Column([
+            label_tf,      # Title text field
+            ft.Divider(ft.Colors.SURFACE_CONTAINER_LOW, 2),     # Divider between title and description
+            description_ctrl,  # Description text field
+        ], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=6),
+    )
+
+    # Handle for dragging our node on the stack to move its
+    drag_handle = ft.GestureDetector(    
+        ft.Icon(ft.Icons.REMOVE, ft.Colors.OUTLINE),
+        on_pan_start=lambda: set_is_dragging(True),
+        on_pan_update=move_node,
+        on_pan_end=lambda: set_is_dragging(False),
+        mouse_cursor=ft.MouseCursor.MOVE if not is_mac else ft.MouseCursor.GRAB,
+        drag_interval=20,
+        top=0, 
+        offset=ft.Offset(0, -0.25)
+    )
+
+    return ft.GestureDetector(
+        left=left,
+        top=top,
+        width=NODE_WIDTH, 
+        height=NODE_HEIGHT,
+        on_enter=handle_enter_node, 
+        on_exit=handle_exit_node,
+        offset=ft.Offset(-0.5, -0.5),   # So we sit in the middle of our actual position
+        animate_position=ft.Animation(250, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
+        content=shad.ContextMenu(
+            items=node_menu_items(node.label, node.id, sever_edges, delete_node),
+            content=ft.Stack(   # Stack to hold our connectors and node
+                alignment=ft.Alignment.CENTER, 
+                clip_behavior=ft.ClipBehavior.NONE,
+                controls=[
+                    highlight_ctrl,
+                    drag_handle,
+                    # Add the connectors on each side that add/remove edges
+                    NodeConnector(
+                        node, 
+                        "left",
+                        
+                        set_feedback_start_position, 
+                        set_feedback_end_position, 
+                        get_edges,
+                        create_edge,
+                        delete_edge,
+                    ),
+                    NodeConnector(
+                        node, 
+                        "right",
+                        
+                        set_feedback_start_position, 
+                        set_feedback_end_position, 
+                        get_edges,
+                        create_edge,
+                        delete_edge,
+                    ),
+                ]
+            ),
+        )
+    )
+
+@ft.component
+def PlotChartView(plot_chart: PlotChart, story: Story):
+
+    def get_new_node_menu_options() -> list[ft.Control]:
         return [
+            context_menu_text(f"{plot_chart.title}"),
+            shad.MenuItem(
+                "New Event",
+                leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
+                on_click=lambda: plot_chart.create_node(new_item_position.current.x, new_item_position.current.y),
+            ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            context_menu_text("Views"),
+            shad.MenuItem(
+                "Curved", data="curved",
+                leading=ft.Icon(ft.Icons.GESTURE, ft.Colors.PRIMARY, size=20),
+                on_click=lambda: plot_chart.__setattr__('view_mode', 'curved'),
+            ),
+            shad.MenuItem(
+                "ZigZag", data="zigzag",
+                leading=ft.Icon(ft.Icons.SHOW_CHART, ft.Colors.PRIMARY, size=20),
+                on_click=lambda: plot_chart.__setattr__('view_mode', 'zigzag'),
+            ),
+            shad.MenuItem(
+                "Straight", data="straight",
+                leading=ft.Icon(ft.Icons.VERTICAL_DISTRIBUTE_OUTLINED, ft.Colors.PRIMARY, size=20),
+                on_click=lambda: plot_chart.__setattr__('view_mode', 'straight'),
+            ),
+        ]
+
+    # Set the position for new items
+    def set_position(e: ft.HoverEvent):
+        new_item_position.current = e.local_position
+
+    # State
+    new_item_position = ft.use_ref(None)
+    feedback_start_position, set_feedback_start_position = ft.use_state(None)   # Feedback when creating a new connection
+    feedback_end_position, set_feedback_end_position = ft.use_state(None)   # Feedback when creating a new connection
+
+    node_ctrls = ft.use_memo(
+        lambda: [
+            NodeView(
+                node, 
                 
-                ft.Text(f"Relevant Characters", style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=16), selectable=True, margin=ft.Margin.only(bottom=4)), 
-                
-                relevant_characters_row,
-                character_search_bar,
-                
-                self.sidebar_notes_label,
-                self.sidebar_notes_column,
-                
-            ]
+                set_feedback_start_position,
+                set_feedback_end_position,
+                plot_chart.sever_edges,
+                plot_chart.delete_node,
+                plot_chart.get_edges,
+                plot_chart.create_edge,
+                plot_chart.delete_edge,
+                key=node.id,
+            ) for node in plot_chart.nodes.values()
+        ],
+        dependencies=[plot_chart.nodes]
+    )
 
-    def build(self):
-        super().build()
+    edge_ctrls = ft.use_memo(
+        lambda: [
+            EdgeView(
+                plot_chart.nodes.get(edge.source),
+                plot_chart.nodes.get(edge.target),
+                plot_chart.view_mode
+            ) for edge in plot_chart.edges
+        ],
+        dependencies=[plot_chart.edges, plot_chart.view_mode]
+    )
 
-        def get_new_node_menu_options() -> list[ft.Control]:
-            async def _create_node(e: ft.Event):
-                await self.create_node(e)
+    # Stack that holdes our nodes and edges
+    node_stack = ft.Stack(node_ctrls, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
+    edge_stack = ft.Stack(edge_ctrls, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
 
-            async def set_view_mode(e: ft.Event[shad.MenuItem]):
-                view_mode = e.control.data
-                self.update_data(**{'view_mode': view_mode})
-                for edge in self.edge_stack.controls:
-                    if isinstance(edge, self.Edge):
-                        edge.draw_edge()
-                self.update()
+    # Canvas to show the feedback line when creating a new edges
+    feedback_canvas = cv.Canvas(
+        expand=True,
+        shapes=[
+            cv.Line(
+                feedback_start_position[0], feedback_start_position[1], 
+                feedback_end_position[0], feedback_end_position[1], 
+                ft.Paint("#FFFFFF", stroke_width=3, style="stroke")
+            ) 
+        ] if feedback_start_position and feedback_end_position else None
+    )
 
-            return [
-                ft.Row([ft.Text(f"{self.data.get('title', '')}", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-                shad.MenuItem(
-                    "New Event",
-                    leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    on_click=_create_node,
-                    #data="right_click"
-                ),
-                shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
-                ft.Row([ft.Text(f"Views", style=ContextMenuTextStyle())], alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4)),
-
-                shad.MenuItem(
-                    "Curved", data="curved",
-                    leading=ft.Icon(ft.Icons.GESTURE, ft.Colors.PRIMARY, size=20),
-                    on_click=set_view_mode,
-                ),
-                shad.MenuItem(
-                    "ZigZag", data="zigzag",
-                    leading=ft.Icon(ft.Icons.SHOW_CHART, ft.Colors.PRIMARY, size=20),
-                    on_click=set_view_mode,
-                ),
-                shad.MenuItem(
-                    "Straight", data="straight",
-                    leading=ft.Icon(ft.Icons.VERTICAL_DISTRIBUTE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    on_click=set_view_mode,
-                ),
-            ]
-            
-
-        # Stack that holdes our nodes and edges
-        self.node_stack = ft.Stack([], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
-        self.edge_stack = ft.Stack([], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT)
-
-        self.sidebar_notes_label.margin = None
-
-        self.sidebar_body.controls = self.create_sidebar_body_ctrls()
-            
-            
-        # Add our nodes and edges to the stack/canvas
-        for node_data in self.data.get('nodes', []):
-            self.node_stack.controls.append(self.Node(self, node_data))
-
-
-        # Go through and draw our edges on the canvas
-        for edge in self.data.get('edges', []):
-            self.edge_stack.controls.append(self.Edge(self, edge))
-
-  
-        # Interactive viewer to hold the stack for UI manipulation
-        self.iv = ft.InteractiveViewer(
-            content=ft.Stack([      # Hold the edge canvas and node stack
-                
+    # Interactive viewer to hold the stack for UI manipulation
+    iv = InteractiveViewer(
+        content=ft.Stack(
+            width=FIXED_STACK_WIDTH, 
+            height=FIXED_STACK_HEIGHT,
+            controls=[      # Hold the edge canvas and node stack
                 shad.ContextMenu(
                     ft.GestureDetector(
                         ft.Container(
@@ -846,7 +603,7 @@ class PlotChart(Widget):
                                 expand=True, border_radius=4, width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT, ignore_interactions=True
                             ),
                         width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT,
-                        on_hover=self.set_mouse_coords,
+                        on_hover=set_position,
                         hover_interval=40,
                         data="right_click"
                     ),
@@ -854,31 +611,52 @@ class PlotChart(Widget):
                     expand=True,
                     open_on_tap=False
                 ),
-                    
-                ft.TransparentPointer(self.edge_stack),
-                self.node_stack, 
-            ], width=FIXED_STACK_WIDTH, height=FIXED_STACK_HEIGHT),
-            expand=3, 
-            constrained=False,
-            scale_factor=800, boundary_margin=1500,
-            min_scale=0.02, max_scale=3.0,
-            on_interaction_end=self.handle_iv_transform
-        )
+                ft.TransparentPointer(edge_stack),
+                node_stack, 
+                # Feedback line for new connections as they are being made
+                ft.Container(
+                    expand=True, 
+                    ignore_interactions=True,
+                    content=feedback_canvas,
+                )
+            ]
+        ),
+    )
 
-        # Set up our main conent
-        self.content = ft.Stack([
-            self.iv,
-            ft.Row(
-                [self.toggle_sidebar_visibility_button, self.sidebar], 
-                spacing=0, expand=True, alignment=ft.MainAxisAlignment.END, 
-                vertical_alignment=ft.CrossAxisAlignment.CENTER
+    # Set our mounted function
+    ft.on_mounted(lambda: did_mount(plot_chart))
+    sidebar_width, set_sidebar_width = ft.use_state(0)
+
+    # Set up our main conent
+    return WidgetView(
+        plot_chart,
+        ft.Stack([
+            iv,
+            Sidebar(
+                plot_chart, 
+                story, 
+                sidebar_width, 
             )
-        ], expand=True, alignment=ft.Alignment.CENTER_RIGHT)
+        ], expand=True, alignment=ft.Alignment.CENTER_RIGHT),
+        padding=0,
+        on_size_change=lambda e: set_sidebar_width(e.width/4),
+        size_change_interval=50,
+    )
 
-    # Upon first creation, alert users how to add widgets to the stack
-    def did_mount(self):
-        if self.page.route == "/tutorial":
+# Upon first creation, alert users how to add widgets to the stack
+def did_mount(plot_chart: PlotChart):
+    if ft.context.page.route == "/tutorial":
             return
-        if self.data.get('has_shown_new_widget_toast', True) == False:
-            self.page.show_dialog(shad.Toast("Right click the plot chart background to add new events.", duration=ft.Duration(seconds=8)))
-            self.update_data(**{'has_shown_new_widget_toast': True})
+    if plot_chart.has_shown_new_widget_toast == False:
+        ft.context.page.show_dialog(shad.Toast("Right click the plot chart background to add new events.", duration=ft.Duration(seconds=8)))
+        plot_chart.has_shown_new_widget_toast = True
+
+
+source: str = None
+target: str = None
+def set_source(node_id: str):
+    global source
+    source = node_id
+def set_target(node_id: str):
+    global target
+    target = node_id

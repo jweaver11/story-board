@@ -11,607 +11,228 @@ import os
 import json
 from styles.colors import dark_gradient
 from styles.colors import colors
-from styles.snack_bar import SnackBar
 import flet.canvas as cv
 import asyncio
 import uuid
 from styles.text_fields import TextField, SidebarTitleTextField
 import time
 import flet_shadcn_ui as shad
-from utils.safe_string_checker import return_safe_name
+from utils.sanitize import sanitize
+from dataclasses import dataclass, field, fields, asdict, is_dataclass
+from utils.delete_file import delete_file
+from contexts.contexts import StoryContext, SettingsContext
+from utils.check_unique import get_filename
+from styles.sidebar_components import NotesColumn, TiesSearchBar
 
+@ft.observable
+@dataclass
+class Widget:
 
+    title: str
+    directory_path: str
+    tag: str
 
-@ft.control
-class Widget(ft.Container):
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))
+
+    icon: str = "error"
+    description: str = ""
+    color: str = "primary"                  
+    sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data
+    ties: list[str] = field(default_factory=list)   # A list of widget id's that tie to this widget
+    notes: list[str] = field(default_factory=list)                # Several widgets have notes{'label': str(), 'value': str()}
+    images: list[str] = field(default_factory=lambda: ["", "", "", "", ""])     # images of this widget. Only template uses it, but Connection Maps view them as well
+    created_at: float = field(default_factory=lambda: time.time())
+    has_shown_new_widget_toast: bool = False     # Certain widgets have info toasts to show when first created
     
-    # Constructor. All widgets require a title,  page reference, directory path, and story reference
-    def __init__(
-        self,  
-        title: str,             # Title of our widget
-        directory_path: str,    # Path to our directory that will contain our json file
-        story: Story,           # Reference to our story object that owns this widget
-        data: dict = None,       # Our data passed in if loaded (or none if new object)
-        is_new: bool = False   # Whether we need to create default data or use what was passed in
-    ):
+    # If we need a file write or note
+    dirty: bool = True
 
-        # Parent constructor to set data and other attributes
-        super().__init__(
-            data=data, 
-            on_size_change=self._set_size, 
-            size_change_interval=50,
-            border_radius=6, 
-            padding=ft.Padding.all(20) if ft.context.page.platform.is_mobile() else None
-        )
-        
-        self.is_new: bool = is_new 
+    # Marks us dirty whenever a change happens
+    def __setattr__(self, name, value):
+        # super() here resolves to object (ft.observable copies this method into a mixed class), so call Observable explicitly to notify subscribers
+        ft.Observable.__setattr__(self, name, value)
+        if name != "dirty" and not name.startswith("_"):
+            self.dirty = True
 
-        # Give us default data if we're new. Child class will for a file save
-        if self.is_new == True:
-            self.data: dict = {
-                'id': str(uuid.uuid4()),       # Unique ID for each widget
-                'title': title,                            # Title of our widget  
-                'directory_path': directory_path,          # Directory path to the file this widget's data is stored in
-                'tag': str(),                              # Tag to identify what type of widget this is
-                'created_at': time.time(),
-                'color': "primary",                   # Color of this widget's tab and icon in workspace and on rail
-                'show_sidebar': False,               # Whether to show the sidebar. Widgets that use it set to True in their own data
-                'notes': list(),                # Several widgets have notes{'label': str(), 'value': str()}
-                'description': str(),
-                'images': ["", "", "", "", ""], # images of this widget. Only template uses it, but Connection Maps view them as well
-                'has_shown_new_widget_toast': False,     # Certain widgets have info toasts to show when first created
-
-                'interactive_viewer': {
-                    'scale': 1.0,
-                    'translation_x': 0.0,
-                    'translation_y': 0.0
-                }
-            } 
-
-        # Set title and story references
-        self.story: Story = story   
-
-        # State tracking for widgets
-        self.w: int = 0          # Width of content space of the widget
-        self.h: int = 0          # Height of content space of the widget
-        self.needs_file_write: bool = False        # Whether we need to write to file or not. Set to true when data changes, and false when saved  
-        self.visible_mw_id: str = ""                # ID of the miniwidget we are currently showing in the sidebar
-                       
-        # Sidebar controls
-        self.sidebar_title: SidebarTitleTextField       # Title of the sidebar for this widget that sits in the header
-        self.sidebar_header: ft.Row       # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
-        self.sidebar_body: ft.Column      # Column that holds the header and any other content for the sidebar
-        self.sidebar: ft.Container      # Container on right side of widgets to hold mini widgets or sidebar info
-        self.toggle_sidebar_visibility_button: ft.Container     # Button to show the sidebar when it is hidden. Only shows when sidebar is hidden
-        self.sidebar_notes_label: ft.Row
-        self.sidebar_notes_column: ft.Column
-
-        # Other shared controls
-        self.description_tf: TextField      # Description of this widget textfield. Mostly used in sidebar, but can be used in body
-        self.iv: ft.InteractiveViewer = None
-
-    # Updates data for this widget and marks it as dirty for the next file save
-    def update_data(self, **kwargs):
-        
-        # Allow updating of nested dicts without overriding the entire dict
-        def _merge_data(target: dict, updates: dict):
-            for key, value in updates.items():
-                current_value = target.get(key)
-                if isinstance(current_value, dict) and isinstance(value, dict):
-                    _merge_data(current_value, value)
-                else:
-                    target[key] = value
-
-        _merge_data(self.data, kwargs)  # Merge the new data into the existing data
-
-        # Mark widget as dirty for file write
-        if self.needs_file_write == False:
-            self.needs_file_write = True
-
-    # Returns our filename for comparison or file saving purposes (title+tag+id)
-    def get_filename(self) -> str:
-        return f"{str(self.data.get('tag', 'untagged')).replace('_', ' ').title()} {return_safe_name(self.data.get('title', 'untitled'))}.json"
 
     # Writes our current data to the correct json file if we are dirty
-    async def save_file(self):
-        if self.needs_file_write == True:
-            print("Saving widget to file: ", self.data.get('title', 'Untitled'))
+    async def save_file(self) -> bool:
+        if self.dirty:
+            print("Saving widget to file: ", self.title)
 
-            file_path = os.path.join(self.data.get('directory_path'), self.get_filename())
+            file_path = self.get_file_path()
 
             try:
-                os.makedirs(self.data.get('directory_path'), exist_ok=True)     # Make sure directory exists still
+                os.makedirs(self.directory_path, exist_ok=True)     # Make sure directory exists still
+                # Convert our data to dict
+                widget_data = {
+                    widget_field.name: getattr(self, widget_field.name)
+                    for widget_field in fields(self)
+                }
                 
                 # Save our json data to the file
                 with open(file_path, "w", encoding='utf-8') as f:   
-                    json.dump(self.data, f, indent=4)
-
-                self.needs_file_write = False   # Mark as clean
-                self.is_new = False   # Mark as not new anymore
+                    def _to_json(o):    # Converts sub dataclasses to dict
+                        if is_dataclass(o):
+                            return {f_.name: getattr(o, f_.name) for f_ in fields(o)}
+                        return str(o)
+                    json.dump(widget_data, f, indent=4, default=_to_json)
+                    self.dirty = False
+                
             except Exception as e:
-                print(f"Error saving widget {self.data.get('title', 'untitled')} to file: {e}")
-            
-    # Called when moving widget files
-    async def delete_file(self) -> bool:
-        ''' Deletes our widget's json file from the directory '''
-
-        try:
-
-            # File path to save our json data to
-            old_file_path = os.path.join(self.data.get('directory_path'), f"{self.get_filename()}")
-
-            # Delete the file if it exists
-            if os.path.exists(old_file_path):
-                os.remove(old_file_path)
-                return True 
-            else:
-                print(f"File {old_file_path} does not exist, cannot delete.")
+                print(f"Error saving widget {self.title} to file: {e}")
                 return False
 
-        # Handle errors
-        except Exception as e:
-            self.page.show_dialog(SnackBar(f"Error deleting file {old_file_path}: {e}"))
-            return False
+        return True
+
+    def get_file_path(self) -> str:
+        return os.path.join(self.directory_path, get_filename(self.title, self.tag))
+
         
     def is_name_free(self, title: str, directory: str) -> bool:
         ''' True if no other widget with our tag and this safe title lives in the directory (same filename). Shows a toast if not '''
         from utils.check_unique import check_widget_unique
-        if check_widget_unique(self.story, title, self.data.get('id'), self.data.get('tag'), directory):
+        story = ft.use_context(StoryContext)
+        if check_widget_unique(story, title, self.id, self.tag, directory):
             return True
-        tag = str(self.data.get('tag', 'widget')).replace('_', ' ')
+        tag = str(self.tag).replace('_', ' ')
         ft.context.page.show_dialog(shad.Toast(f"A {tag} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
         return False
-
-    # Called when moving widget files
-    async def move_file(self, new_directory: str) -> bool:
-        ''' Deletes our old file and updates our directory, then saves the new file there '''
-
-        # If didn't move, don't run logic
-        if new_directory == self.data.get('directory_path', ''):
-            return False
-
-        # The destination may already hold a widget with our tag and name
-        if not self.is_name_free(self.data.get('title', ''), new_directory):
-            return False
-
-        ft.context.page.show_dialog(shad.Toast(f"Moving {self.data.get('title', '')}..."))
-
-        # Delete our old file
-        if await self.delete_file():
- 
-            # If it was successful, update our directory path and key, then save our new file
-            
-            self.update_data(**{'directory_path': new_directory})
-            await self.save_file()
-
-            # Reload the rail to apply changes
-            self.story.tree_view_rail.reload_rail()
-            ft.context.page.pop_dialog()
-            return True
-        else:
-            ft.context.page.show_dialog(shad.Toast(f"Failed to move {self.data.get('title', '')}"))
-            return False
-        
-    # Called when mouse hovers over the tab part of the widget
-    def set_mouse_coords(self, e: ft.PointerEvent):
-        ''' Updates our mouse x/y state for opening menu at mouse position '''
-        self.story.mouse_x = e.global_position.x
-        self.story.mouse_y = e.global_position.y
-
-    # Called when our widget resizes so we can track size 
-    async def _set_size(self, e: ft.LayoutSizeChangeEvent[ft.Container]):
-        self.w = e.width
-        self.h = e.height
-        await self._set_sidebar_size()  # Adjusts our sidebar size
-
-    # Called when the interactive viewer finishes a scale interaction
-    async def handle_iv_transform(self, e: ft.ScaleEndEvent[ft.InteractiveViewer]):
-        transform = await e.control.get_transform()
-        self.update_data(**{
-            'interactive_viewer': {
-                'scale': transform.scale,
-                'translation_x': transform.translation_x,
-                'translation_y': transform.translation_y
-            }
-        })
-
-    # Handle panning the iv on load if we have one
-    async def transform_iv(self):
-        if not self.iv:
-            return
-        try:
-            await self.iv.zoom(self.data.get('interactive_viewer', {}).get('scale', 1.0))
-            await self.iv.pan(
-                self.data.get('interactive_viewer', {}).get('translation_x', 0),
-                self.data.get('interactive_viewer', {}).get('translation_y', 0)
-            )
-            self.iv.update()
-        except Exception as e:
-            return
-            print("Error transforming IV:", e)
-
-    # Adjust our sidebars size if visible whenever we resize
-    async def _set_sidebar_size(self):
-        if self.data.get('show_sidebar', False) == True:
-            self.sidebar.width = self.w / 4 
-            self.sidebar.update()
-
-    # Animates to show our mini widgets container
-    async def show_sidebar(self, e: ft.Event=None) -> bool:
-        # If we're already showing, return early
-        if self.data.get('show_sidebar', True):
-            return False
-        
-        # Update data
-        self.update_data(**{'show_sidebar': True})
- 
-        # Make button hiddent and seperate update to prevent animation from being skipped
-        #self.toggle_sidebar_visibility_button.visible = False
-        
-        self.toggle_sidebar_visibility_button.content.icon = ft.Icons.KEYBOARD_DOUBLE_ARROW_RIGHT_ROUNDED
-        self.toggle_sidebar_visibility_button.on_click = self.hide_sidebar
-        self.toggle_sidebar_visibility_button.update()
-        
-        # Set our sidebar's width
-        self.sidebar.width = self.w / 4 
-        self.sidebar.update()   
-        return True
-        
-        
-    # Animates to hide our mini widgets container
-    async def hide_sidebar(self, e: ft.Event=None):
-        # If we're already hidden, return early
-        if not self.data.get('show_sidebar', True):
-            return
-        
-        # Update data
-        self.update_data(**{'show_sidebar': False})
-        
-        
-        self.visible_mw_id = ""     # Reset our state for tracking visible mw
-        self.toggle_sidebar_visibility_button.content.icon = ft.Icons.KEYBOARD_DOUBLE_ARROW_LEFT_ROUNDED
-        self.toggle_sidebar_visibility_button.on_click = self.show_sidebar
-        self.toggle_sidebar_visibility_button.update()
-
-        # Run animation to width of 0
-        self.sidebar.width = 0
-        self.sidebar.update()
     
-
-    # Called to show the widget in the workspace
-    async def show_widget(self, e=None):
-        ''' Shows this widget in the workspace if it is hidden '''
-
-        # Saves any widget on screen that requires to be on page for saving
-        await self.story.workspace.save_active_widget() 
-
-        # If we're already in the workspace, focus our tab
-        if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-            await self.story.workspace.focus_widget(self.data.get('id'))
-            self.story.set_active_widget_id(self.data.get('id'))
-            return
-
-        await self.story.workspace.add_widget_to_workspace(self)  # Adds ourselves to the workspace and focus our tab
-        self.story.set_active_widget_id(self.data.get('id'))
-       
-    # Called to hide the widget from the workspace
-    async def hide_widget(self, e=None):
-        ''' Hides this widget from the workspace but keeps it in the story and rail '''
-
-        # Remove us from the stories visible widgets list
-        if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-            self.story.data.get('visible_widgets', []).remove(self.data.get('id'))
-            
-            # Widgets that must be rendered on the page to save
-            if self.data.get('tag', '') == "manuscript":        # or self.data.get('tag', '') == "canvas" or self.data.get('tag', '') == "map" or self.data.get('tag', '') == "canvas_board":    
-                await self.save_file() 
-                #if self.data.get('tag', '') == "canvas_board":
-                    #self.canvases_list.clear()  # Remove stale canvas references
-            await self.story.workspace.remove_widget_from_workspace(self)
+    # Sets the first image that we use as a thumbnail as the passed in str
+    def set_thumnail(self, img: str):
+        self.images[0] = img
+        self.notify()
         
+    def add_note(self, label: str=""):
+        self.notes.append({'label': label, 'value': ''})
 
-    # Called when right clicking our tab
-    def get_menu_options(self) -> list[ft.Control]:
+    def save_note(self, idx: int, value: str):
+        if len(self.notes) > idx:
+            self.notes[idx]['value'] = value
 
-        async def close_tab(e=None):
-            await self.hide_widget()
+    def delete_note(self, idx: int):
+        if len(self.notes) > idx:
+            self.notes.pop(idx)
 
-        # Color, rename, close_tab
-        return [
-            
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.COLOR_LENS_OUTLINED, self.data.get('color', 'primary'), size=20), 
-                content="Color",
-                items=self.get_color_options(),
-                close_on_click=True, 
-                trailing=ft.Icons.ARROW_RIGHT
-            ),   
-            shad.MenuItem(
-                leading=ft.Icon(ft.Icons.CLOSE_ROUNDED, ft.Colors.ERROR, size=20), 
-                content="Close Tab",
-                on_click=close_tab,
-            ),   
-            
+    def add_tie(self, widget_id: str):
+        if widget_id not in self.ties:
+            self.ties.append(widget_id)
+
+    def remove_tie(self, widget_id: str):
+        if widget_id in self.ties:
+            self.ties.remove(widget_id)
+
+@ft.component
+def ToggleSidebarButton(widget: Widget):
+    ''' Button to collapse/expand the sidebar for this widget'''
+    return ft.Container(
+        ft.Icon(
+            ft.Icons.KEYBOARD_DOUBLE_ARROW_LEFT_ROUNDED if not widget.sidebar_visible else ft.Icons.KEYBOARD_DOUBLE_ARROW_RIGHT_ROUNDED,
+            ft.Colors.PRIMARY, 
+        ),
+        on_click=lambda: widget.__setattr__("sidebar_visible", not widget.sidebar_visible),
+        ink=True, 
+        border_radius=ft.BorderRadius.only(top_left=6, bottom_left=6), 
+        bgcolor=ft.Colors.SURFACE,
+        shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE),
+        padding=ft.Padding.symmetric(horizontal=0, vertical=0),
+        height=40
+    )
+
+# Called in constructor to build our sidebar controls
+@ft.component
+def Sidebar(
+    widget: Widget, 
+    story: Story,
+    width: int=None, 
+
+    # Widgets can pass in additional controls added to the header or body
+    header_ctrls: list=[],  # Go to end of the header row
+    body_ctrls: list=[],  # Go to end of the body column
+
+    # If widget wants to override the header, body, and footer, they use these parameters
+    header: ft.Control=None,
+    body: ft.Control=None,
+    footer: ft.Control=None,
+):
+
+    #print("Sidebar")
+    
+    # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
+    sidebar_header = ft.Row(
+        spacing=0,
+        controls=[
+            SidebarTitleTextField(
+                value=widget.title,
+                on_blur=lambda e: story.rename_widget(widget.id, e.control.value),
+            ),
+            *header_ctrls
         ]
-    
-    # Called when submitting our textfield.
-    async def submit_rename(self, e: ft.Event[ft.TextField]=None, new_name: str=""):
-        ''' Checks that we're unique and renames the widget if so. on_blur is auto called after this, so we handle that as well '''   
-        if new_name:
-            name = new_name.strip()
-        else:
-            name = e.control.value.strip()
-        #name = e.control.value.strip()
-        if not self.is_name_free(name, self.data.get('directory_path')):
-            return
-        # Update our live title, and associated data
-        if await self.delete_file():
-            self.update_data(**{'title': name})   # Update our data with the new title and key
-            await self.save_file()  # Force a file save
-                    
-            self.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the name change
+    )
 
-            if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-                await self.story.workspace.update_widget_tab_title(self.data.get('index'), self.data.get('title'))  # Update the title of the tab in the workspace if we're visible
-        
-        ft.context.page.pop_dialog()
-        
-    
-    def get_color_options(self) -> list[ft.Control]:
-        ''' Returns a list of all available colors for icon changing '''
+    # Footer in the sidebar to hold the description textfield and any other controls that need to be at the bottom of the sidebar
+    sidebar_footer = ft.Row([Description(widget)])
 
-        # Called when a color option is clicked on popup menu to change icon color
-        async def _change_icon_color(e: ft.Event[ft.Control]):
-            ''' Passes in our kwargs to the widget, and applies the updates '''
-            color = e.control.data
+    # Where we build the different content in each sidebar
+    sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
+    sidebar_body = ft.Column([*body_ctrls, TiesSearchBar(widget, story), NotesColumn(widget, sidebar_column_ref)], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
 
-            # Update the data
-            self.update_data(**{'color': color})
-            await self.save_file()  # Force a file save to persist the color change
-            
-            if self.data.get('id', '') in self.story.data.get('visible_widgets', []):
-                await self.story.workspace.update_widget_tab_color(self.data.get('id'), self.data.get('color'))  # Update the color of the tab in the workspace if we're visible
-                
-            self.story.tree_view_rail.reload_rail()   # Reload the rail to reflect the color change
-
-        # List for our colors when formatted
-        color_controls = [] 
-
-        # Create our controls for our color options
-        for color in colors:
-            color_controls.append(
-                shad.MenuItem(
-                    content=ft.Icon(ft.Icons.CIRCLE, color=color, size=20),
-                    on_click=_change_icon_color, close_on_click=True, data=color,
-                )
+    # Container on right side of widgets to hold mini widgets or sidebar info
+    return ft.Row(
+        spacing=0,
+        tight=True,
+        controls=[
+            ToggleSidebarButton(widget),    # Button to toggle show/hide the sidebar
+            ft.Container(
+                padding=ft.Padding.all(10),
+                shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE), 
+                bgcolor=ft.Colors.SURFACE,
+                border_radius=ft.BorderRadius.only(top_right=6, bottom_right=6),
+                width=0 if not widget.sidebar_visible else width if width is not None else ft.context.page.width / 4,
+                size_change_interval=50,
+                animate=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
+                content=ft.Column([     # Holds our header seperated by the body
+                    header if header is not None else sidebar_header, 
+                    ft.Divider(),
+                    body if body is not None else sidebar_body,
+                    footer if footer is not None else sidebar_footer
+                ], expand=True, spacing=0)
             )
+        ]
+    )
 
-        return color_controls
-    
-    # Called when the delete button is clicked in the menu options
-    def delete_clicked(self, e=None):
-        ''' Deletes this file from the story '''
-
-        async def _delete_confirmed(_=None):
-            ''' Deletes the widget after confirmation '''
-            
-            if await self.delete_file():
-                self.story.widgets.pop(self.data.get('id', ''), None)   # Remove ourselves from the story's widgets
-                
-            self.story.tree_view_rail.reload_rail()    # Reload the rail to reflect the deletion
-
-            if self.data.get('id') in self.story.data.get('visible_widgets', []):
-                await self.story.workspace.remove_widget_from_workspace(self)  # Remove ourselves from the workspace if we were visible
-
-            ft.context.page.pop_dialog()
-
-        # Append an overlay to confirm the deletion
-        dlg = shad.Dialog(
-            title=f"Are you sure you want to delete {self.data.get('title', '')} forever? This cannot be undone!",
-            actions=[
-                shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                shad.Button(f"Delete '{self.data.get('title', '')}'", on_click=_delete_confirmed, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
-            ]
-        )
-
-        ft.context.page.show_dialog(dlg)
-        
-
-    # Called when mouse hovers over the map
-    async def _get_coords(self, e: ft.PointerEvent):
-        ''' Sets our coordinate positions for menus and passing in new items '''
-        self.story.mouse_x = e.global_position.x
-        self.story.mouse_y = e.global_position.y
-        self.l = e.local_position.x
-        self.t = e.local_position.y
-
-    # Calls undo or redo task on the widget, if it has those functions
-    async def undo_task(self):
-        return
-    async def redo_task(self):
-        return
-
-    # Returns freshly created instances of sidebar header controls. Only widgets with mini widgets use this
-    def create_sidebar_header_ctrls(self) -> list[ft.Control]:
-
-        # Re-sets the title value if it was changed in sidebar and not submitted
-        def set_title_value():
-            self.sidebar_title.value = self.data.get('title', '')
-            self.sidebar_title.update()
-
-        # Title that sits in the header
-        self.sidebar_title = SidebarTitleTextField(
-            value=self.data.get('title', ''),
-            on_submit=self.submit_rename, on_blur=set_title_value)
-
-        # Return the title
-        return [self.sidebar_title]
-
-    async def handle_export(self) -> bytes:
-        ''' Returns a screenshot of the widget as bytes. Only widgets that have a canvas or image can return a screenshot '''
-
-        # Build a copy of us to show in the dialog, since we may be hidden
-        copy_widget = self.story.rebuild_widget(self)
-        copy_widget.visible = True
-        copy_widget.width = self.w if self.w > 0 else ft.context.page.width
-        copy_widget.height = self.h if self.h > 0 else ft.context.page.height
-
-        dlg = ft.AlertDialog(
-            title=ft.Text("Export Screenshot", weight=ft.FontWeight.BOLD),
-            content=ft.InteractiveViewer(ft.Container(copy_widget, ignore_interactions=True), expand=True, constrained=False),
-            actions=[
-                ft.TextButton("Close", on_click=lambda: ft.context.page.pop_dialog(), style=ft.ButtonStyle(mouse_cursor="click")),
-                ft.TextButton("Export", style=ft.ButtonStyle(mouse_cursor="click", color=ft.Colors.PRIMARY)),
-            ]
-        )
-
-        ft.context.page.show_dialog(dlg)
-
-    # Called in constructor to build our sidebar controls
-    def build_sidebar(self):
-
-        # Handles hiding our new note button and focusing our new note textfield
-        async def handle_new_note_clicked(e=None):
-            new_note_button.visible = False
-            new_note_tf.visible = True
-            new_note_tf.value = ""
-            new_note_button.update()
-            new_note_tf.update()
-            await new_note_tf.focus()
-
-        # Create a new note in data, then add it to the column
-        async def save_new_note(e: ft.Event[ft.TextField]):
-            self.data.get('notes', []).append({'label': e.control.value, 'value': ''})
-            self.update_data(**{'notes': self.data.get('notes', [])})
-            self.sidebar_notes_column.controls.append(
-                create_new_note_ctrl(
-                    note_idx = len(self.data.get('notes', [])) - 1,
-                    note_data = self.data.get('notes', [])[-1]
-                )
-            )
-            self.sidebar_notes_column.update()
-            await asyncio.sleep(0.05)
-            await self.sidebar_body.scroll_to(offset=-1, duration=200)
-
-        # Saves the value of the note
-        def save_note_content(e: ft.Event[ft.TextField]):
-            note_idx = e.control.data
-            if len(self.data.get('notes', [])) > note_idx:
-                self.data.get('notes', [])[note_idx]['value'] = e.control.value
-                self.update_data(**{'notes': self.data.get('notes', [])})
-            
-        # Returns a textfield of the note control
-        def create_new_note_ctrl(note_idx: int, note_data: dict) -> TextField:
-            return TextField(
-                note_data.get('value', ''), label=note_data.get('label', ''), data=note_idx, expand=True, on_blur=save_note_content, 
-                capitalization=ft.TextCapitalization.SENTENCES, multiline=True, dense=True,
-                suffix_icon=ft.IconButton(ft.Icons.DELETE_OUTLINED, ft.Colors.ERROR, on_click=delete_note, mouse_cursor=ft.MouseCursor.CLICK)
-            )
-
-        # Deletes the note from data and then the column and updates the indices
-        def delete_note(e: ft.Event):
-            note_idx = e.control.parent.data
-            self.data.get('notes', []).pop(note_idx)
-            self.update_data(**{'notes': self.data.get('notes', [])})
-            self.sidebar_notes_column.controls.pop(note_idx)
-            self.sidebar_notes_column.update()
-            update_note_indices()
-
-        def handle_new_note_blur(e=None):
-            new_note_button.visible = True
-            new_note_tf.visible = False
-            new_note_button.update()
-            new_note_tf.update()
-
-        # Updates all our notes ctrls (textfields) data to be accurate after an index was deleted
-        def update_note_indices():
-            for idx, ctrl in enumerate(self.sidebar_notes_column.controls):
-                ctrl.data = idx
-
-        # Header that is shared by all widgets using the sidebar. Gives them a title, open settings button, and close button
-        self.sidebar_header = ft.Row(self.create_sidebar_header_ctrls(), spacing=0,)
-
-        # Where we build the different content in each sidebar
-        self.sidebar_body = ft.Column([], scroll=ft.ScrollMode.AUTO, expand=True, spacing=0,)
-
-        # Footer in the sidebar to hold the description textfield and any other controls that need to be at the bottom of the sidebar
-        self.sidebar_footer = ft.Row([self.description_tf])
-
-        # The label for Notes with a new note button and textfield
-        self.sidebar_notes_label = ft.Row([
-            ft.Text("Notes", style=ft.TextStyle(weight=ft.FontWeight.BOLD, size=16), selectable=True),
-            new_note_button := ft.IconButton(
-                ft.Icons.NEW_LABEL_OUTLINED, ft.Colors.PRIMARY, 
-                tooltip="Add Note",
-                on_click=handle_new_note_clicked,
-                mouse_cursor="click"
-            ),
-            new_note_tf := ft.TextField(
-                on_submit=save_new_note, visible=False, expand=True,
-                on_blur=handle_new_note_blur, margin=ft.Margin.only(left=4),
-                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-                dense=True, capitalization=ft.TextCapitalization.SENTENCES,
-                border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-                label="New Note Label", label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY)
-            )
-        ], spacing=0, margin=ft.Margin.only(top=10))
-
-        self.sidebar_notes_column = ft.Column(
-            [create_new_note_ctrl(idx, value) for idx, value in enumerate(self.data.get('notes', []))], 
-        )
-
-        # Button (container) for showing and hiding the sidebar
-        self.toggle_sidebar_visibility_button = ft.Container(
-            ft.Icon(
-                ft.Icons.KEYBOARD_DOUBLE_ARROW_LEFT_ROUNDED if not self.data.get('show_sidebar', True) else ft.Icons.KEYBOARD_DOUBLE_ARROW_RIGHT_ROUNDED,
-                ft.Colors.PRIMARY, 
-            ),
-            on_click=self.show_sidebar if not self.data.get('show_sidebar', True) else self.hide_sidebar,
-            ink=True, border_radius=4, bgcolor=ft.Colors.SURFACE,
-            shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE),
-            #border=ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT), top=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT), bottom=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            padding=ft.Padding.symmetric(horizontal=0, vertical=0),
-            height=40
-        )
-
-        # Container on right side of widgets to hold mini widgets or sidebar info
-        self.sidebar = ft.Container(
-            #border=ft.Border.only(left=ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT)),
-            padding=ft.Padding.all(10),
-            shadow=ft.BoxShadow(0, 1, ft.Colors.SURFACE), 
-            bgcolor=ft.Colors.SURFACE,
-            border_radius=ft.BorderRadius.only(top_right=6, bottom_right=6),
-            width=0, # Start collapsed, and when built we will get bigger if showing
-            animate=ft.Animation(500, ft.AnimationCurve.FAST_LINEAR_TO_SLOW_EASE_IN),
-            content=ft.Column([     # Holds our header seperated by the body
-                self.sidebar_header, 
-                ft.Divider(),
-                self.sidebar_body,
-                self.sidebar_footer
-            ], expand=True, spacing=0)
-        )
-
-
-    # Builds functionality for widget
-    def build(self):
-
-        # Description textfield we use in the sidebar
-        self.description_tf = ft.TextField(
-            value=self.data.get('description', ''), label="Description",
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-            margin=ft.Margin.only(top=4),
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-            multiline=True, dense=True, expand=True, 
-            on_blur=lambda e: self.update_data(**{'description': e.control.value}),
-            capitalization=ft.TextCapitalization.SENTENCES,
-            label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY) 
-        )   
-        self.build_sidebar()
+@ft.component
+def Description(widget: Widget, **kwargs):
+    # Description textfield we use in the sidebar
+    return ft.TextField(
+        value=widget.description, 
+        label=kwargs.get('label', "Description"),
+        bgcolor=kwargs.get('bgcolor', ft.Colors.SURFACE_CONTAINER_HIGHEST),
+        margin=kwargs.get('margin', ft.Margin.only(top=4)),
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        multiline=True, dense=True, expand=True, 
+        on_blur=lambda e: widget.__setattr__('description', e.control.value),
+        capitalization=ft.TextCapitalization.SENTENCES,
+        label_style=ft.TextStyle(weight=ft.FontWeight.BOLD, italic=True, size=16, color=ft.Colors.PRIMARY) 
+    )   
 
         
+@ft.component
+def WidgetView(widget: Widget, content: ft.Control, **kwargs):
+    return ft.Container(
+        content=content,
+        expand=True,
+        **kwargs
+    )
 
-        
+    # Events to handle this shid
+    #ft.on_mounted()    # Function to run when a component is mounted
+    #ft.on_unmounted()  # Function to run when a component is unmounted
+    #ft.on_updated()    # Function to run when a component is updated
+    #ft.use_callback()  # Memoizing a callback function so we don't recreate it unneccessarily
+    #ft.use_memo()      # Returns same value between renders unless there is a change
+    #ft.use_ref()       # Give us a mutable persistant value without re-rendering
+    #ft.use_effect()     # Run side functions when component mounts
 
 
-
-        

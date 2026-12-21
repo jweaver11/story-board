@@ -9,135 +9,91 @@ import flet as ft
 import os
 import shutil
 import json
-import constants
-from styles.snack_bar import SnackBar
-from utils.safe_string_checker import return_safe_name
+import contexts.constants as constants
+from utils.sanitize import sanitize
 import asyncio
 import uuid
-from styles.colors import dark_gradient
 from concurrent.futures import ThreadPoolExecutor
 import time
 import flet_shadcn_ui as shad
-from styles.menu_item import MenuItemButton, MenuDivider
-from constants import MAX_CONTEXT_MENU_WIDTH, MAX_CONTEXT_MENU_HEIGHT, CONTEXT_MENU_PADDING
+from dataclasses import dataclass, field, fields, asdict
+from contexts.contexts import AppContext, SettingsContext
+from utils.delete_file import delete_file
+from utils.check_unique import get_filename
+from utils.sanitize import sanitize
+import webbrowser
+from utils import google_drive
+from google.auth.exceptions import RefreshError, TransportError
+from googleapiclient.errors import HttpError
+import webbrowser
+import httplib2
 
-RAIL_RESIZER_WIDTH = 6
+# Folders that sit inside the story
+@ft.observable
+@dataclass
+class Folder:
+    name: str
+    expanded: bool = True
+    color: str = "primary"
+    created_at: float = field(default_factory=lambda: time.time())
+    notes: str = ""
 
-
+# Story class that contains all data and methods for a story
+@ft.observable
+@dataclass
+class Story:   
  
-class Story(ft.View):
+    title: str
+    app: any    # Reference to the app, since we need that context but its broken in some areas
+    tag: str = "story"
+    id: str = field(default_factory=lambda: str(uuid.uuid4()))  
+    route: str = None
+    is_tutorial_story: bool = False     # Whether the tutorial route was called for this story. We will handle things differently
 
-    # Constructor.
-    def __init__(
-        self, 
-        title: str,             # Title of our story
-        data: dict = None,        # Data to load our story with (if any)
-        template: str = ""   # Template used for creating the story
-    ):        
-        
-        # Parent constructor
-        super().__init__(
-            padding=ft.Padding.all(0),      # No padding for the page
-            spacing=0,                                                      # No spacing between menubar and rest of page
-            bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-        )  
+    # The template used for this story, and if we have created its content yet
+    template: str = "blank"
+    template_created: bool = False
 
-        self.data = data                # Sets our data (if any) passed in. New stories just have none
+    # This list of widgets in the workspace for our tabs system, and which widget is active
+    visible_widgets: list = field(default_factory=list)
+    workspace_selected_index: int = 0
+    visible_mobile_widget: str = None   # Mobile only shows one widget at a time. This is ignored on desktop
 
-        
+    # Our list of widgets and folders contained in the story
+    widgets: dict = field(default_factory=dict)
+    folders: dict = field(default_factory=dict)
 
-        # Verifies this object has the required data fields, and creates them if not
-        if data is None:
-            id = str(uuid.uuid4())
-            self.data = {
-                'title': title,
-                'tag': "story",
-                'id': id,
+    # Additional views (widgets) that are popped out in new windows (not in use rn)
+    additional_views: list = field(default_factory=list)
 
-                # Directory paths and file paths
-                'directory_path': self.get_directory_path(title),
-                'content_directory_path': os.path.join(self.get_directory_path(title), "content"),   # Path to store widget json files
-                'created_at': time.time(),
+    # Give us our paths based on the id after object creation
+    def __post_init__(self):
 
-                'visible_widgets': [],      # List of widgets in our workspace
-                'workspace_selected_index': 0,   # Index of the selected widget in the main pin, used for switching between tabs in the main pin
-
-                'last_modified': str(),
-
-                # Sort methods for our specialized rails
-                'character_rail_sort_method': "Index",
-                'character_rail_sort_direction': "Ascending",
-                'plotline_rail_sort_method': "Index",
-                'plotline_rail_sort_direction': "Ascending",
-                'world_building_rail_sort_method': "Index",
-                'world_building_rail_sort_direction': "Ascending",
-                
-                # Dict of our folders an their metadata
-                'folders': {
-                    'path': {                   # Path to the folder (used as the key, since all will be unique)
-                        'name': str(),            # Name of folder just in case
-                        'color': str(),           # Color of that folder
-                        'is_expanded': True,     # Whether this folder is expanded in the tree view
-                        'created_at': time.time()
-                    }
-                },        
-            }
-
-        # Set our route after we have generated an id if we are a new Story
-        self.route = return_safe_name(f"/{self.data.get('id', '')}")
-        self.template = template
-        self.active_widget_id: str = ""    # Widget ID of the currently visible widget in the main workspace
-        
-        
+        # Set our route and create template content
+        self.route = f"stories/{self.id}"
+        if self.template_created == False:
+            self.template_created = True
+            ft.context.page.run_task(self.create_template_content)
             
-        # Our UI Elements
-        self.menubar: ft.Container     # Menu bar at top of page
-        self.tree_view_rail: ft.Container    # Rail showing whichever workspace is selected
-        self.workspace: ft.Container       # Main workspace area where our pins display our widgets
+        # Load our folders into dataclass objects
+        self.folders = {
+            folder_path: Folder(**folder_data)
+            for folder_path, folder_data in self.folders.items()
+        }
 
+        # Load our widgets
+        self.load_widgets()
         
-        # Custom context menu state and controls
-        self.context_menu_position: ft.Offset = ft.Offset(0, 0)
-        self.context_menu: ft.Container  # Context menu for right-click actions
-        self.context_menu_closer: ft.GestureDetector    # Handle events to close the context menu
 
-        # Block the app from any interactions during rebuilds
-        self.blocker = ft.Container(
-            ft.Row([ft.ProgressRing(width=100, height=100)], alignment=ft.MainAxisAlignment.CENTER), 
-            expand=True, visible=False, blur=5, left=0, right=0, top=0, bottom=0
-        )
-        
-        # Store all our widgets above in a master list for easier rendering in the UI
-        self.widgets: dict = {} 
+    def get_directory_path(self, title: str="") -> str:
+        return os.path.join(constants.STORIES_DIRECTORY_PATH, sanitize(f"{self.title if not title else title}"))
 
-        ft.context.page.run_task(self.create_template_content)
-
-    def get_directory_path(self, title: str='untitled') -> str:
-        return os.path.join(constants.STORIES_DIRECTORY_PATH, return_safe_name(f"{title}"))
+    def get_content_directory_path(self) -> str:
+        return os.path.join(self.get_directory_path(self.title), "content")
 
     # Returns our filename for comparison or file saving purposes (title+tag+id)
     def get_filename(self) -> str:
         return "metadata.json"
-          
-    # Isolates stories from page.update calls. Needed for keeping performance when opening menus
-    def is_isolated(self): 
-        return True
-    
-    # Updates data for this widget and marks it as dirty for the next file save
-    def update_data(self, **kwargs):
-        
-        # Allow updating of nested dicts without overriding the entire dict
-        def _merge_data(target: dict, updates: dict):
-            for key, value in updates.items():
-                current_value = target.get(key)
-                if isinstance(current_value, dict) and isinstance(value, dict):
-                    _merge_data(current_value, value)
-                else:
-                    target[key] = value
-
-        _merge_data(self.data, kwargs)  # Merge the new data into the existing data
-
-        #self.page.run_task(self.save_file)  # Save the updated data to the file
 
     # Called whenever there are changes in our data that need to be saved
     async def save_file(self):
@@ -145,18 +101,32 @@ class Story(ft.View):
 
         try: 
 
-            # Create the directory if it doesn't exist. Catches errors from users deleting folders
-            os.makedirs(self.data.get('directory_path'), exist_ok=True)
+            # Make sure our directory exists, and get our file name
+            dir_path = self.get_directory_path()
+            os.makedirs(dir_path, exist_ok=True)
+            file_path = os.path.join(dir_path, self.get_filename())
 
-            file_path = os.path.join(self.data.get('directory_path'), self.get_filename())
+            # Create our data excluding widgets, since they save themselves, and will break json structure
+            story_data = {
+                story_field.name: getattr(self, story_field.name)
+                for story_field in fields(self)
+                if story_field.name != "widgets"
+            }
+
+            # Convert folder dataclasses back to dictionaries for saving
+            story_data['folders'] = {
+                folder_path: asdict(folder_data)
+                for folder_path, folder_data in self.folders.items()
+            }
+            story_data['app'] = None
             
             # Save the data to the file (creates file if doesnt exist)
             with open(file_path, "w", encoding='utf-8') as f:   
-                json.dump(self.data, f, indent=4)
+                json.dump(story_data, f, indent=4)
         
         # Handle errors
         except Exception as e:
-            self.page.show_dialog(shad.Toast(f"Error saving story data: {e}", variant=shad.ToastVariant.DESTRUCTIVE))
+            print(f"Error saving story data: {e}")
 
     # Get widget object by its unique ID.
     def get_widget_by_id(self, id: str) -> ft.Control:
@@ -166,17 +136,16 @@ class Story(ft.View):
     def set_active_widget_id(self, widget_id: str):
         self.active_widget_id = widget_id
 
-    def get_active_widget(self) -> ft.Control:
-        return self.get_widget_by_id(self.active_widget_id)
-
     # Creates our template content based on the selected template
     async def create_template_content(self):
+
         match self.template:
             case "blank":   # None. Stories that are loaded (not just created) run this, so their content remains empty/unchanged
                 summary = await self.create_widget("Summary", "manuscript", update=False)
-                self.data.get('visible_widgets', []).append(summary.data.get('id', ''))
+                if summary:
+                    self.visible_widgets.append(summary.id)
             case "default":
-                content_directory = self.data.get('content_directory_path', '')
+                content_directory = self.get_content_directory_path()
                 folders = (
                     (None, "Plot"),
                     (None, "Items"), 
@@ -194,140 +163,242 @@ class Story(ft.View):
                     (os.path.join(content_directory, "Characters"), "Supporting"),
                     (os.path.join(content_directory, "Characters"), "Background"),
                 )
-                content_directory = self.data.get('content_directory_path', '')
+                content_directory = self.get_content_directory_path()
                 for dir_path, name in folders:
-                    await self.create_folder(name, dir_path, update=False)
+                    await self.create_folder(name, dir_path)
                     
                     #os.makedirs(path, exist_ok=True)
                 summary = await self.create_widget("Summary", "manuscript", update=False)
-                self.data.get('visible_widgets', []).append(summary.data.get('id', ''))
+                if summary:
+                    self.visible_widgets.append(summary.id)
+                #self.visible_widgets = [w_id for w_id in self.visible_widgets]  # Retouch the list
             case _:
                 return
                     
 
     # Called when a new folder is created.
-    async def create_folder(self, name: str, directory_path: str=None, update: bool=True):
+    async def create_folder(self, name: str, path: str=None, color: str="primary"):
         ''' Creates a new folderinside of our story structure for content organization '''
-        from models.app import app
+        
 
-        if directory_path is None:
-            directory_path = self.data.get('content_directory_path', '')
+        if path is None:
+            path = self.get_content_directory_path()
 
         try:
-            if update:
-                self.block_page()
-                await asyncio.sleep(0.05)
-
+            
             # Clean up names for folders created through the UI.
             name = name.rstrip()
-            name = return_safe_name(name)
-            folder_path = os.path.join(directory_path, name)
+            name = sanitize(name)
+            folder_path = os.path.join(path, name)
 
-            if folder_path in self.data.get('folders', {}):
-                self.unblock_page()
+            if folder_path in self.folders:
+                ft.context.page.show_dialog(shad.Toast("Folder already exists", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
 
-            # Make the folder in our storage if it doesn't already exist
+            # Create the folder in the filesystem
             os.makedirs(folder_path, exist_ok=True) 
-            
-
-            # Preserve existing folder settings when the folder is encountered again.
-            folders: dict = self.data.setdefault('folders', {})
-            folders.setdefault(folder_path, {
-                'name': name,
-                'is_expanded': True,
-                'color': app.settings.get('story', {}).get('default_folder_color', "primary"),
-                'created_at': time.time(), 
-                'notes': ""
-            })
-            self.update_data(**{'folders': folders})
-            if update:
-                self.tree_view_rail.reload_rail()
+            self.folders[folder_path] = Folder(name=name, color=color)
 
         # Handle errors
         except Exception as e:
             print(f"Error creating folder: {e}")
 
-        self.unblock_page()
+
+    async def delete_widget(self, widget_id: str):
+        ''' Deletes a widget from our story '''
+
+        if widget_id not in self.widgets:
+            print("Couldnt find widget in the story")
+            return
+
+        widget = self.widgets.get(widget_id)
+        if not widget:
+            print("Error finding widget")
+            return
+
+        # Delete google docs in cloud first
+        if widget.tag == "google_doc":
+
+            success, error = await self.run_google_doc_cloud_action(widget, "delete")
+            if not success:
+                ft.context.page.show_dialog(shad.Toast(f"Error deleting {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
+
+        # If we delete the file successfully, remove it from the story and visible widgets
+        if await delete_file(widget.get_file_path()):
+            self.widgets.pop(widget_id, None)
+            if widget_id in self.visible_widgets:
+                self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
+                if self.workspace_selected_index >= len(self.visible_widgets):
+                    self.workspace_selected_index = max(0, len(self.visible_widgets) - 1)
+
+            ft.context.page.show_dialog(shad.Toast(f"Deleted {widget.title}"))
+
+    # Called to show the widget in the workspace
+    async def show_widget(self, e: ft.Event[ft.Control]=None, widget_id: str=None):
+        ''' Shows this widget in the workspace if it is hidden '''
+
+        widget_id = e.control.data if e else widget_id
+        if not widget_id:
+            print("Error: No widget ID found in event control data")
+            return
+
+        # Already showing, focus the tab and return early
+        if widget_id in self.visible_widgets:
+            for i, w_id in enumerate(self.visible_widgets):
+                if w_id == widget_id:
+                    self.workspace_selected_index = i
+                    return
+            return
+
+        # Check widget is valid
+        widget = self.get_widget_by_id(widget_id)
+        if not widget:
+            return
+
+        # Opens the doc in the cloud, they never touch the workspace
+        if widget.__getattribute__('tag') == 'google_doc':
+
+            result, error = await self.run_google_doc_cloud_action(widget, "show")
+            if not result:
+                ft.context.page.show_dialog(shad.Toast(f"Error opening {widget.title} in the cloud: {error}"))
+            return  # Docs never touch workspace no matter what
+
+        # Add the new widget id to the list and focus it
+        # Reassign (not mutate) so the observable Story notifies and re-renders
+        self.visible_widgets = [*self.visible_widgets, widget_id]
+        #yield   # Wait for the update
+        await asyncio.sleep(0.1)
+        self.workspace_selected_index = len(self.visible_widgets) - 1
+
+    # Called to hide the widget from the workspace
+    async def hide_widget(self, e: ft.Event[ft.Control]):
+        ''' Hides this widget from the workspace but keeps it in the story and rail '''
+
+        widget_id = e.control.data
+        if not widget_id:
+            print("Error: No widget ID found in event control data")
+            return  
+
+        if widget_id in self.visible_widgets:
+            # Reassign (not mutate) so the observable Story notifies and re-renders
+            removed_index = self.visible_widgets.index(widget_id)
+            remaining = [w for w in self.visible_widgets if w != widget_id]
+
+            # Adjust so we maintain tab position if removed widget was lower idx than current one
+            if removed_index < self.workspace_selected_index:
+                self.workspace_selected_index = max(0, self.workspace_selected_index - 1)
+
+            # Clamp the workspace_selected_index to the remaining widgets
+            if self.workspace_selected_index > len(remaining) - 1:
+                self.workspace_selected_index = len(remaining) - 1
+
+            # Touch the observable by reassigning the list
+            self.visible_widgets = remaining
+
+    async def move_widget(self, widget_id: str, new_directory: str) -> bool:
+        '''Moves a widget to a new directory.'''
+
+        # Grab the widget
+        widget = self.get_widget_by_id(widget_id)
+        if not widget:
+            return False
+
+        # Set the new directory and sanitize it
+        new_directory = str(new_directory).strip()
+        if not new_directory:
+            return False
+
+        # Google docs special
+        if widget.tag == "google_doc":
+            
+            result, error = await self.run_google_doc_cloud_action(widget, 'move', new_directory=new_directory)
+            if not result:
+                ft.context.page.show_dialog(shad.Toast(f"Error moving {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
+            
+            
+        # Check no widget exists with same title in the new directory
+        for w in self.widgets.values():
+            if w.get_file_path() == os.path.join(new_directory, get_filename(widget.title, widget.tag)):
+                ft.context.page.show_dialog(shad.Toast(f"A widget with the same title already exists in the target directory.", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
+
+        # Delete the old one
+        if await delete_file(widget.get_file_path()):
+            widget.directory_path = new_directory
+            await widget.save_file()
+            self.widgets[widget_id] = widget    # Re-touch our dict to trigger observers
+            return True
+        return False
         
-    # Called when deleting a folder/folder from our story
-    def delete_folder(self, full_path: str):
+
+        
+    # Called when deleting a folder from our story
+    async def delete_folder(self, full_path: str):
         ''' Deletes a folder from our story structure '''
 
-        try:
-            # Normalize once for path-boundary prefix matching
-            full_norm = os.path.normcase(os.path.normpath(full_path))
+        full_norm = os.path.normcase(os.path.abspath(full_path))
 
-            # Delete the folder from storage
-            shutil.rmtree(full_path)
+        def is_inside(path: str) -> bool:
+            path_norm = os.path.normcase(os.path.abspath(path))
+            return path_norm == full_norm or path_norm.startswith(full_norm + os.sep)
 
+        shutil.rmtree(full_path)
 
-            # Delete any widgets that were in this folder or its sub-folders.
-            # Iterate a copy so removing items mid-loop doesn't skip entries.
-            for widget_id, widget in list(self.widgets.items()):
-                widget_dir = widget.data.get('directory_path')
-                if not widget_dir:
-                    continue
-
-                widget_dir_norm = os.path.normcase(os.path.normpath(widget_dir))
-                if widget_dir_norm == full_norm or widget_dir_norm.startswith(full_norm + os.sep):
-                    self.page.run_task(self.workspace.remove_widget_from_workspace, self.widgets.pop(widget_id, None)  )  # Remove the widget from the workspace if it was visible
-
-            # Remove this folder and every sub-folder from story data
-            for folder_path in list(self.data['folders'].keys()):
-                folder_norm = os.path.normcase(os.path.normpath(folder_path))
-                if folder_norm == full_norm or folder_norm.startswith(full_norm + os.sep):
-                    self.data['folders'].pop(folder_path, None)
-
-            # Save AFTER all data has been cleaned up so nothing orphaned persists
-            self.update_data(**{'folders': self.data['folders']})   
-
-            if self.data.get('selected_rail', "content") != "canvas":
-                self.tree_view_rail.reload_rail()
-           
-
-        # Handle errors
-        except Exception as e:
-            print(f"Error deleting folder: {e}")
-
-    # Called when changing folder metadata, like color or is expanded or not
-    async def update_folder_data(self, full_path: str, key: str, value):
-        ''' Changes our folder metadata inside of our story data '''
-        #print("Changing folder data:", full_path, key, value)
-
-        try:
-            folders = self.data.get('folders', {})
-            requested_path = os.path.normcase(os.path.normpath(full_path))
-            stored_path = next(
-                (
-                    path for path in folders
-                    if os.path.normcase(os.path.normpath(path)) == requested_path
-                ),
-                None,
-            )
-
-            if stored_path is not None:
-                folders[stored_path][key] = value
-                self.update_data(**{'folders': self.data['folders']})
-                await self.save_file()
-                #print("Changed folder data:", full_path, key, value)
-            else:
-                print(f"Folder {full_path} not found in story data.")
-
-        # Handle errors
-        except Exception as e:
-            print(f"Error changing folder data: {e}")
+        removed_ids = {
+            widget_id for widget_id, widget in self.widgets.items()
+            if widget.directory_path and is_inside(widget.directory_path)
+        }
+        remaining_visible = [widget_id for widget_id in self.visible_widgets if widget_id not in removed_ids]
+        removed_before_selected = sum(
+            widget_id in removed_ids
+            for widget_id in self.visible_widgets[:self.workspace_selected_index]
+        )
+        self.workspace_selected_index = max(
+            0, min(self.workspace_selected_index - removed_before_selected, len(remaining_visible) - 1)
+        )
+        self.visible_widgets = remaining_visible
+        if self.workspace_selected_index >= len(self.visible_widgets):
+            self.workspace_selected_index = max(0, len(self.visible_widgets) - 1)
+        self.widgets = {
+            widget_id: widget for widget_id, widget in self.widgets.items()
+            if widget_id not in removed_ids
+        }
+        self.folders = {
+            folder_path: folder for folder_path, folder in self.folders.items()
+            if not is_inside(folder_path)
+        }
+        await self.save_file()
 
     # Called when moving a folder to a new location
-    async def move_folder(self, old_path: str, new_path: str) -> bool:
-        '''Moves a folder and updates its folder and widget paths.'''
+    async def move_folder(self, old_path: str, new_parent_path: str) -> bool:
+        '''Moves a folder into an existing parent and updates descendant paths.'''
         old_norm = os.path.normcase(os.path.abspath(old_path))
-        new_norm = os.path.normcase(os.path.abspath(new_path))
-        if old_norm == new_norm:
-            return False
-        if new_norm.startswith(old_norm + os.sep):
+        folder_path = next(
+            (path for path in self.folders if os.path.normcase(os.path.abspath(path)) == old_norm),
+            None,
+        )
+        if folder_path is None:
+            raise FileNotFoundError(f"Folder not found in story: {old_path}")
+
+        old_path = os.path.normpath(folder_path)
+        new_parent_path = os.path.normpath(new_parent_path)
+        parent_norm = os.path.normcase(os.path.abspath(new_parent_path))
+        if parent_norm == old_norm or parent_norm.startswith(old_norm + os.sep):
             raise ValueError("Cannot move a folder into itself or its subfolders")
-        if os.path.lexists(new_path):
+
+        new_path = os.path.join(new_parent_path, os.path.basename(old_path))
+        new_norm = os.path.normcase(os.path.abspath(new_path))
+        if new_norm == old_norm:
+            return False
+        if not os.path.isdir(new_parent_path):
+            raise NotADirectoryError(f"Destination folder does not exist: {new_parent_path}")
+        if os.path.lexists(new_path) or any(
+            os.path.normcase(os.path.abspath(path)) == new_norm
+            or os.path.normcase(os.path.abspath(path)).startswith(new_norm + os.sep)
+            for path in self.folders
+        ):
             raise FileExistsError(f"Destination already exists: {new_path}")
 
         def relocated_path(path: str):
@@ -343,72 +414,34 @@ class Story(ft.View):
         except shutil.Error as exc:
             raise OSError(f"Could not move folder: {exc}") from exc
 
-        folders = self.data.get('folders', {})
-        folders_to_update = {}
-        for folder_path in list(folders):
-            updated_path = relocated_path(folder_path)
-            if updated_path is not None:
-                folders_to_update[updated_path] = folders.pop(folder_path)
-        folders.update(folders_to_update)
-        self.update_data(**{'folders': folders})
+        self.folders = {
+            relocated_path(path) or path: folder
+            for path, folder in self.folders.items()
+        }
 
         moved_widgets = []
         for widget in self.widgets.values():
-            widget_path = widget.data.get('directory_path')
+            widget_path = widget.directory_path
             updated_path = relocated_path(widget_path) if widget_path else None
             if updated_path is not None:
-                widget.update_data(**{'directory_path': updated_path})
+                widget.directory_path = updated_path
                 moved_widgets.append(widget)
 
+        failed_widgets = []
         for widget in moved_widgets:
-            await widget.save_file()
+            if await widget.save_file() is False:
+                failed_widgets.append(widget.title)
         await self.save_file()
+        self.notify()
+        if failed_widgets:
+            raise OSError(f"Folder moved, but could not save widgets: {', '.join(failed_widgets)}")
         return True
 
-    async def rename(self, new_title: str) -> bool:
-        ''' Renames the story, moves its folder to the new safe name, and repoints every path that lived inside it. Returns False (changing nothing) on failure '''
-        from utils.check_unique import check_story_unique
-
-        new_title = (new_title or "").strip()
-        if not new_title:
-            self.page.show_dialog(shad.Toast("Story title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
-            return False
-        if not check_story_unique(new_title, self.data.get('id')):
-            self.page.show_dialog(shad.Toast(f"A story named '{new_title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
-            return False
-
-        old_dir = self.data.get('directory_path')
-        new_dir = self.get_directory_path(new_title)
-
-        if os.path.normpath(old_dir) != os.path.normpath(new_dir):
-            old_content = self.data.get('content_directory_path')
-            try:
-                # Moves the folder first, so a failure here leaves everything untouched
-                self.rename_folder(old_dir, new_dir)
-            except OSError as ex:
-                self.page.show_dialog(shad.Toast(f"Could not rename story folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return False
-
-            rel_content = os.path.relpath(old_content, old_dir) if old_content else "content"
-            self.update_data(**{
-                'directory_path': new_dir,
-                'content_directory_path': os.path.join(new_dir, rel_content),
-            })
-
-        self.update_data(**{'title': new_title})
-        for widget in self.widgets.values():
-            await widget.save_file()
-        await self.save_file()
-
-        self.page.title = f"StoryBoard (alpha) - {new_title}"
-        self.page.pop_dialog()
-        self.page.update()
-        return True
-
-    def rename_folder(self, old_path: str, new_path: str):
+    async def rename_folder(self, old_path: str, new_path: str):
         ''' Renames the folder in our story structure '''
 
-        # Does the actual renaming
+        old_path = os.path.normpath(old_path)
+        new_path = os.path.normpath(new_path)
         os.rename(old_path, new_path)
 
         # Normalize once for path-boundary prefix matching (avoids matching 'chapters_extra' when looking for 'chapters')
@@ -416,34 +449,52 @@ class Story(ft.View):
 
         # Go through each widget and update its directory path if it was in the renamed folder
         for widget in self.widgets.values():
-            widget_dir_norm = os.path.normcase(os.path.normpath(widget.data.get('directory_path')))
+            widget_dir_norm = os.path.normcase(os.path.normpath(widget.directory_path))
             if widget_dir_norm == old_norm or widget_dir_norm.startswith(old_norm + os.sep):
                 # Compute the new directory using relpath so casing differences don't break the slice
-                relative = os.path.relpath(widget.data.get('directory_path'), old_path)
-                widget.update_data(**{'directory_path': new_path if relative == '.' else os.path.join(new_path, relative)})
+                relative = os.path.relpath(widget.directory_path, old_path)
+                widget.directory_path = new_path if relative == '.' else os.path.join(new_path, relative)
 
-        # Update sub-folder keys BEFORE renaming the top-level key so we never match the already-renamed entry
-        for folder in self.data['folders'].copy():
-            folder_norm = os.path.normcase(os.path.normpath(folder))
-            # Only touch genuine sub-folders, not the top-level folder itself
-            if folder_norm != old_norm and folder_norm.startswith(old_norm + os.sep):
-                relative = os.path.relpath(folder, old_path)
-                new_folder_path = os.path.join(new_path, relative)
-                folder_data = self.data['folders'].pop(folder)
-                self.data['folders'][new_folder_path] = folder_data
+        folders = {}
+        for folder_path, folder in self.folders.items():
+            folder_norm = os.path.normcase(os.path.normpath(folder_path))
+            if folder_norm == old_norm:
+                folder.name = os.path.basename(new_path)
+                folders[new_path] = folder
+            elif folder_norm.startswith(old_norm + os.sep):
+                relative = os.path.relpath(folder_path, old_path)
+                folders[os.path.join(new_path, relative)] = folder
+            else:
+                folders[folder_path] = folder
+        self.folders = folders
 
-        # Now rename the top-level folder entry
-        if old_path in self.data['folders']:
-            self.data['folders'][old_path]['name'] = os.path.basename(new_path)
-            self.data['folders'][new_path] = self.data['folders'].pop(old_path)
+        for widget in self.widgets.values():
+            await widget.save_file()
+        await self.save_file()
+        self.notify()
+        
+    def start_periodic_worker(self, page: ft.Page):
+        #if page.route == "/tutorial":
+            #page.overlay.append(run_tutorial(self))
+            #return
+        self._periodic_worker_running = True
+        self._periodic_worker = ft.context.page.run_task(self._periodic_save_widget)
 
-        self.update_data(**{'folders': self.data['folders']})  # Save the updated folders data
+    def stop_periodic_worker(self):
+        self._periodic_worker_running = False
+        worker = getattr(self, "_periodic_worker", None)
+        if worker is not None:
+            worker.cancel()
 
+    async def on_view_unmount(self):
+        self.stop_periodic_worker()
+        if not getattr(self, "_cloud_pull_in_progress", False):
+            await self.save_widgets()
 
     # Wrapper function to call save widgets to file every 5 minutes
     async def _periodic_save_widget(self):
         '''Runs our periodic task every 5 minutes until this view unmounts.'''
-        from models.app import app
+        
         while self._periodic_worker_running:
             
             # Save dirty widgets every 5 minutes 
@@ -452,34 +503,39 @@ class Story(ft.View):
                     break
                 await asyncio.sleep(1)
 
-            await app.save_current_story()
+            # Save the open widgets
+            await self.save_widgets()
 
-    def did_mount(self):        
-
-        self._periodic_worker_running = True
-        self.page.run_task(self._periodic_save_widget)  # Start the periodic task in the background
+    # Saves the widgets
+    async def save_widgets(self):
+        for w_id in self.visible_widgets:
+            widget = self.widgets.get(w_id)
+            if widget:
+                await widget.save_file()
+    
 
     def will_unmount(self):
         # Stop the periodic worker when this view leaves the page.
-        self._periodic_worker_running = False
+        self._periodic_worker_running = False        
+        
 
     # Called on story startup to load all our content objects
     def load_widgets(self):
         ''' Loads our content from our content folder inside of our story folder '''
 
         # If we are being re-loaded after settings or another story, clear our content so we can load it fresh
-        self.widgets.clear()
+        widgets = {}
         
         # Check if the characters folder exists. Creates it if it doesn't. Exists in case people delete this folder
-        if not os.path.exists(self.data['content_directory_path']):
+        if not os.path.exists(self.get_content_directory_path()):
             try:
-                os.makedirs(self.data['content_directory_path'])    
+                os.makedirs(self.get_content_directory_path())    
             except Exception:
                 pass
             return  # Since this didn't exist, there is no content
 
         # Loads all files inside the content directory and its sub folders
-        for dirpath, dirnames, filenames in os.walk(self.data['content_directory_path']):
+        for dirpath, dirnames, filenames in os.walk(self.get_content_directory_path()):
             for filename in filenames:
 
                 # All our objects are stored as JSON, so if not we skip
@@ -490,7 +546,7 @@ class Story(ft.View):
 
                         # Read the JSON file and set our data
                         with open(file_path, "r", encoding='utf-8') as f:
-                            widget_data = json.load(f)
+                            widget_data: dict = json.load(f) or {}
                         
                         # Extract the title, directory, and unique widget id
                         title = widget_data.get('title', 'Untitled Widget')
@@ -498,147 +554,16 @@ class Story(ft.View):
                         directory_path = widget_data.get("directory_path", "")
                         id = widget_data.get("id", "")
 
-                        widget = self.widget_builder(tag)(
-                            title=title, 
-                            directory_path=directory_path, 
-                            story=self, 
-                            data=widget_data, 
-                            is_new=False
-                        )
+                        widget = self.widget_builder(tag)(**widget_data)
 
                         if widget is not None and id != "":
-                            self.widgets[id] = widget
+                            widgets[id] = widget
                             
                     # Handle errors if the path is wrong
                     except (json.JSONDecodeError, FileNotFoundError, KeyError) as e:
                         print(f"Error loading content from {filename}: {e}") 
 
-        
-
-    # Opens the dialog to export
-    async def handle_export(self, e=ft.Event[ft.Button]):
-        from models.app import app
-
-        async def export_confirmed(e=None):
-            folder_path = await ft.FilePicker().get_directory_path()
-            if not folder_path:
-                return
-
-            widget_ids = []
-            for ctrl in widgets_column.controls:
-                if isinstance(ctrl, shad.Checkbox):
-                    if ctrl.value:
-                        widget_ids.append(ctrl.data)
-
-            for widget_id in widget_ids:
-                widget = self.get_widget_by_id(widget_id)
-                if not widget:
-                    continue
-
-                tag = widget.data.get("tag", "")
-                title = widget.data.get("title", "")
-
-                export_file_type = app.settings.get('widget_defaults', {}).get(tag, {}).get('export_file_type', '')
-                destination_path = os.path.join(folder_path, f"{title}_{widget_id}{export_file_type}")
-
-                # Canvas/png files
-                if export_file_type == ".png":
-
-                    # Canvas gets it own image from its layers
-                    if tag == "canvas":
-                        if hasattr(widget, "get_snapshot_bytes"):
-                            snapshot_bytes = widget.get_snapshot_bytes()
-                            if snapshot_bytes:
-                                try:
-                                    with open(destination_path, "wb") as destination_file:
-                                        destination_file.write(snapshot_bytes)
-                                except Exception as e:
-                                    print(f"Error exporting {widget.data.get('title')}: {e}")
-
-                # Manuscripts
-                elif export_file_type == ".docx" or export_file_type == ".pdf" or export_file_type == ".txt":
-                    
-                    if hasattr(widget, "export"):
-                        data = await widget.export(export_file_type.lstrip("."))
-                        if data is None:
-                            continue
-                        mode, encoding = ("w", "utf-8") if isinstance(data, str) else ("wb", None)
-                        try:
-                            with open(destination_path, mode, encoding=encoding) as destination_file:
-                                destination_file.write(data)
-                        except Exception as e:
-                            print(f"Error exporting {widget.data.get('title')}: {e}")
-                
-
-            self.page.pop_dialog()
-
-        def set_widget_default_type(e: ft.Event[shad.Select]):
-            widget_type = e.control.data
-            new_export_file_type = e.data
-            
-            if not widget_type or not new_export_file_type:
-                return
-            # Update the default
-            wd_data.setdefault(widget_type, {})['export_file_type'] = new_export_file_type
-            app.update_settings_data(**{'widget_defaults': wd_data})        
-            
-
-        active_widget = self.workspace.get_active_widget()
-        if active_widget and hasattr(active_widget, "save_file"):
-            await active_widget.save_file() # Make sure widget is saved
-        
-        #source_path_root = ""
-        
-
-        wd_data = app.settings.get('widget_defaults', {})
-
-        widget_export_options = ft.Row([
-            
-            shad.Select(
-                value=wd_data.get('manuscript', {}).get('export_file_type'),
-                label="Manuscript", data="manuscript",
-                width=100, on_change=set_widget_default_type,
-                options=[
-                    shad.SelectOption(".docx"),
-                    shad.SelectOption(".pdf"),
-                    shad.SelectOption(".txt"),
-                ]
-            ),
-            shad.Select(
-                value=wd_data.get('canvas', {}).get('export_file_type'),
-                label="Canvas", data="canvas",
-                width=100, on_change=set_widget_default_type,
-                options=[
-                    shad.SelectOption(".png"),
-                ],
-                visible=False
-            )
-            
-        ], vertical_alignment=ft.CrossAxisAlignment.START, spacing=30)
-
-        
-
-        widgets_column = ft.Column([
-            shad.Checkbox(
-                label=widget.data.get('title'),
-                data=widget.data.get('id'),
-            ) for widget in self.widgets.values() if widget.data.get('tag') == "canvas" or widget.data.get('tag') == "manuscript"
-        ])
-         
-        dlg = shad.Dialog(
-            title="Export Manager",
-            description="Select the widgets to export, and which formats to use for each.",
-            content=ft.Column([
-                widget_export_options,
-                widgets_column
-            ], tight=True, scroll=ft.ScrollMode.AUTO),
-            actions=[
-                shad.Button("Cancel", on_click=lambda: self.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                shad.Button("Export", on_click=export_confirmed, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM)
-            ]
-        )
-
-        self.page.show_dialog(dlg)
+        self.widgets = widgets  # Apply them all at once so we don't reload like crazy
 
     def widget_builder(self, tag: str) -> callable:
         from models.widgets.manuscript import Manuscript
@@ -648,7 +573,7 @@ class Story(ft.View):
         from models.widgets.template import Template
         from models.widgets.plotline import Plotline
         from models.widgets.map import Map
-        from models.widgets.connection_map import ConnectionMap
+        from models.widgets.relationship_map import RelationshipMap
         from models.widgets.bar_chart import BarChart
         from models.widgets.radar_chart import RadarChart
         from models.widgets.comic_preview import ComicPreview
@@ -672,8 +597,8 @@ class Story(ft.View):
                 return Plotline
             case "map":
                 return Map
-            case "connection_map":
-                return ConnectionMap
+            case "relationship_map":
+                return RelationshipMap
             case "bar_chart":
                 return BarChart
             case "radar_chart":
@@ -690,289 +615,238 @@ class Story(ft.View):
                 return GoogleDoc
             case _:
                 print("Invalid widget tag: " + tag)
-                return None
+                return Template
         
     # Called to create a new widget based on tag (document, note, character, etc)
-    async def create_widget(self, title: str, tag: str, directory_path: str=None, data: dict={}, update: bool=True) -> ft.Control:
+    async def create_widget(self, title: str, tag: str, directory_path: str=None, update: bool=True, **kwargs) -> ft.Control:
         ''' Creates our new widget based on the tag passed in and directory_path passed in'''
+        from utils.check_unique import check_widget_unique
 
         if directory_path is None:
-            directory_path = self.data.get('content_directory_path',  '')
+            directory_path = self.get_content_directory_path()
 
         # Widgets in the same folder share a filename pattern, so titles must be unique per tag within a folder
-        from utils.check_unique import check_widget_unique
         if not check_widget_unique(self, title, None, tag, directory_path):
             ft.context.page.show_dialog(shad.Toast(f"A {tag.replace('_', ' ')} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
-        if update:
-            self.block_page()
-        # Special widgets that need specific handling before creation
-        match tag:
-
-            # Drawing widgets need sizing set
-            case "canvas" | "map":
-                data = {'canvas_data': data} if data is not None else None
-
-            # Template widgets require excplicit tag be set
-            case _:
-                data['tag'] = tag
+        title = sanitize(title)
+        if not title:
+            ft.context.page.show_dialog(shad.Toast(f"Invalid title", variant=shad.ToastVariant.DESTRUCTIVE))
+            return
             
-
+        # Build the widget object
         widget = self.widget_builder(tag)(
             title=title, 
             directory_path=directory_path, 
-            story=self, 
-            data=data, 
-            is_new=True
+            tag=tag,
+            **kwargs
+            #color=color,
         )
 
         if not widget:
-            return
+            return None
 
         # For google doc, make sure creates in cloud before proceeding. 
-        if widget and widget.data.get('tag', '') == 'google_doc':
-            self.page.show_dialog(shad.Toast(f"Creating Google Doc {title} in the cloud..."))
-            success, error = await widget.run_cloud_action('create')
+        if widget and widget.tag == 'google_doc':
+            
+            success, error = await self.run_google_doc_cloud_action(widget, 'create')
+
+            # Handle errors
             if not success:
-                self.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
-                self.unblock_page()
-                return widget
+                ft.context.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return None
 
-        # Force a file write for newly created widgets
-        if widget:
-            widget.needs_file_write = True
+            # Save and add to widgets like normal
             await widget.save_file()
-        
+            self.widgets[widget.id] = widget
+
+            # Notify the user that the Google Doc was created successfully in the cloud and open it
+            
+            await self.run_google_doc_cloud_action(widget, 'show')    # Show the widget in the cloud
+            return widget
+
         # Save our widget to our widgets list
-        self.widgets[widget.data['id']] = widget        
+        if await widget.save_file():
+            self.widgets[widget.id] = widget       
+            if update:
+                self.visible_widgets = [*self.visible_widgets, widget.id]
+                self.workspace_selected_index = len(self.visible_widgets) - 1
+            return widget
+        return None 
 
-        if update:
-            if widget.data.get('tag', '') == 'google_doc':  # Google docs are special, and get opened in a new tab rather than the workspace
-                await widget.show_widget()
-            else:   # All other widgets are added to the workspace
-                await self.workspace.add_widget_to_workspace(widget)  
-
-            # Reload the rail to reflect the newly added widget
-            self.tree_view_rail.reload_rail()
-            self.unblock_page()
-
-        return widget
-
-
-    def rebuild_widget(self, widget) -> ft.Control:
-        ''' Delcares the widget as a new object to refresh its page reference. '''
-        
-        title = widget.data.get('title', 'Untitled Widget')
-        directory_path = widget.data.get('directory_path', self.data.get('content_directory_path'))
-        tag = widget.data.get('tag', None)
-        data = widget.data
-        is_new = widget.is_new
-
-        new_widget = self.widget_builder(tag)(
-            title=title, 
-            directory_path=directory_path, 
-            story=self, 
-            data=data, 
-            is_new=is_new
-        )
-
-        if not new_widget:
-            print("Error rebuilding widget: " + title)
+    async def rename_widget(self, widget_id: str, new_title: str) -> bool:
+        widget = self.widgets.get(widget_id)
+        if not widget:
+            print("Error: Widget not found")
             return
 
-        self.widgets[new_widget.data.get('id')] = new_widget
+        # Sanitize the new title to ensure it is safe for use as a filename
+        new_title = sanitize(new_title)
+        if not new_title:
+            ft.context.page.show_dialog(shad.Toast(f"Title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
 
-        return new_widget
+        if widget.tag == "google_doc":
+            result, error = await self.run_google_doc_cloud_action(widget, 'rename', title=new_title)
+            if not result:
+                ft.context.page.show_dialog(shad.Toast(f"Error renaming Google Doc: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
 
-    # Blocks the page from interacting while intense loading is being done
-    def block_page(self, e=None):
-        #return
-        self.blocker.visible = True
-        self.blocker.update()
+        # Check if any widgets exist in that directory with matching tab and title
+        for w in self.widgets.values():
+            # Check no widget exists with same title in the new directory
+            if w.get_file_path() == os.path.join(widget.directory_path, get_filename(new_title, widget.tag)):
+                ft.context.page.show_dialog(shad.Toast(f"A widget with the name '{new_title}' already exists in the current folder.", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
 
-    # Unblocks page interactions
-    def unblock_page(self, e=None):
-        #return
-        self.blocker.visible = False
-        self.blocker.update()
+        # Delete old file, update the title and it will save to its new filename
+        await delete_file(widget.get_file_path())
+        widget.title = new_title
+        await widget.save_file()
+        return True
 
-    # Opens the context menu at the specified position
-    def open_context_menu(self, menu_items: list=[]):
+    async def run_google_doc_cloud_action(self, widget, action: str, title: str="Invalid Name", new_directory: str="") -> (bool | str):
+        ''' Runs a cloud action for this Google Doc widget, returning a bool of the cloud actions success '''
 
-        # Show the context menu and its closer, and adjust the position based on the context_menu_position
-        self.context_menu.visible = True
-        self.context_menu_closer.visible = True
-        self.context_menu.left = self.context_menu_position.x
-        self.context_menu.top = self.context_menu_position.y
-
-        # Clamp the position to ensure the context menu stays within the viewport
-        self.context_menu.left = min(self.context_menu.left, self.page.width - MAX_CONTEXT_MENU_WIDTH)
-        self.context_menu.top = min(self.context_menu.top, self.page.height - MAX_CONTEXT_MENU_HEIGHT)
+        match action:
+            case 'create':
+                if not self.app.is_cloud_authed():
+                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to create {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return (False, "Not authenticated")
+                # Run the cloud action for creating
+                ft.context.page.show_dialog(shad.Dialog(f"Creating Google Doc {widget.title} in the cloud...", modal=True, variant=shad.DialogVariant.ALERT))
+                # Docs share the widget's safe name, so the Drive name matches "<title>" next to "Google doc <title>.json"
+                safe_title = sanitize(widget.title)
+                try:
+                    document = await asyncio.to_thread(
+                        google_drive.create_doc,
+                        self.get_directory_path(),
+                        safe_title,
+                        widget.directory_path,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    ft.context.page.pop_dialog()  # Close the creating dialog if there was an error
+                    return (False, google_drive.describe_error(error))
+                link = document.get('webViewLink') or f"https://drive.google.com/file/d/{document['id']}/view"
+                widget.__setattr__('title', safe_title)
+                widget.__setattr__('drive_file_id', document['id'])
+                widget.__setattr__('link', link)
+                widget.__setattr__('web_link', link)
+                await widget.save_file()    # Makes sure we save with updated web link
+                ft.context.page.pop_dialog()  # Close the creating dialog if successful
+                ft.context.page.show_dialog(shad.Toast(f"Google Doc {title} created successfully in the cloud."))
+                return (True, "")
+            case 'rename':
+                if not self.app.is_cloud_authed():
+                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to rename {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return (False, "Not authenticated")
+                ft.context.page.show_dialog(shad.Dialog(f"Renaming {widget.title} in Google Drive...", modal=True, variant=shad.DialogVariant.ALERT))
+                try:
+                    await asyncio.to_thread(
+                        google_drive.rename_doc,
+                        widget.drive_file_id,
+                        title,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    ft.context.page.pop_dialog()  # Close the renaming dialog if there was an error
+                    return (False, google_drive.describe_error(error))
+                ft.context.page.pop_dialog()  # Close the renaming dialog if successful
+                return (True, "")
+            case 'delete':
+                # make sure we're connected to google
+                if not self.app.is_cloud_authed():
+                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return (False, "Not authenticated to Google Drive")
+                ft.context.page.show_dialog(shad.Dialog(f"Deleting {widget.title} from Google Drive...", modal=True, variant=shad.DialogVariant.ALERT))
+                try:
+                    await asyncio.to_thread(
+                        google_drive.delete_doc,
+                        widget.drive_file_id,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    ft.context.page.pop_dialog()  # Close the deleting dialog if successful
+                    return (False, google_drive.describe_error(error))
+                ft.context.page.pop_dialog()  # Close the deleting dialog if successful
+                return (True, "")
+            case 'show':
+                ft.context.page.show_dialog(shad.Toast(f"Opening {widget.title} in your browser..."))
+                return (webbrowser.open(widget.web_link), "")
+            case 'move':
+                # Check we are connected and can move cloud first, then do it locally
+                if not self.app.is_cloud_authed():
+                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to move {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return (False, "Not authenticated to Google Drive")
+                ft.context.page.show_dialog(shad.Dialog(f"Moving {widget.title} in cloud...", modal=True, variant=shad.DialogVariant.ALERT))
+                try:
+                    await asyncio.to_thread(
+                        google_drive.move_doc,
+                        self.get_directory_path(),
+                        widget.drive_file_id,
+                        new_directory,
+                    )
+                except (OSError, ValueError, google_drive.SecureStorageError,
+                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
+                    ft.context.page.pop_dialog()  # Close the moving dialog if there was an error
+                    return (False, google_drive.describe_error(error))
+                ft.context.page.pop_dialog()  # Close the moving dialog if successful
+                return (True, "")
+            case _:
+                return (False, "Invalid action")
         
-        # Build the content based on the passed in items
-        self.context_menu.content = ft.Column(
-            controls=menu_items,
-            spacing=0,
-            #scroll=ft.ScrollMode.AUTO, 
-            tight=True,
-            
-        )
 
-        # Apply the changes
-        self.context_menu.update()
-        self.context_menu_closer.update()
-        
-       
+@ft.component
+def StoryView(story: Story) -> ft.View:
+    ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
+    from view_components.desktop.menu_bar import MenuBar
+    from view_components.desktop.tree_view_rail import TreeViewRail
+    from view_components.desktop.workspace import Workspace
+    from view_components.mobile.menu_bar import MobileMenuBar
+    from view_components.mobile.workspace import MobileWorkspace
+    from view_components.mobile.file_browser import TreeViewDrawer
 
-    # Close the menu
-    def close_context_menu(self, e=None):
-        self.context_menu.visible = False
-        self.context_menu_closer.visible = False
-        self.context_menu.update()
-        self.context_menu_closer.update()
+    app = ft.use_context(AppContext)
 
-    # Builds our view
-    def build(self) -> list[ft.Control]:
-        ''' Builds our 'view' (page) that consists of our menubar, rails, and workspace '''
-        from view_components.menu_bar import MenuBar
-        from view_components.tree_view_rail import TreeViewRail
-        from view_components.workspace import Workspace
-        from models.app import app
-        from models.isolated_controls.row import IsolatedRow
+    # Set ourp age title
+    ft.context.page.title = f"StoryBoard (alpha) - {story.title}"   
 
-        # Called when resizing the active rail by dragging the resizer
-        def resize_tree_view_rail(e: ft.DragUpdateEvent):
-            ''' Responsible for altering the width of the active rail '''
-            
-            self.tree_view_rail.width += int(e.local_delta.x)    # Apply the change to our rail
-
-            # Clamp rail
-            if self.tree_view_rail.width <= 120:
-                self.tree_view_rail.width = 120
-            elif self.tree_view_rail.width > self.page.width / 2:
-                self.tree_view_rail.width = self.page.width / 2
-
-            self.tree_view_rail.update()     
-
-        # Handles keyboard events for the story
-        async def handle_keyboard_event(e: ft.KeyboardEvent):
-            ''' Handles keyboard events for the story '''
-            # Calls undo on our active widget
-            async def undo():
-                widget = self.workspace.tab_view.controls[self.workspace.tabs.selected_index]
-                await widget.undo_task()
-                
-            # Calls redo on our active widget
-            async def redo():
-                widget = self.workspace.tab_view.controls[self.workspace.tabs.selected_index]
-                await widget.redo_task()
-                
-            # Find out what keyboard shortcut was pressed and call the appropriate function
-            match e.key:
-                case 'Z':
-                    if e.ctrl == True:
-                        if e.shift == True:
-                            await redo()
-                        else:
-                            await undo()
-                case 'Y':
-                    if e.ctrl == True:
-                        await redo()
-           
-
-        # Set our specific event to detect keyboard events for the story
-        self.page.on_keyboard_event = handle_keyboard_event 
-        self.page.title = f"StoryBoard (alpha) - {self.data.get('title', 'Untitled')}"   # Set our page title
-
-        # Load our widgets
-        self.load_widgets() 
-
-        # Create our menubar, workspaces rail, active rail, and workspace objects
-        self.menubar = MenuBar(self)
-        self.tree_view_rail = TreeViewRail(self) 
-        self.workspace = Workspace(self)  
-
-        def show_drag_handle(e):
-            resize_icon.visible = True
-            resize_icon.update()
-
-        def hide_drag_handle(e):
-            resize_icon.visible = False
-            resize_icon.update()
+    # Set auto saving and unset it when we unmount
+    ft.on_mounted(lambda: story.start_periodic_worker(ft.context.page))
+    ft.on_unmounted(story.on_view_unmount)
 
 
-        # The actual resizer for the active rail (gesture detector)
-        self.tree_view_rail_resizer = ft.GestureDetector(
-            content=ft.Container(
-                width=RAIL_RESIZER_WIDTH, 
-                content=ft.Column([
-                    resize_icon := ft.Icon(ft.Icons.MORE_VERT, ft.Colors.OUTLINE, RAIL_RESIZER_WIDTH, scale=ft.Scale(scale_x=1, scale_y=24 / RAIL_RESIZER_WIDTH), visible=False)
-                ], alignment=ft.MainAxisAlignment.CENTER, width=RAIL_RESIZER_WIDTH),
-                bgcolor=ft.Colors.SURFACE, clip_behavior=ft.ClipBehavior.NONE,
-            ),
-            mouse_cursor=ft.MouseCursor.RESIZE_LEFT_RIGHT,  # Show horizontal resize cursor when hovering over the resizer
-            on_pan_update=resize_tree_view_rail, # Resize the active rail as app is dragging
-            on_pan_end=lambda: app.update_settings_data(**{'story': {'tree_view_rail_width': self.tree_view_rail.width}}),  # Save the resize when app is done dragging
-            drag_interval=40,
-            on_enter=show_drag_handle,
-            on_exit=hide_drag_handle,
-            visible=not ft.context.page.platform.is_mobile()
-        )
-
-        # Views render like columns, so we add elements top-down
-        self.controls = [
-            self.menubar,
+    return ft.View(
+        route=ft.use_view_path(),
+        disabled=app.cloud_syncing,
+        padding=0,
+        spacing=0,
+        drawer=TreeViewDrawer(story),   # Drawer on mobile
+        controls=[
+            MenuBar(),
             ft.Container(
                 bgcolor=ft.Colors.SURFACE,
                 expand=True,
-                content=IsolatedRow([
-                    self.tree_view_rail,
-                    self.tree_view_rail_resizer,
-                    self.workspace,
+                content=ft.Row([
+                    TreeViewRail(),
+                    Workspace(story),
                 ], spacing=0, expand=True)
             ),
-        ]
+        ] if story.app.is_mobile else [
+            ft.SafeArea(
+                expand=True,
+                content=ft.Column(
+                    expand=True,
+                    spacing=0,
+                    controls=[
+                        MobileWorkspace(story),
+                        MobileMenuBar(story)
+                    ]
+                ),
+                
+            )
+        ],
+    )
 
-        def set_context_menu_coords(e: ft.HoverEvent):
-            self.context_menu_position = e.global_position
-
-        # Build our context menu
-        self.context_menu = ft.Container(
-            #ft.Containerft.MenuItemButton("Context Menu", on_click=self.close_context_menu), 
-            visible=False,
-            padding=ft.Padding.all(CONTEXT_MENU_PADDING),
-            border_radius=4,
-            shadow=ft.BoxShadow(1, 1, ft.Colors.SURFACE),
-            border=ft.Border.all(1, ft.Colors.OUTLINE_VARIANT),
-            bgcolor="#020817",
-            min_width=0,
-            min_height=0,
-            #max_width=MAX_CONTEXT_MENU_WIDTH,
-            max_height=MAX_CONTEXT_MENU_HEIGHT,
-        )
-
-        # Handler for closing the menu when its open
-        self.context_menu_closer = ft.GestureDetector(
-            left=0, top=0, right=0, bottom=0,
-            on_tap=self.close_context_menu,
-            on_secondary_tap=self.close_context_menu,
-            visible=False
-        )
-
-        # Tracker for context menu position
-        self.context_menu_position_tracker = ft.GestureDetector(
-            expand=True,
-            hover_interval=20,
-            on_hover=set_context_menu_coords,
-        )
-
-        self.page.overlay.extend([
-            ft.TransparentPointer(self.context_menu_position_tracker, left=0, top=0, right=0, bottom=0,),
-            self.context_menu_closer,
-            self.context_menu,
-            self.blocker
-        ])
-
-        self.page.update()  # Apply page styling
-    

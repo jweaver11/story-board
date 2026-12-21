@@ -1,6 +1,6 @@
 '''
 Google Drive sync: OAuth (installed-app flow) and manual settings and story JSON sync.
-All functions here are blocking; call them with asyncio.to_thread from the UI.
+Blocking Drive operations should be called with asyncio.to_thread from the UI.
 '''
 
 import io
@@ -15,6 +15,9 @@ import sys
 import tempfile
 import threading
 from datetime import datetime, timezone
+from dataclasses import asdict, fields, is_dataclass
+import flet as ft
+import flet_shadcn_ui as shad
 import httplib2
 from cryptography.fernet import Fernet, InvalidToken
 from google.auth.exceptions import RefreshError, TransportError
@@ -24,8 +27,9 @@ from googleapiclient.discovery import build
 from googleapiclient.errors import HttpError
 from googleapiclient.http import MediaFileUpload, MediaIoBaseUpload
 import keyring.errors
-from constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
-from models.dataclasses.templates import TEMPLATE_DEFAULTS, get_template
+from contexts.constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
+from models.data.templates import TEMPLATE_DEFAULTS, get_template
+from utils.sanitize import sanitize
 
 if sys.platform == "win32":
     from win32ctypes.pywin32.pywintypes import error as NativeStorageError
@@ -44,15 +48,13 @@ SETTINGS_FILE_NAME = "settings.json"
 STORIES_FOLDER_NAME = "stories"
 WARNING_FILE_NAME = "WARNING.txt"
 WARNING_TEXT = (
-    "DO NOT RENAME, MOVE, OR DELETE ANY FILES OR FOLDERS IN THIS 'StoryBoard' FOLDER.\n"
-    "\n"
+    "DO NOT RENAME, MOVE, OR DELETE ANY FILES OR FOLDERS IN THIS 'StoryBoard' FOLDER.\n\n"
+    "You can still open and edit any google docs from within this folder, but avoid renaming, moving, or deleting them directly.\n\n"
     "Everything in here belongs to the StoryBoard app and is found by its exact names and locations. "
-    "Changing anything directly in Google Drive can break syncing, hide your stories, or cause lost work.\n"
-    "\n"
+    "Changing anything directly in Google Drive can break syncing, hide your stories, or cause lost work.\n\n"
     "To rename, move, or delete a story, a widget, a folder, or a Google Doc, use the StoryBoard app. "
-    "It updates your local copy and this cloud copy together.\n"
-    "\n"
-    "This file is recreated automatically if it is removed.\n"
+    "It updates your local copy and this cloud copy together.\n\n"
+    "This file is recreated automatically if it is removed.\n\n"
 )
 
 TOKEN_FILE_NAME = "google_token.json"
@@ -70,6 +72,7 @@ class SecureStorageError(RuntimeError):
 
 
 _key_lock = threading.Lock()
+_credentials_lock = threading.RLock()
 
 
 def _keyring():
@@ -115,53 +118,56 @@ def _encryption_key(create: bool = False) -> bytes:
 
 
 def _read_credentials() -> Credentials | None:
-    if not os.path.exists(TOKEN_PATH):
-        return None
-    with open(TOKEN_PATH, "rb") as f:
-        data = f.read()
-    legacy = data.lstrip().startswith(b"{")
-    if not legacy:
-        try:
-            data = Fernet(_encryption_key()).decrypt(data)
-        except (InvalidToken, ValueError) as e:
-            raise SecureStorageError("Google credentials cannot be decrypted. Reconnect to Google Drive.") from e
-    creds = Credentials.from_authorized_user_info(json.loads(data), SCOPES)
-    if legacy:
-        _save_credentials(creds, allow_key_creation=True)
-    return creds
+    with _credentials_lock:
+        if not os.path.exists(TOKEN_PATH):
+            return None
+        with open(TOKEN_PATH, "rb") as f:
+            data = f.read()
+        legacy = data.lstrip().startswith(b"{")
+        if not legacy:
+            try:
+                data = Fernet(_encryption_key()).decrypt(data)
+            except (InvalidToken, ValueError) as e:
+                raise SecureStorageError("Google credentials cannot be decrypted. Reconnect to Google Drive.") from e
+        creds = Credentials.from_authorized_user_info(json.loads(data), SCOPES)
+        if legacy:
+            _save_credentials(creds, allow_key_creation=True)
+        return creds
 
 
 def _load_credentials() -> Credentials | None:
     ''' Loads saved credentials, refreshing them if expired. Returns None if unavailable/invalid '''
-    try:
-        creds = _read_credentials()
-    except ValueError as e:
-        print(f"Google credentials invalid: {e}")
-        return None
-    if creds is None:
-        return None
-    if creds.valid:
+    with _credentials_lock:
+        try:
+            creds = _read_credentials()
+        except ValueError as e:
+            print(f"Google credentials invalid: {e}")
+            return None
+        if creds is None:
+            return None
+        if creds.valid:
+            return creds
+        if not creds.refresh_token:
+            return None
+        creds.refresh(Request())
+        _save_credentials(creds)
         return creds
-    if not creds.refresh_token:
-        return None
-    creds.refresh(Request())
-    _save_credentials(creds)
-    return creds
 
 
 def _save_credentials(creds: Credentials, allow_key_creation: bool = False) -> None:
-    directory = os.path.dirname(TOKEN_PATH)
-    os.makedirs(directory, exist_ok=True)
-    create = allow_key_creation or not os.path.exists(TOKEN_PATH)
-    encrypted = Fernet(_encryption_key(create=create)).encrypt(creds.to_json().encode("utf-8"))
-    fd, temp_path = tempfile.mkstemp(prefix=".google-token-", dir=directory)
-    try:
-        with os.fdopen(fd, "wb") as f:
-            f.write(encrypted)
-        os.replace(temp_path, TOKEN_PATH)
-    finally:
-        if os.path.exists(temp_path):
-            os.remove(temp_path)
+    with _credentials_lock:
+        directory = os.path.dirname(TOKEN_PATH)
+        os.makedirs(directory, exist_ok=True)
+        create = allow_key_creation or not os.path.exists(TOKEN_PATH)
+        encrypted = Fernet(_encryption_key(create=create)).encrypt(creds.to_json().encode("utf-8"))
+        fd, temp_path = tempfile.mkstemp(prefix=".google-token-", dir=directory)
+        try:
+            with os.fdopen(fd, "wb") as f:
+                f.write(encrypted)
+            os.replace(temp_path, TOKEN_PATH)
+        finally:
+            if os.path.exists(temp_path):
+                os.remove(temp_path)
 
 
 def is_authenticated() -> bool:
@@ -287,7 +293,7 @@ def authenticate() -> bool:
 def _service():
     creds = _load_credentials()
     if creds is None:
-        raise PermissionError("Not authenticated with Google")
+        raise PermissionError("StoryBoard is not connected to Google Drive")
     return build("drive", "v3", credentials=creds, cache_discovery=False)
 
 
@@ -675,6 +681,19 @@ def _collect_remote(service, children: dict, folder_id: str, rel: str, files: di
 
 def _rebase_story_metadata(data: dict, story_dir: str, content_dir: str) -> None:
     old_content = data.get("content_directory_path")
+    legacy_paths = "directory_path" in data or "content_directory_path" in data
+    if not old_content and isinstance(data.get("folders"), dict):
+        for folder_path in data["folders"]:
+            paths = ntpath if ntpath.splitdrive(folder_path)[0] or "\\" in folder_path else posixpath
+            parts = paths.normpath(folder_path).split(paths.sep)
+            for index in range(len(parts) - 1):
+                if parts[index] == sanitize(data.get("title", "")) and parts[index + 1] == "content":
+                    old_content = paths.sep.join(parts[:index + 2])
+                    break
+            if old_content:
+                break
+        if data["folders"] and not old_content:
+            raise ValueError("Cannot determine the cloud story's original content path.")
     if isinstance(old_content, str):
         paths = ntpath if ntpath.splitdrive(old_content)[0] or "\\" in old_content else posixpath
         folders = data.get("folders")
@@ -688,8 +707,9 @@ def _rebase_story_metadata(data: dict, story_dir: str, content_dir: str) -> None
                     path = os.path.join(content_dir, *relative.split(paths.sep))
                 rebased[path] = value
             data["folders"] = rebased
-    data["directory_path"] = story_dir
-    data["content_directory_path"] = content_dir
+    if legacy_paths:
+        data["directory_path"] = story_dir
+        data["content_directory_path"] = content_dir
 
 
 def _write_story_files(story_dir: str, content_dir: str, metadata_name: str,
@@ -746,7 +766,8 @@ def pull_settings() -> dict:
     return settings_data
 
 
-def pull_story(story_dir: str, content_dir: str | None = None) -> int:
+def pull_story(story_dir: str, content_dir: str | None = None, *,
+               expected_id: str | None = None) -> int:
     ''' Replaces local content JSON and story metadata, preserving other files. '''
     service = _service()
     root_id = _find_root(service)
@@ -773,6 +794,11 @@ def pull_story(story_dir: str, content_dir: str | None = None) -> int:
     metadata = json.loads(service.files().get_media(fileId=metadata_items[0]["id"]).execute().decode("utf-8"))
     if not isinstance(metadata, dict) or metadata.get("tag") != "story":
         raise ValueError("Invalid cloud story metadata.")
+    if expected_id is not None and (
+        metadata.get("id") != expected_id
+        or os.path.normcase(sanitize(metadata.get("title", ""))) != os.path.normcase(story_name)
+    ):
+        raise ValueError("The cloud story's identity or title does not match the open story.")
     files: dict = {}
     dirs: set[str] = set()
     children: dict = {}
@@ -782,33 +808,104 @@ def pull_story(story_dir: str, content_dir: str | None = None) -> int:
                               metadata_items[0]["name"], metadata, files, dirs)
 
 
-async def push_story_cloud(app, story) -> int:
-    ''' Pushes only the given story to Google Drive. Raises on failure '''
-    if story is None:
-        raise ValueError("No story is open.")
+async def _push_active_story(story) -> int:
     for widget in story.widgets.values():
-        await widget.save_file()
-        if widget.needs_file_write:
-            raise OSError(f"Could not save widget: {widget.data.get('title', '')}")
+        if not await widget.save_file():
+            raise OSError(f"Could not save widget: {widget.title}")
     await story.save_file()
     metadata_name = story.get_filename()
-    with open(_story_metadata(story.data.get('directory_path'), metadata_name), encoding="utf-8") as f:
-        if json.load(f) != json.loads(json.dumps(story.data)):
+    story_dir = story.get_directory_path()
+    content_dir = story.get_content_directory_path()
+    with open(_story_metadata(story_dir, metadata_name), encoding="utf-8") as f:
+        saved_data = json.load(f)
+        expected = {f.name: getattr(story, f.name) for f in fields(story) if f.name != "widgets"}
+        expected["folders"] = {path: asdict(folder) for path, folder in story.folders.items()}
+        if saved_data != json.loads(json.dumps(expected)):
             raise OSError("Could not save story metadata before pushing.")
-    return await asyncio.to_thread(push_story, story.data.get('directory_path'),
-                                   story.data.get('content_directory_path'), metadata_name)
+    return await asyncio.to_thread(push_story, story_dir, content_dir, metadata_name)
+
+
+async def _sync_active_story(app, story_id: str, *, pull: bool):
+    page = ft.context.page
+    if app.cloud_syncing:
+        page.show_dialog(shad.Toast("A cloud sync is already in progress.", variant=shad.ToastVariant.DESTRUCTIVE))
+        return None
+    story = app.get_active_story()
+    if story is None or story.id != story_id:
+        page.show_dialog(shad.Toast("The active story could not be found.", variant=shad.ToastVariant.DESTRUCTIVE))
+        return None
+
+    app.cloud_syncing = True
+    paused = False
+    try:
+        page.show_dialog(
+            shad.Dialog(
+                title="Pulling Changes" if pull else "Pushing Changes",
+                description="Pulling changes from your google drive..." if pull
+                else "Pushing changes to your google drive...",
+                variant=shad.DialogVariant.ALERT,
+                modal=True
+            )
+        )
+        if pull:
+            story._cloud_pull_in_progress = True
+            story.stop_periodic_worker()
+            paused = True
+            loaded = await _load_cloud_story(app, story_id, expected_id=story.id)
+            for story_field in fields(story):
+                setattr(story, story_field.name, getattr(loaded, story_field.name))
+            result = story
+            message = "Pulled story from Google Drive"
+        else:
+            result = await _push_active_story(story)
+            message = f"Pushed story to Google Drive ({result} files)"
+    except Exception as ex:
+        page.show_dialog(shad.Toast(describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
+        return None
+    finally:
+        try:
+            if pull:
+                story._cloud_pull_in_progress = False
+                if paused and app.get_active_story() is story:
+                    story.start_periodic_worker()
+        finally:
+            app.cloud_syncing = False
+    page.pop_dialog()
+    page.show_dialog(shad.Toast(message))
+    return result
+
+
+async def push_story_cloud(app, story_id: str) -> int | None:
+    ''' Saves and pushes the active story, showing progress and the result. '''
+    return await _sync_active_story(app, story_id, pull=False)
 
 
 async def pull_story_cloud(app, story_id: str):
+    ''' Replaces the active story from Google Drive, showing progress and the result. '''
+    return await _sync_active_story(app, story_id, pull=True)
+
+
+async def import_story_cloud(app, story_id: str):
     ''' Pulls only the story with this id from Google Drive, replacing the local copy, and registers it. Raises on failure '''
+    story = await _load_cloud_story(app, story_id)
+    app.stories[story.id] = story
+    return story
+
+
+async def _load_cloud_story(app, story_id: str, *, expected_id: str | None = None):
     if not story_id or story_id in (".", "..") or "/" in story_id or "\\" in story_id:
         raise ValueError("Invalid story ID.")
     existing = app.stories.get(story_id) or next(
         (s for s in app.stories.values()
-         if os.path.basename(os.path.normpath(s.data.get('directory_path'))) == story_id), None)
-    story_dir = existing.data.get('directory_path') if existing else os.path.join(STORIES_DIRECTORY_PATH, story_id)
-    content_dir = existing.data.get('content_directory_path') if existing else None
-    await asyncio.to_thread(pull_story, story_dir, content_dir)
+         if os.path.basename(os.path.normpath(s.get_directory_path() if not hasattr(s, "data")
+                                               else s.data.get('directory_path'))) == story_id), None)
+    modern = existing is not None and not hasattr(existing, "data")
+    story_dir = (existing.get_directory_path() if modern else existing.data.get('directory_path')) if existing else os.path.join(STORIES_DIRECTORY_PATH, story_id)
+    content_dir = (existing.get_content_directory_path() if modern else existing.data.get('content_directory_path')) if existing else None
+    if expected_id is None:
+        await asyncio.to_thread(pull_story, story_dir, content_dir)
+    else:
+        await asyncio.to_thread(pull_story, story_dir, content_dir, expected_id=expected_id)
 
     local_items = [{"name": n, "mimeType": JSON_MIME} for n in os.listdir(story_dir)]
     picked = _pick_metadata(local_items, os.path.basename(os.path.normpath(story_dir)))
@@ -821,8 +918,11 @@ async def pull_story_cloud(app, story_id: str):
     data['content_directory_path'] = content_dir or os.path.join(story_dir, "content")
 
     from models.views.story import Story
-    story = Story(data.get('title', story_id), data)
-    app.stories[data['id']] = story
+    if is_dataclass(Story):
+        data = {key: value for key, value in data.items() if key in {f.name for f in fields(Story)}}
+        story = Story(**data)
+    else:
+        story = Story(data.get('title', story_id), data)
     return story
 
 
@@ -922,16 +1022,20 @@ def delete_story(story_id: str) -> bool:
 
 def disconnect() -> None:
     ''' Forgets the saved Google credentials on this device '''
-    if os.path.exists(TOKEN_PATH):
-        os.remove(TOKEN_PATH)
-    try:
-        store = _keyring()
-        if store.get_password("StoryBoard Google Drive", _key_name()) is not None:
-            store.delete_password("StoryBoard Google Drive", _key_name())
-    except (keyring.errors.KeyringError, NativeStorageError, OSError, RuntimeError) as e:
-        if isinstance(e, SecureStorageError):
-            raise
-        raise SecureStorageError("The OS credential store is unavailable. Unlock or configure it and try again.") from e
+    with _credentials_lock:
+        try:
+            if os.path.exists(TOKEN_PATH):
+                os.remove(TOKEN_PATH)
+        except OSError as e:
+            raise SecureStorageError(f"Could not remove the saved Google credentials: {e}") from e
+        try:
+            store = _keyring()
+            if store.get_password("StoryBoard Google Drive", _key_name()) is not None:
+                store.delete_password("StoryBoard Google Drive", _key_name())
+        except (keyring.errors.KeyringError, NativeStorageError, OSError, RuntimeError) as e:
+            if isinstance(e, SecureStorageError):
+                raise
+            raise SecureStorageError("The OS credential store is unavailable. Unlock or configure it and try again.") from e
 
 
 def describe_error(ex: Exception) -> str:

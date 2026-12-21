@@ -38,10 +38,8 @@ colors = [
 dark_gradient = ft.LinearGradient(
     begin=ft.Alignment.TOP_CENTER,
     end=ft.Alignment.BOTTOM_CENTER,
-    tile_mode=ft.GradientTileMode.DECAL,
     stops=[0.25, 0.5, 0.75],
     colors=[
-        
         ft.Colors.SURFACE_CONTAINER_HIGH,
         ft.Colors.SURFACE_CONTAINER_LOW,
         ft.Colors.SURFACE_CONTAINER_HIGH

@@ -18,7 +18,7 @@ widget_icons = {
     'map': ft.Icons.MAP_OUTLINED,
     'radar_chart': ft.CupertinoIcons.COMPASS,
     'bar_chart': ft.Icons.INSERT_CHART_OUTLINED,
-    'connection_map': ft.Icons.LINK_OUTLINED,
+    'relationship_map': ft.Icons.LINK_OUTLINED,
     'canvas_board': ft.Icons.SPACE_DASHBOARD_OUTLINED,
     'character': ft.Icons.PERSON_OUTLINED,
     'world': ft.Icons.PUBLIC_OUTLINED,
@@ -142,6 +142,7 @@ all_icons.update({
     'airplanemode_active_outlined': ft.Icons.AIRPLANEMODE_ACTIVE_OUTLINED,
     'airport_shuttle_outlined': ft.Icons.AIRPORT_SHUTTLE_OUTLINED,
     'album_outlined': ft.Icons.ALBUM_OUTLINED,
+    'template': ft.Icons.FILE_PRESENT_OUTLINED,
 })
 
 
