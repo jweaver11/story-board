@@ -94,7 +94,8 @@ def NewItemPopover(new_item_clicked: callable):
                     ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
                     tooltip=Tooltip("Create a new Canvas Board to organize your panels and plan your story visually (coming soon)")),
                 data="canvas_board", on_click=new_item_clicked_wrapper, close_on_click=True,
-                disabled=True
+                disabled=True,
+                visible=False
             ),
             shad.MenuItem(
                 leading=ft.Icon(all_icons.get('web_view', 'error'), ft.Colors.PRIMARY, size=20), content="Web View", 
@@ -134,13 +135,30 @@ def NewItemPopover(new_item_clicked: callable):
                 data="macguffin", on_click=new_item_clicked_wrapper, close_on_click=True,
                 tooltip="New Items and Equipment for your story"
             ),  
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4), visible=False),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            context_menu_text("Coming Soon"),
+            shad.MenuItem(
+                content="Canvas",
+                leading=ft.Icon(all_icons.get('canvas', 'error'), ft.Colors.PRIMARY, size=20),
+                data="canvas", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Create a new Canvas for sketching, drawing, or visual note taking",
+                disabled=True, 
+                #visible=False
+            ),
             shad.MenuItem(
                 content="Canvas Board",
                 leading=ft.Icon(all_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
                 data="canvas_board", on_click=new_item_clicked_wrapper, close_on_click=True,
                 tooltip="Create a new Canvas Board to organize your panels and plan your story visually",
-                disabled=True, visible=False
+                disabled=True,
+                #visible=False
+            ),
+            shad.MenuItem(
+                leading=ft.Icon(all_icons.get('comic_preview', 'error'), ft.Colors.PRIMARY, size=20), content="Comic Preview", 
+                data="comic_preview", on_click=new_item_clicked_wrapper, close_on_click=True,
+                tooltip="Preview the panels in your story as a comic strip",
+                disabled=True, 
+                #visible=False
             ),
         ]
 

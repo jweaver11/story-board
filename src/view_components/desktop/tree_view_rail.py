@@ -16,6 +16,7 @@ from styles.tooltip import Tooltip
 from styles.icons import all_icons
 from styles.text_styles import context_menu_text
 from styles.highlight_button import HighlightButton
+from contexts.constants import CONTEXT_MENU_MAX_HEIGHT
 
 RAIL_RESIZER_WIDTH = 8
 
@@ -117,8 +118,6 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
 
     def new_item_options() -> list[ft.Control]:
 
-        
-
         return [
             context_menu_text("Widgets"),
             shad.MenuItem(      # Folders
@@ -158,9 +157,7 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
                 leading=ft.Icon(all_icons.get('plot_chart', 'error'), ft.Colors.PRIMARY, size=20), content="Plot Chart", 
                 data="plot_chart", on_click=new_item_clicked, close_on_click=True,
                 tooltip="New Items and Equipment for your story", 
-            ),  
-            
-            
+            ),     
             shad.MenuItem(
                 content="Map",
                 leading=ft.Icon(all_icons.get('map', 'error'), ft.Colors.PRIMARY, size=20), 
@@ -185,15 +182,6 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
                 data="relationship_map", on_click=new_item_clicked, close_on_click=True,
                 tooltip="Visualize the connections between the characters in your story"
             ),  
-            shad.MenuItem(
-                content="Canvas Board",
-                leading=ft.Icon(all_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
-                trailing=ft.Icon(
-                    ft.Icons.ERROR_OUTLINE_OUTLINED, ft.Colors.OUTLINE, size=14, 
-                    tooltip=Tooltip("Create a new Canvas Board to organize your panels and plan your story visually (coming soon)")),
-                data="canvas_board", on_click=new_item_clicked, close_on_click=True,
-                disabled=True
-            ),
             shad.MenuItem(
                 leading=ft.Icon(all_icons.get('web_view', 'error'), ft.Colors.PRIMARY, size=20), content="Web View", 
                 data="web_view", on_click=new_item_clicked, close_on_click=True,
@@ -232,36 +220,30 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
                 data="macguffin", on_click=new_item_clicked, close_on_click=True,
                 tooltip="New Items and Equipment for your story"
             ),  
-
-
-            shad.Separator(margin=ft.Margin.symmetric(vertical=4), visible=False),
-            ft.Row(
-                [
-                    ft.Text(f"Comic", italic=True),
-                    ft.Text("(coming soon)", italic=True, color=ft.Colors.OUTLINE)
-                ], 
-                alignment=ft.MainAxisAlignment.CENTER, margin=ft.Margin.only(bottom=4),
-                visible=False
-            ),
+            shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
+            context_menu_text("Coming Soon"),
             shad.MenuItem(
                 content="Canvas",
                 leading=ft.Icon(all_icons.get('canvas', 'error'), ft.Colors.PRIMARY, size=20),
                 data="canvas", on_click=new_item_clicked, close_on_click=True,
                 tooltip="Create a new Canvas for sketching, drawing, or visual note taking",
-                disabled=True, visible=False
+                disabled=True, 
+                #visible=False
             ),
             shad.MenuItem(
                 content="Canvas Board",
                 leading=ft.Icon(all_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
                 data="canvas_board", on_click=new_item_clicked, close_on_click=True,
                 tooltip="Create a new Canvas Board to organize your panels and plan your story visually",
-                disabled=True, visible=False
+                disabled=True,
+                #visible=False
             ),
             shad.MenuItem(
                 leading=ft.Icon(all_icons.get('comic_preview', 'error'), ft.Colors.PRIMARY, size=20), content="Comic Preview", 
                 data="comic_preview", on_click=new_item_clicked, close_on_click=True,
                 tooltip="Preview the panels in your story as a comic strip",
-                disabled=True, visible=False
+                disabled=True, 
+                #visible=False
             ),
         ]
 
@@ -305,10 +287,6 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
 
     highlighting_rail, set_highlighting_rail = ft.use_state(False)
 
-
-    max_height = 640    # Max height of the context menu column before it starts scrolling
-
-
     header = ft.Row(
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         alignment=ft.MainAxisAlignment.CENTER, spacing=20,
@@ -320,7 +298,7 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
                     ft.Column(
                         controls=new_item_options(),
                         spacing=0,
-                        height=min(ft.context.page.height * 0.87, max_height),
+                        height=min(ft.context.page.height * 0.87, CONTEXT_MENU_MAX_HEIGHT),
                         scroll=ft.ScrollMode.HIDDEN,
                         tight=True,
                     ),

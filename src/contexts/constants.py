@@ -19,6 +19,7 @@ STACK_CUSHION = 25
 MAX_CONTEXT_MENU_WIDTH = 200
 MAX_CONTEXT_MENU_HEIGHT = 400
 CONTEXT_MENU_PADDING = 4
+CONTEXT_MENU_MAX_HEIGHT = 745   # Max height of a context menu when its expanded and showing all items for new items on the rail.
 
 # Paint of edges drawn on canvas for plot chart and connection maps
 EDGE_PAINT: dict[str, ft.Paint] = {
