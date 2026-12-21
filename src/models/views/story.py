@@ -804,8 +804,7 @@ def StoryView(story: Story) -> ft.View:
     from view_components.desktop.menu_bar import MenuBar
     from view_components.desktop.tree_view_rail import TreeViewRail
     from view_components.desktop.workspace import Workspace
-    from view_components.mobile.app_bar import MobileBottomAppBar
-    from view_components.mobile.new_item_button import NewItemButton
+    from view_components.mobile.menu_bar import MobileMenuBar
     from view_components.mobile.workspace import MobileWorkspace
 
     app = ft.use_context(AppContext)
@@ -834,11 +833,19 @@ def StoryView(story: Story) -> ft.View:
                     Workspace(story),
                 ], spacing=0, expand=True)
             ),
-        ] if ft.context.page.platform.is_mobile() else [MobileWorkspace(story)],
-
-        # Mobile 
-        bottom_appbar=MobileBottomAppBar(story),
-        floating_action_button=NewItemButton(story),
-        floating_action_button_location=ft.FloatingActionButtonLocation.CENTER_DOCKED,    # Move floating action button on mobile
+        ] if story.app.is_mobile else [
+            ft.SafeArea(
+                expand=True,
+                content=ft.Column(
+                    expand=True,
+                    spacing=0,
+                    controls=[
+                        MobileWorkspace(story),
+                        MobileMenuBar(story)
+                    ]
+                ),
+                
+            )
+        ],
     )
 
