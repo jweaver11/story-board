@@ -129,6 +129,13 @@ class Settings:
         self.widgets[template_name] = template_data
         self.notify()
 
+    def set_default_widget_icon(self, widget_tag: str, icon: str, story: Story):
+        self.widgets.setdefault(widget_tag, {})['icon'] = icon
+        for w in story.widgets.values():
+            if w.tag == widget_tag:
+                w.icon = icon
+        self.notify()
+
 
 @ft.component
 def SettingsTitle(dlg_category: str, set_show: callable):
@@ -471,28 +478,17 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                 ft.Row(
                     wrap=True, spacing=20, run_spacing=20,
                     controls=[
-                        DefaultWidgetColorSelector("google_doc"),
-                        DefaultWidgetColorSelector("manuscript"),
-                        DefaultWidgetColorSelector("note"),
-                        DefaultWidgetColorSelector("plotline"),
-                        DefaultWidgetColorSelector("plot_chart"),
-                        DefaultWidgetColorSelector("map"),
-                        DefaultWidgetColorSelector("chart"),
-                        DefaultWidgetColorSelector("relationship_map"),
-                        #DefaultWidgetColorSelector("canvas_board"),
+                        DefaultWidgetColorSelector(widget_tag)
+                        for widget_tag in settings.widgets.keys()
                     ]
                 ),
                 ft.Divider(),
-                ft.Text("Template Widget Default Colors", theme_style=ft.TextThemeStyle.TITLE_LARGE, margin=ft.Margin.only(bottom=10)),
+                ft.Text("Default Icons", theme_style=ft.TextThemeStyle.TITLE_LARGE, margin=ft.Margin.only(bottom=10)),
                 ft.Row(
                     wrap=True, spacing=20, run_spacing=20,
                     controls=[
-                        DefaultWidgetColorSelector("character"),
-                        DefaultWidgetColorSelector("world"),
-                        DefaultWidgetColorSelector("weapon"),
-                        DefaultWidgetColorSelector("armor"),
-                        DefaultWidgetColorSelector("item"),
-                        DefaultWidgetColorSelector("macguffin"),
+                        DefaultWidgetIconSelect(widget_tag, settings, story)
+                        for widget_tag in settings.widgets.keys()
                     ]
                 ),
 
@@ -1283,4 +1279,45 @@ def NewTemplateBody(settings: Settings, set_show_dlg: callable):
         ft.Row(actions, alignment=ft.MainAxisAlignment.END)
     ], margin=ft.Margin.only(top=16), tight=True, spacing=20)
 
-# TODO: Change icons of all widgets.
+
+@ft.component
+def DefaultWidgetIconSelect(widget_tag: str, settings: Settings, story: Story):
+
+    def get_icon_options() -> list[ft.Control]:
+        ''' Returns a list of all available icons starting with the passed in dict for icon changing '''
+
+        def handle_set_icon(new_icon: str):        
+            set_icons_open(False) # Close the popover when an icon is selected
+            settings.set_default_widget_icon(widget_tag, new_icon, story)
+
+        sorted_all_icons = add_all_icons(widget_icons)
+        return [
+            shad.Button(
+                ft.Icon(icon, ft.Colors.ON_SURFACE),
+                on_click=lambda e, i=icon_str: handle_set_icon(i), data=icon_str,
+                variant=shad.ButtonVariant.GHOST,
+                size=shad.ButtonSize.SM,
+            ) for icon_str, icon in sorted_all_icons.items()
+        ]
+
+    icons_open, set_icons_open = ft.use_state(False)
+
+    return shad.Popover(   # Select the icon
+        shad.Button(
+            leading=ft.Icon(all_icons.get(settings.widgets.get(widget_tag, {}).get('icon', 'error'))),
+            content=ft.Text("Select Icon"),
+            on_click=lambda: set_icons_open(not icons_open),
+            size=shad.ButtonSize.SM, 
+            variant=shad.ButtonVariant.SECONDARY
+        ),
+        ft.Column([
+            ft.Row(
+                get_icon_options(),
+                width=min(300, ft.context.page.width * 0.3), 
+                wrap=True, expand=True,
+                spacing=0, run_spacing=0
+            ),
+        ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45)),
+        open=icons_open,
+        on_dismiss=lambda: set_icons_open(False)
+    )
