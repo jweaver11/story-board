@@ -19,7 +19,7 @@ import os
 import json
 import math
 from models.data.templates import TEMPLATE_DEFAULTS
-from styles.icons import widget_icons
+from styles.icons import widget_icons, all_icons, add_all_icons
 from styles.text_fields import SectionFieldTextField
 from utils.sanitize import sanitize
 
@@ -44,67 +44,19 @@ class Settings:
     rail_sort_method: str = "alphabetical"
     dlg_category: int = 0   # Which category the settings dlg has open
 
-    # Template settings for our various template widgets
-    templates: dict = field(default_factory=lambda: {
-        "character": default_character_template_data(),
-        "world": default_world_template_data(),
-        "item": default_item_template_data(),
-        "weapon": default_weapon_template_data(),
-        "armor": default_armor_template_data(),
-        "macguffin": default_macguffin_template_data()
-    })
-
-    widget_defaults: dict = field(default_factory=lambda: {
-        'google_doc': {
-            'color': "primary"
-        },
-        'manuscript': {
-            'color': "primary",
-            'export_file_type': ".docx"   # Default export file type for plotlines
-        },
-        'canvas': {
-            'color': "primary",
-            'export_file_type': ".png"   # Default export file type for plotlines
-        },
-        'note': {
-            'color': "primary",
-            'card_size': "medium"
-        },
-        'character': {
-            'color': "primary"
-        },
-        'plotline': {
-            'color': "primary",
-            #'show_division_labels': True,  # Whether to show each divisions label or not
-            #'starting_division_count': 9,    # Default number of divisions for new plotlines
-            #'plot_point_color': "white",   # Default color for new plot points
-        },
-        'canvas_board': {
-            'color': "primary",
-        },
-        'map': {
-            'color': "primary",
-            'background_color': None,
-            'background_image': "map_bg_fantasy_dark.png",   # Default background image for new maps
-        },
-        'world': {
-            'color': "primary"
-        },
-        'item': {
-            'color': "primary"
-        },
-        'plot_chart': {
-            'color': "primary",
-            'node_color': "white",
-            'view_mode': "curved",   # If the plot chart is in spider web view or not
-        },
-        'comic_preview': {
-            'color': "primary",
-            'preview_direction': "vertical",            # Default direction for comic preview, can be vertical or horizontal
-            'preview_scale': 2,                         # Scale of the images in the preview, 1 = 1:1, 2 = 2:1, etc. 
-        },
+    # Our widgets dict used for creating new widgets and templates. Stores their data for preferences
+    widgets: dict = field(default_factory=lambda: {
+        'google_doc': {'color': "primary", 'icon': 'google_doc'},
+        'manuscript': {'color': "primary", 'icon': 'manuscript', 'export_file_type': ".docx"},
+        'note': {'color': "primary", 'icon': 'note', 'card_size': "medium"},
+        'kanban': {'color': "primary", 'icon': 'kanban'},
+        'plotline': {'color': "primary", 'icon': 'plotline'},
+        'plot_chart': {'color': "primary", 'icon': 'plot_chart', 'view_mode': "curved"},
+        'relationship_map': {'color': "primary", 'icon': 'relationship_map', 'view_mode': "curved"},
+        'map': {'color': "primary", 'icon': 'map', 'background_color': None, 'background_image': "map_bg_fantasy_dark.png"},
         'radar_chart': {
             'color': "primary",
+            'icon': 'radar_chart',
             'round': True,   # If chart is round or polygon based on nodes
             'tick_count': 2,    # Number of lines between the center and outer edge of the chart
             'show_tick_labels': False,      # Whether to show the labels for each tick line or not
@@ -112,6 +64,7 @@ class Settings:
         },
         'bar_chart': {
             'color': "primary",
+            'icon': 'bar_chart',
             'show_labels': True,           
             'rod_shape': "rounded",          
             'rod_width': 30,     
@@ -120,36 +73,29 @@ class Settings:
             'show_horizontal_grid_lines': True,
             'show_vertical_grid_lines': False,
         },
-        'relationship_map': {
-            'color': "primary",
-            'view_mode': "curved",   # If the relationship map is in straight, zigzag, or curved view
-        },
-        'web_view': {
-            'color': "primary",
-        },
-        'kanban': {
-            'color': "primary",
-        },
-        'google_doc': {
-            'color': "primary",
-        },
-        'weapon': {
-            'color': "primary",
-        },
-        'armor': {
-            'color': "primary",
-        },
-        'macguffin': {
-            'color': "primary",
-        }
+
+        # WIP widgets
+        #'canvas_board': {'color': "primary"},
+        #'canvas': {'color': "primary", 'export_file_type': ".png"},
+        #'comic_preview': {'color': "primary", 'preview_direction': "vertical", 'preview_scale': 2},                 
+        #'web_view': {'color': "primary"},
+
+        # Template widgets
+        'character': {'color': "primary", 'icon': 'character', 'template': default_character_template_data()},
+        'world': {'color': "primary", 'icon': 'world', 'template': default_world_template_data()},
+        'item': {'color': "primary", 'icon': 'item', 'template': default_item_template_data()},
+        'weapon': {'color': "primary", 'icon': 'weapon', 'template': default_weapon_template_data()},
+        'armor': {'color': "primary", 'icon': 'armor', 'template': default_armor_template_data()},
+        'macguffin': {'color': "primary", 'icon': 'macguffin', 'template': default_macguffin_template_data()}
     })
 
+
     def set_widget_default(self, tag: str, **values):
-        self.widget_defaults.setdefault(tag, {}).update(values)
+        self.widgets.setdefault(tag, {}).get('template', {}).update(values)
         self.notify()
 
     def set_template(self, tag: str, template: dict):
-        self.templates[tag] = template
+        self.widgets[tag]['template'] = template
         self.notify()
 
     def __post_init__(self):
@@ -175,7 +121,13 @@ class Settings:
         except Exception as e:
             print(f"Error saving settings to {SETTINGS_FILE_PATH}: {e}")
 
-
+    # Create the template in data, and add it as a registered widget in widget defaults
+    def create_template(self, template_name: str, template_data: dict):
+        template_name = sanitize(template_name).lower()
+        if template_name in self.widgets:
+            raise ValueError("Template name already exists.")
+        self.widgets[template_name] = template_data
+        self.notify()
 
 
 @ft.component
@@ -230,16 +182,16 @@ def SettingsBody(app, settings: Settings, set_show: callable, story: Story=None)
         ft.Icons.NOW_WIDGETS_OUTLINED,
         ft.Icons.FILE_PRESENT_OUTLINED,
         ft.Icons.INFO_OUTLINED,
-        ft.Icons.CLOUD_OUTLINED,
+        ft.Icons.CLOUD_OUTLINED
     )
     selected_section_icons = (
         ft.Icons.COLOR_LENS_ROUNDED,
         ft.Icons.NOW_WIDGETS_ROUNDED,
         ft.Icons.FILE_PRESENT_ROUNDED,
         ft.Icons.INFO_ROUNDED,
-        ft.Icons.CLOUD_ROUNDED,
+        ft.Icons.CLOUD_ROUNDED
     )
-
+    
     nav_rail = ft.Container(
         bgcolor=ft.Colors.SURFACE_CONTAINER,
         border_radius=ft.BorderRadius.only(top_left=10, bottom_left=10),
@@ -297,7 +249,6 @@ def settings_dlg(app, settings: Settings, set_show: callable, story: Story=None)
         #title=SettingsTitle(settings.dlg_category, set_show),
         title=ft.Text(" ", size=1, height=0),
         content=SettingsBody(app, settings, set_show, story),
-         
         
         #bgcolor=ft.Colors.SURFACE_CONTAINER,
         content_padding=0,
@@ -441,7 +392,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
         new_image_type = None
 
         if new_image == "color":
-            color = settings.widget_defaults.get('map', {}).get('background_color') or ft.Colors.PRIMARY
+            color = settings.widgets.get('map', {}).get('background_color') or ft.Colors.PRIMARY
             color_picker = ColorPicker(
                 color,
                 on_color_change=change_color, width=512, color_picker_width=152    # Fixed width of shad dialog
@@ -504,7 +455,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                     shad.SelectOption(value=color, text=color.capitalize()) for color in colors
                 ],
                 on_change=set_default_widget_color,
-                value=settings.widget_defaults.get(tag, {}).get('color', "primary"),
+                value=settings.widgets.get(tag, {}).get('color', "primary"),
             ))
 
 
@@ -553,7 +504,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                     #"Default settings for new notes.",
                     content=shad.Select(
                         label="Default Note Card Size",
-                        value=settings.widget_defaults.get("note", {}).get('card_size', "medium"),
+                        value=settings.widgets.get("note", {}).get('card_size', "medium"),
                         on_change=update_note_card_size,
                         options=[
                             shad.SelectOption(value="small", text="Small"),
@@ -572,7 +523,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                         shad.Select(
                             label="Default Background Image",
                             value=map_selection or (
-                               settings.widget_defaults.get("map", {}).get('background_image', "map_bg_fantasy_dark.png")
+                               settings.widgets.get("map", {}).get('background_image', "map_bg_fantasy_dark.png")
                             ),
                             on_change=update_map_bg_image,
                             options=[
@@ -586,7 +537,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                         ),
                         # Map draw mode
                         shad.Switch(
-                            value=settings.widget_defaults.get('map', {}).get('locked', False),
+                            value=settings.widgets.get('map', {}).get('locked', False),
                             label="Locked", sublabel="If new maps start locked in order to prevent drawing.",
                             on_change=lambda e: settings.set_widget_default('map', locked=e.control.value),
                             visible=False,
@@ -600,7 +551,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                     #"Default settings for new plot charts.",
                     content=shad.Select(
                         label="View Mode",
-                        value=settings.widget_defaults.get("plot_chart", {}).get('view_mode', "curved"),
+                        value=settings.widgets.get("plot_chart", {}).get('view_mode', "curved"),
                         on_change=set_widget_view_mode,
                         data="plot_chart",
                         options=[
@@ -616,7 +567,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                     #"Default settings for new relationship maps.",
                     content=shad.Select(
                         label="View Mode",
-                        value=settings.widget_defaults.get("relationship_map", {}).get('view_mode', "curved"),
+                        value=settings.widgets.get("relationship_map", {}).get('view_mode', "curved"),
                         on_change=set_widget_view_mode,
                         data="relationship_map",
                         options=[
@@ -633,17 +584,10 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
     )
 
 @ft.component
-def TemplateView(app, settings, story=None):
+def TemplateView(app, settings: Settings, story=None):
     page = ft.context.page
-    types = ("character", "world", "weapon", "armor", "item", "macguffin")
-    selected_icons = {
-        "character": ft.Icons.PERSON_ROUNDED,
-        "world": ft.Icons.PUBLIC_ROUNDED,
-        "weapon": ft.Icons.GAVEL_ROUNDED,
-        "armor": ft.Icons.SHIELD_ROUNDED,
-        "item": ft.Icons.DIAMOND_ROUNDED,
-        "macguffin": ft.Icons.STAR_ROUNDED,
-    }
+    types = [widget_name for widget_name, widget_data in settings.widgets.items() if widget_data.get('template')]
+    icons = [widget_data.get('icon') for widget_data in settings.widgets.values() if widget_data.get('template')]
     type_index, set_type_index = ft.use_state(0)
     section_index, set_section_index = ft.use_state(0)
     adding_section, set_adding_section = ft.use_state(False)
@@ -652,7 +596,7 @@ def TemplateView(app, settings, story=None):
     field_input_ref = ft.use_ref(lambda: ft.Ref[ft.TextField]())
     header_ref = ft.use_ref(lambda: ft.Ref[ft.Row]())
     widget_type = types[type_index]
-    template = settings.templates.get(widget_type, {})
+    template = settings.widgets.get(widget_type, {}).get('template', {})
     section_names = list(template)
     selected_index = min(section_index, max(len(section_names) - 1, 0))
 
@@ -872,25 +816,55 @@ def TemplateView(app, settings, story=None):
             ft.Text("Add a section to begin."),
         ], expand=True)
 
+
+    def open_create_template_dialog(e=None):
+        set_creating_template(True)
+    
+    creating_template, set_creating_template = ft.use_state(False)
+
+    ft.use_dialog(create_template_dlg(settings, set_creating_template) if creating_template else None)
+
+    new_template_button = ft.TextButton(
+        "New Template", #ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY),
+        style=ft.ButtonStyle(
+            bgcolor=ft.Colors.SURFACE,
+            shape=ft.RoundedRectangleBorder(radius=8),
+            mouse_cursor=ft.MouseCursor.CLICK,
+        ),
+        on_click=open_create_template_dialog,
+        margin=ft.Margin.symmetric(horizontal=4, vertical=5)
+    )
+
     return ft.Row([
         ft.NavigationRail(
-            selected_index=type_index, on_change=change_type,
-            label_type=ft.NavigationRailLabelType.ALL, bgcolor=ft.Colors.TRANSPARENT,
+            selected_index=type_index, 
+            on_change=change_type,
+            label_type=ft.NavigationRailLabelType.ALL, 
+            bgcolor=ft.Colors.TRANSPARENT,
             scrollable=True,
+            trailing=new_template_button,
             destinations=[
                 ft.NavigationRailDestination(
-                    icon=widget_icons[tag],
-                    selected_icon=ft.Icon(selected_icons[tag], color=ft.Colors.PRIMARY),
+                    icon=ft.Icon(all_icons[icons[i]], color=ft.Colors.ON_SURFACE),
+                    selected_icon=ft.Icon(all_icons[icons[i]], color=ft.Colors.PRIMARY),
                     label=tag.title(), padding=ft.Padding.only(top=20),
                 )
-                for tag in types
+                for i, tag in enumerate(types)
             ],
         ),
         ft.VerticalDivider(thickness=2, width=2),
         ft.Column([
             ft.Row([
-                ft.Text(f"Editing {widget_type.capitalize()} template", theme_style=ft.TextThemeStyle.HEADLINE_MEDIUM, expand=True),
-                ft.TextButton("Reset to Defaults", on_click=reset),
+                ft.Text(f"Editing {widget_type.replace('_', ' ').title()} template", theme_style=ft.TextThemeStyle.HEADLINE_MEDIUM, expand=True),
+                ft.TextButton(
+                    "Reset to Defaults", 
+                    on_click=reset,
+                    style=ft.ButtonStyle(
+                        bgcolor=ft.Colors.SURFACE,
+                        shape=ft.RoundedRectangleBorder(radius=8),
+                        mouse_cursor=ft.MouseCursor.CLICK,
+                    ),
+                ),
             ]),
             ft.Divider(),
             section_content,
@@ -1137,7 +1111,6 @@ def CloudView(app, settings: Settings, story: Story=None):
             #ft.Container(height=10),    # Spacer
             ft.Divider(),
             
-
             ft.Column(
                 [
 
@@ -1197,3 +1170,117 @@ class SettingsTextField(ft.TextField):
         self.capitalization=ft.TextCapitalization.SENTENCES
         self.bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST
         self.border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4)
+
+
+
+
+def create_template_dlg(settings: Settings, set_show_dlg: callable):
+    return shad.Dialog(
+        title="Create Your Template",
+        description="Configure your template widget",
+        content=NewTemplateBody(settings, set_show_dlg),
+        on_dismiss=lambda: set_show_dlg(False),
+    )
+
+@ft.component
+def NewTemplateBody(settings: Settings, set_show_dlg: callable):
+
+    def get_icon_options() -> list[ft.Control]:
+        ''' Returns a list of all available icons starting with the passed in dict for icon changing '''
+
+        def handle_set_icon(new_icon: str):        
+            set_icons_open(False) # Close the popover when an icon is selected
+            template_data.current['icon'] = new_icon
+
+        sorted_all_icons = add_all_icons(widget_icons)
+        return [
+            shad.Button(
+                ft.Icon(icon, ft.Colors.ON_SURFACE),
+                on_click=lambda e, i=icon_str: handle_set_icon(i), data=icon_str,
+                variant=shad.ButtonVariant.GHOST,
+                size=shad.ButtonSize.SM,
+            ) for icon_str, icon in sorted_all_icons.items()
+        ]
+
+    # Sanitize and clean the template name for consistent usage
+    def clean_name(name: str) -> str:
+        return sanitize(name).lower().replace(" ", "_")
+
+    # Create a new template based on the input name and current template data
+    def create_template(e: ft.Event[ft.TextField]):
+        template_name = clean_name(new_template_name)
+        if template_name in settings.widgets:
+            set_error_text("Name already exists")
+            return
+        settings.create_template(template_name, template_data.current)
+        set_show_dlg(False)
+
+    # Set the error message if our template already exists
+    def set_error_message(e: ft.Event[ft.TextField]):
+        template_name = clean_name(e.control.value)
+        set_new_template_name(template_name)
+        if template_name in settings.widgets:
+            set_error_text("Name already exists")
+        else:
+            set_error_text(None)
+
+    # Set the color
+    def set_template_color(e: ft.Event[shad.Select]):
+        template_data.current['color'] = e.control.value
+
+    # State
+    new_template_name, set_new_template_name = ft.use_state("")
+    error_text, set_error_text = ft.use_state(None)
+    icons_open, set_icons_open = ft.use_state(False)
+    template_data = ft.use_ref({
+        'color': "primary",
+        'icon': "template",
+        'template': {'Basic Info': {}, 'Notes': {}}  # We dont touch this here, but set it anyway so we are a blank template
+    })
+
+    # Action buttons to simulate dialog actions, since we need the dialog template_data ref from this component, 
+    # ... not the parent dialog in order to create template
+    actions = [
+        shad.Button("Cancel", on_click=lambda: set_show_dlg(False), color=ft.Colors.ERROR, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.OUTLINE),
+        shad.Button("Create", on_click=create_template, color=ft.Colors.PRIMARY, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.OUTLINE),
+    ]
+
+    # Return a column as the content
+    return ft.Column([
+        shad.Input(    # Input for the template name
+            value=new_template_name,
+            autofocus=True,
+            on_change=set_error_message,
+            on_submit=create_template,
+            error_text=error_text,
+            label="Template Name"
+        ),
+        shad.Select(    # Select the color
+            label="Color", 
+            options=[shad.SelectOption(value=color, text=color.capitalize()) for color in colors],
+            on_change=set_template_color,
+            value="primary",
+        ),
+        shad.Popover(   # Select the icon
+            shad.Button(
+                leading=ft.Icon(all_icons.get(template_data.current['icon'])),
+                content=ft.Text("Select Icon"),
+                on_click=lambda: set_icons_open(not icons_open),
+                size=shad.ButtonSize.SM, 
+                variant=shad.ButtonVariant.OUTLINE
+            ),
+            ft.Column([
+                ft.Row(
+                    get_icon_options(),
+                    width=min(300, ft.context.page.width * 0.3), 
+                    wrap=True, expand=True,
+                    spacing=0, run_spacing=0
+                ),
+            ], scroll=ft.ScrollMode.HIDDEN, tight=True, height=min(375, ft.context.page.height * 0.45)),
+            open=icons_open,
+            on_dismiss=lambda: set_icons_open(False)
+        ),
+        ft.Row(actions, alignment=ft.MainAxisAlignment.END)
+    ], margin=ft.Margin.only(top=16), tight=True, spacing=20)
+
+# TODO: Change icons of all widgets.

@@ -29,6 +29,7 @@ class Template(Widget):
     tag: str # Default to character template
     selected_index: int = 0 # Which section we have selected
 
+    # Our sections data for this template, and a state checker to see if we created it already, in case user deletes everything, it wont re-create
     sections: dict = field(default_factory=dict)
     has_created_section_data: bool = False
 

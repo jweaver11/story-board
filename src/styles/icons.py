@@ -142,6 +142,7 @@ all_icons.update({
     'airplanemode_active_outlined': ft.Icons.AIRPLANEMODE_ACTIVE_OUTLINED,
     'airport_shuttle_outlined': ft.Icons.AIRPORT_SHUTTLE_OUTLINED,
     'album_outlined': ft.Icons.ALBUM_OUTLINED,
+    'template': ft.Icons.FILE_PRESENT_OUTLINED,
 })
 
 
