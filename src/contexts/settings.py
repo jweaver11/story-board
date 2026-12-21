@@ -528,7 +528,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                         DefaultWidgetColorSelector("map"),
                         DefaultWidgetColorSelector("chart"),
                         DefaultWidgetColorSelector("relationship_map"),
-                        DefaultWidgetColorSelector("canvas_board"),
+                        #DefaultWidgetColorSelector("canvas_board"),
                     ]
                 ),
                 ft.Divider(),
@@ -549,91 +549,24 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                 ft.Text("Widget Defaults", theme_style=ft.TextThemeStyle.TITLE_LARGE, margin=ft.Margin.only(bottom=10)),
 
                 Card(
-                    "Comic Preview",
-                    "Default settings for new comic previews.",
-                    visible=False,
-                    content=ft.Column([
-
-                        shad.Select(
-                            label="Preview Scale",
-                            description="Scale of the preview display for new comic previews.",
-                            options=[
-                                shad.SelectOption(
-                                    value=str(i), text=str(i)
-                                ) for i in range(1, 6)
-                            ],
-                            on_change=lambda e: settings.set_widget_default('comic_preview', preview_scale=int(e.control.value)),
-                            value=str(settings.widget_defaults.get('comic_preview', {}).get('preview_scale', 1)),
-                        ),
-
-                        shad.Select(
-                            label="Preview Direction",
-                            description="Direction of the preview display for new comic previews.",
-                            options=[
-                                shad.SelectOption(
-                                    value="vertical", text="Vertical"
-                                ),
-                                shad.SelectOption(
-                                    value="horizontal", text="Horizontal"
-                                )
-                            ],
-                            on_change=lambda e: settings.set_widget_default('comic_preview', preview_direction=e.control.value),
-                            value=settings.widget_defaults.get('comic_preview', {}).get('preview_direction', "vertical"),
-                        ),
-
-                        shad.Select(
-                            label="Image Quality",
-                            description="Quality of the images for new comic previews.",
-                            options=[
-                                shad.SelectOption(
-                                    value="low", text="Low"
-                                ),
-                                shad.SelectOption(
-                                    value="medium", text="Medium"
-                                ),
-                                shad.SelectOption(
-                                    value="high", text="High"
-                                )
-                            ],
-                            on_change=lambda e: settings.set_widget_default('comic_preview', image_quality=e.control.value),
-                            value=settings.widget_defaults.get('comic_preview', {}).get('image_quality', "medium"),
-                        ),
-
-                        shad.Switch(
-                            label="Anti-Aliasing",
-                            sublabel="If anti aliasing should be used when rendering images for new comic previews.",
-                            value=settings.widget_defaults.get('comic_preview', {}).get('anti_aliasing', True),
-                            on_change=lambda e: settings.set_widget_default('comic_preview', anti_aliasing=e.control.value)
-                        )
-                        
-                    ], margin=ft.Margin.only(top=10), spacing=20),
-                ),   
-
-                Card(
-                    "Plotline",
-                    "Default settings for new plotlines.",
-                    content=ft.Column([
-                        shad.Input(    # Change the default number of divisions for new plotlines
-                            label="Division Count",
-                            value=str(settings.widget_defaults.get('plotline', {}).get('starting_division_count', 9)),
-                            description="The starting number of divisions for new plotlines.",
-                            error_text=division_error,
-                            on_blur=update_plotline_division_count,
-                            width=350, keyboard_type=ft.KeyboardType.NUMBER,
-                        ),
-                        shad.Switch(
-                            value=settings.widget_defaults.get('plotline', {}).get('show_division_labels', True),
-                            label="Show Labels",
-                            sublabel="If the time label and division numbers are shown for new plotlines.",
-                            on_change=lambda e: settings.set_widget_default('plotline', show_division_labels=e.control.value),
-                        ),
-                    ], margin=ft.Margin.only(top=10), spacing=20),
-                    visible=False
-                ), 
+                    "Note",
+                    #"Default settings for new notes.",
+                    content=shad.Select(
+                        label="Default Note Card Size",
+                        value=settings.widget_defaults.get("note", {}).get('card_size', "medium"),
+                        on_change=update_note_card_size,
+                        options=[
+                            shad.SelectOption(value="small", text="Small"),
+                            shad.SelectOption(value="medium", text="Medium"),
+                            shad.SelectOption(value="large", text="Large"),
+                        ],
+                        margin=ft.Margin.only(top=10),
+                    ),
+                ),  
 
                 Card(
                     "Map",
-                    "Default settings for new maps.",
+                    #"Default settings for new maps.",
                     content=ft.Column([
                         # Set defualt background image for new maps
                         shad.Select(
@@ -664,7 +597,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
             
                 Card(
                     "Plot Chart",
-                    "Default settings for new plot charts.",
+                    #"Default settings for new plot charts.",
                     content=shad.Select(
                         label="View Mode",
                         value=settings.widget_defaults.get("plot_chart", {}).get('view_mode', "curved"),
@@ -675,11 +608,12 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                             shad.SelectOption(value="zigzag", text="ZigZag"),
                             shad.SelectOption(value="straight", text="Straight"),
                         ],
+                        margin=ft.Margin.only(top=10),
                     ),
                 ),
                 Card(
                     "Relationship Map",
-                    "Default settings for new relationship maps.",
+                    #"Default settings for new relationship maps.",
                     content=shad.Select(
                         label="View Mode",
                         value=settings.widget_defaults.get("relationship_map", {}).get('view_mode', "curved"),
@@ -690,24 +624,10 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                             shad.SelectOption(value="zigzag", text="ZigZag"),
                             shad.SelectOption(value="straight", text="Straight"),
                         ],
+                        margin=ft.Margin.only(top=10),
                     ),
                 ),
-                Card(
-                    "Note",
-                    "Default settings for new notes.",
-                    content=ft.Column([
-                        shad.Select(
-                            label="Default Note Card Size",
-                            value=settings.widget_defaults.get("note", {}).get('card_size', "medium"),
-                            on_change=update_note_card_size,
-                            options=[
-                                shad.SelectOption(value="small", text="Small"),
-                                shad.SelectOption(value="medium", text="Medium"),
-                                shad.SelectOption(value="large", text="Large"),
-                            ],
-                        ),
-                    ], margin=ft.Margin.only(top=10), spacing=20),
-                ),
+                
             ]
         )
     )
@@ -1073,7 +993,8 @@ def ResourcesView(app, settings: Settings, story: Story=None):
             Card(
                 "Canvas Board",
                 "A widget for planning out comic-based chapters for your story. Describe and sketch out your ideas for all you panels ahead of time. Connect them to an existing image to see how progress is coming along!",
-                width=ft.context.page.width * 0.7
+                width=ft.context.page.width * 0.7,
+                visible=False
             ),
             Card(
                 "Character",

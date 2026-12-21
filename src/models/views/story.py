@@ -62,6 +62,9 @@ class Story:
     widgets: dict = field(default_factory=dict)
     folders: dict = field(default_factory=dict)
 
+    # Additional views (widgets) that are popped out in new windows
+    additional_views: list = field(default_factory=list)
+
     # Give us our paths based on the id after object creation
     def __post_init__(self):
 

@@ -54,6 +54,7 @@ def configure_page(app, settings: Settings, page: ft.Page):
 
     # Sets our app title
     page.title = "StoryBoard (alpha)"
+    #page.multi_views = True     # Allow multiple views
     page.navigate(settings.page_route)
     if settings.page_route == "/loading":
         page.navigate("/")
