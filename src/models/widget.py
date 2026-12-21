@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, fields, asdict, is_dataclass
 from utils.delete_file import delete_file
 from contexts.contexts import StoryContext, SettingsContext
 from utils.check_unique import get_filename
-from styles.sidebar_notes import NotesColumn
+from styles.sidebar_components import NotesColumn, TiesSearchBar
 
 @ft.observable
 @dataclass
@@ -37,6 +37,7 @@ class Widget:
     description: str = ""
     color: str = "primary"                  
     sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data
+    ties: list[str] = field(default_factory=list)   # A list of widget id's that tie to this widget
     notes: list[str] = field(default_factory=list)                # Several widgets have notes{'label': str(), 'value': str()}
     images: list[str] = field(default_factory=lambda: ["", "", "", "", ""])     # images of this widget. Only template uses it, but Connection Maps view them as well
     created_at: float = field(default_factory=lambda: time.time())
@@ -113,6 +114,14 @@ class Widget:
         if len(self.notes) > idx:
             self.notes.pop(idx)
 
+    def add_tie(self, widget_id: str):
+        if widget_id not in self.ties:
+            self.ties.append(widget_id)
+
+    def remove_tie(self, widget_id: str):
+        if widget_id in self.ties:
+            self.ties.remove(widget_id)
+
 @ft.component
 def ToggleSidebarButton(widget: Widget):
     ''' Button to collapse/expand the sidebar for this widget'''
@@ -166,7 +175,7 @@ def Sidebar(
 
     # Where we build the different content in each sidebar
     sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
-    sidebar_body = ft.Column([*body_ctrls, NotesColumn(widget, sidebar_column_ref)], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
+    sidebar_body = ft.Column([*body_ctrls, TiesSearchBar(widget, story), NotesColumn(widget, sidebar_column_ref)], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
 
     # Container on right side of widgets to hold mini widgets or sidebar info
     return ft.Row(

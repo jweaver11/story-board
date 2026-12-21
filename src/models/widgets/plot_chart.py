@@ -14,8 +14,7 @@ import math
 from styles.text_styles import context_menu_text
 from contexts.constants import STACK_CUSHION, EDGE_PAINT
 from dataclasses import dataclass, field
-from styles.search_bar import RelevantCharactersSearchBar
-from styles.sidebar_notes import NotesColumn
+
 from utils.clamp import clamp_position
 from styles.interactive_viewer import InteractiveViewer
 
@@ -66,9 +65,6 @@ class PlotChart(Widget):
     # List of all edges (connections) between nodes
     edges: list[Edge] = field(default_factory=list)
 
-    # ID's of relevant characters
-    relevant_characters: list[str] = field(default_factory=list)  
-
     # Load our connections from the initial data and convert any dicts to Connection instances
     def __post_init__(self):
         self.nodes = {
@@ -112,15 +108,7 @@ class PlotChart(Widget):
     def sever_edges(self, node_id: str):
         for edge in self.edges[:]:
             if edge.source == node_id or edge.target == node_id:
-                self.edges.remove(edge)
-
-    def add_relevant_character(self, char_id: str):
-        if char_id not in self.relevant_characters:
-            self.relevant_characters.append(char_id)
-
-    def remove_relevant_character(self, char_id: str):
-        if char_id in self.relevant_characters:
-            self.relevant_characters.remove(char_id)      
+                self.edges.remove(edge)    
 
 def node_menu_items(label: str, id: str, sever_edges: callable, delete_node: callable) -> list[ft.control]:
     return [
@@ -598,9 +586,6 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
         ] if feedback_start_position and feedback_end_position else None
     )
 
-    #sidebar_notes_label.margin = None
-    sidebar_body_ctrls = [RelevantCharactersSearchBar(plot_chart, story)]
-
     # Interactive viewer to hold the stack for UI manipulation
     iv = InteractiveViewer(
         content=ft.Stack(
@@ -648,7 +633,6 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
                 plot_chart, 
                 story, 
                 sidebar_width, 
-                body_ctrls=sidebar_body_ctrls
             )
         ], expand=True, alignment=ft.Alignment.CENTER_RIGHT),
         padding=0,

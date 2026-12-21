@@ -21,7 +21,7 @@ from utils.clamp import clamp_position
 from styles.popovers import ColorPopover, IconPopover, SizePopover
 from styles.icons import all_icons, location_icons
 from styles.tooltip import Tooltip
-from styles.sidebar_notes import NotesColumn
+from styles.sidebar_components import NotesColumn, TiesSearchBar
 from styles.interactive_viewer import InteractiveViewer
 
 MAP_WIDTH = 2000
@@ -55,6 +55,7 @@ class Label:
 class Location:
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     title: str = "Location"
+    tag: str = "location"
     color: str = "white"
     icon: str = "location_pin"    # Icon on the map
     icon_size: str = "Small"  # Size of the icon on the map
@@ -62,6 +63,7 @@ class Location:
     left: int = LOCATION_WIDTH
     top: int = LOCATION_HEIGHT.get('Small')
 
+    ties: list[str] = field(default_factory=list)
     notes: list = field(default_factory=list)
 
     thumbnail: str = ""      # Thumbnail image for this location, shown in sidebar and when hovering over the location on the map
@@ -76,6 +78,18 @@ class Location:
 
     def add_note(self, label: str=""):
         self.notes.append({'label': label, 'value': ''})
+
+    def delete_note(self, idx: int):
+        if len(self.notes) > idx:
+            self.notes.pop(idx)
+
+    def add_tie(self, widget_id: str):
+        if widget_id not in self.ties:
+            self.ties.append(widget_id)
+
+    def remove_tie(self, widget_id: str):
+        if widget_id in self.ties:
+            self.ties.remove(widget_id)
 
 def save_note(self, idx: int, value: str):
     if len(self.notes) > idx:
@@ -174,7 +188,7 @@ def set_location_image_items(location: Location, show_divider: bool=True) -> lis
     ]
 
 @ft.component
-def LocationSidebarBody(location: Location) -> ft.Column:
+def LocationSidebarBody(location: Location, story: Story) -> ft.Column:
 
     
 
@@ -215,6 +229,7 @@ def LocationSidebarBody(location: Location) -> ft.Column:
         horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
             set_image_preview_button,
+            TiesSearchBar(location, story),
             NotesColumn(location, sidebar_column_ref)
         ], 
     )
@@ -696,7 +711,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
         value=map.locations.get(map.visible_location).title,
         on_blur=lambda e: map.locations.get(map.visible_location).__setattr__('title', e.control.value)
     )]) if map.visible_location else None
-    body = LocationSidebarBody(map.locations.get(map.visible_location)) if map.visible_location else None  # Plot point sidebar
+    body = LocationSidebarBody(map.locations.get(map.visible_location), story) if map.visible_location else None  # Plot point sidebar
     footer = ft.Row([Description(map.locations.get(map.visible_location))]) if map.visible_location else None
     
 

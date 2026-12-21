@@ -12,9 +12,9 @@ import flet_shadcn_ui as shad
 from styles.text_styles import context_menu_text
 from dataclasses import dataclass, field
 from styles.popovers import ColorPopover, IconPopover, SizePopover
-from styles.search_bar import RelevantCharactersSearchBar
+from styles.sidebar_components import TiesSearchBar
 from styles.icons import all_icons, plot_point_icons
-from styles.sidebar_notes import NotesColumn
+from styles.sidebar_components import NotesColumn
 from utils.clamp import clamp_position
 from styles.interactive_viewer import InteractiveViewer
 
@@ -45,6 +45,7 @@ class Marker:
 @dataclass
 class PlotPoint:
     left: int   # Our horizontal position on the plotline
+    tag: str = "plot_point"
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
     title: str = "Plot Point"
     color: str = "primary"
@@ -53,7 +54,7 @@ class PlotPoint:
     description: str = ""
 
     # ID's of relevant characters
-    relevant_characters: list[str] = field(default_factory=list) 
+    ties: list[str] = field(default_factory=list) 
 
     # Notes associated with the plot point
     notes: list[str] = field(default_factory=list)
@@ -68,13 +69,13 @@ class PlotPoint:
         if icon_size in ICON_SIZES:
             self.icon_size = icon_size
 
-    def add_relevant_character(self, char_id: str):
-        if char_id not in self.relevant_characters:
-            self.relevant_characters.append(char_id)
+    def add_tie(self, widget_id: str):
+        if widget_id not in self.ties:
+            self.ties.append(widget_id)
 
-    def remove_relevant_character(self, char_id: str):
-        if char_id in self.relevant_characters:
-            self.relevant_characters.remove(char_id)
+    def remove_tie(self, widget_id: str):
+        if widget_id in self.ties:
+            self.ties.remove(widget_id)
 
     def add_note(self, label: str=""):
             self.notes.append({'label': label, 'value': ''})
@@ -111,7 +112,7 @@ class Plotline(Widget):
     visible_plot_point: str = ""    
 
     # ID's of relevant characters
-    relevant_characters: list[str] = field(default_factory=list)  
+    ties: list[str] = field(default_factory=list)  
 
     def __post_init__(self):
         self.markers = {
@@ -176,14 +177,6 @@ class Plotline(Widget):
             self.sidebar_visible = True
             self.visible_plot_point = plot_point_id
 
-    def add_relevant_character(self, char_id: str):
-        if char_id not in self.relevant_characters:
-            self.relevant_characters.append(char_id)
-
-    def remove_relevant_character(self, char_id: str):
-        if char_id in self.relevant_characters:
-            self.relevant_characters.remove(char_id)
-
 
 @ft.component
 def PlotPointSidebarBody(plot_point: PlotPoint, story: Story) -> ft.Column:
@@ -195,7 +188,7 @@ def PlotPointSidebarBody(plot_point: PlotPoint, story: Story) -> ft.Column:
         spacing=0, 
         ref=sidebar_column_ref,
         controls=[
-            RelevantCharactersSearchBar(plot_point, story),
+            TiesSearchBar(plot_point, story),
             NotesColumn(plot_point, sidebar_column_ref)
         ], 
     )
@@ -609,7 +602,6 @@ def PlotlineView(plotline: Plotline, story: Story):
     )
 
     # Lazy build our sidebar controls if we are showing a plot point in the sidebar or not
-    sidebar_body_ctrls = [RelevantCharactersSearchBar(plotline, story)] if not plotline.visible_plot_point else []  # Normal plotline sidebar
     header = ft.Row([SidebarTitleTextField(
         value=plotline.plot_points.get(plotline.visible_plot_point).title,
         on_blur=lambda e: plotline.plot_points.get(plotline.visible_plot_point).__setattr__('title', e.control.value)
@@ -707,7 +699,6 @@ def PlotlineView(plotline: Plotline, story: Story):
                 plotline, 
                 story,
                 sidebar_width, 
-                body_ctrls=sidebar_body_ctrls,
                 header=header,
                 body=body,
                 footer=footer,
