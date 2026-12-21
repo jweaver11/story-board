@@ -45,5 +45,4 @@ def default_world_template_data() -> dict:
             'Resources': "",
             'Services': "",
         },
-        'Notes': {},
     }

@@ -7,7 +7,7 @@ from copy import deepcopy
 import flet as ft
 import flet_shadcn_ui as shad
 from models.views.story import Story
-from models.widget import Widget, WidgetView, Description
+from models.widget import Widget, WidgetView, Description, Sidebar
 from utils.sanitize import sanitize
 from styles.tooltip import Tooltip
 import asyncio
@@ -576,6 +576,7 @@ def TemplateView(template: Template, story: Story):
         selected_index=template.selected_index, 
         expand=True,
         on_change=lambda e: change_tab(template, e),
+        margin=ft.Margin.only(left=16, top=6, bottom=16),
         content=ft.Column(
             expand=True,
             spacing=20,
@@ -586,12 +587,18 @@ def TemplateView(template: Template, story: Story):
         ), 
     )
 
-    
+    # Sidebars width
+    sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
         template,
-        tabs,
-        padding = ft.Padding.only(left=16, right=16, top=6, bottom=16)
+        ft.Row([
+            tabs,
+            Sidebar(template, story, width=sidebar_width)
+        ], expand=True, spacing=0),
+        padding=0,
+        on_size_change=lambda e: set_sidebar_width(e.width/4),
+        size_change_interval=50,
     )
 
 

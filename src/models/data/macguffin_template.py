@@ -30,5 +30,4 @@ def default_macguffin_template_data() -> dict:
             'Guardians': "",
             'Activation Conditions': ""
         },
-        'Notes': {}
     }

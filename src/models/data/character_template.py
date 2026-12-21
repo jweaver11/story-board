@@ -63,5 +63,4 @@ def default_character_template_data() -> dict:
             'Ancestors': "",
             'Other': "",
         },   
-        'Notes': {}       # Anything the user wants to add on their own
     }

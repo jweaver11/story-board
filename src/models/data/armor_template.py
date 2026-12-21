@@ -35,5 +35,4 @@ def default_armor_template_data() -> dict:
             'Duration': "",
             'Cooldown': "",
         },
-        'Notes': {}
     }

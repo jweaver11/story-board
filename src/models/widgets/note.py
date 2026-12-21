@@ -2,7 +2,7 @@
 
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget, WidgetView
+from models.widget import Widget, WidgetView, Sidebar
 import asyncio
 import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
@@ -188,8 +188,16 @@ def NoteView(note: Note, story: Story):
     # Create a reference so we can scroll down to the newly added card
     column_ref = ft.use_ref(ft.Ref(ft.Column()))
 
+    # Sidebars width
+    sidebar_width, set_sidebar_width = ft.use_state(0)
+
     return WidgetView(
         note,
-        ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.AUTO),
-        padding=10
+        ft.Row([
+            ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.HIDDEN, margin=ft.Margin.only(left=10, top=10, bottom=10),),
+            Sidebar(note, story, width=sidebar_width)
+        ], expand=True, spacing=0),
+        padding=0,
+        on_size_change=lambda e: set_sidebar_width(e.width/4),
+        size_change_interval=50,
     )

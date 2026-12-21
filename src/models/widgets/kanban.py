@@ -5,7 +5,7 @@ import flet as ft
 import flet_shadcn_ui as shad
 import asyncio
 from models.views.story import Story
-from models.widget import Widget, WidgetView, Description
+from models.widget import Widget, WidgetView, Description, Sidebar
 from styles.highlight_button import HighlightButton
 import math
 from styles.tooltip import Tooltip
@@ -267,14 +267,15 @@ def KanbanView(kanban: Kanban, story: Story):
 
     board_row_ref = ft.use_ref(ft.Ref(ft.Row()))
 
-    #kanban.padding = ft.Padding.only(top=10, left=10, right=10, bottom=5)
-    #kanban.bgcolor = ft.Colors.SURFACE_CONTAINER
+    # Sidebars width
+    sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
         kanban,
-        ft.Column([
+        ft.Row([
             ft.Row(
                 expand=True, 
+                margin=ft.Margin.only(bottom=5),
                 scroll=ft.Scrollbar(True, orientation=ft.ScrollbarOrientation.TOP), 
                 spacing=0,
                 ref=board_row_ref,
@@ -286,22 +287,14 @@ def KanbanView(kanban: Kanban, story: Story):
                         on_click=add_board, 
                         size=shad.ButtonSize.SM,
                         margin=ft.Margin.only(top=10, right=10, left=10),
-                        #rotate=math.pi / 2
                     )
                 ], 
             ),
-            ft.Row([
-                Description(
-                    kanban, 
-                    bgcolor=ft.Colors.SURFACE,
-                    margin=ft.Margin.only(left=6, right=6),
-                    label="Scope",
-                    hint_text="What parts of your story this Kanban Board covers...",
-                    hint_style=ft.TextStyle(italic=True)
-                )
-            ]),
-        ], expand=True),
-        padding=ft.Padding.only(bottom=5)
+            Sidebar(kanban, story, width=sidebar_width)
+        ], expand=True, spacing=0),
+        padding=0,
+        on_size_change=lambda e: set_sidebar_width(e.width/4),
+        size_change_interval=50,
     )
 
 def textfield_border(color=ft.Colors.TRANSPARENT, focused_color=ft.Colors.PRIMARY) -> dict:
