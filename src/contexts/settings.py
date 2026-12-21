@@ -78,24 +78,24 @@ class Settings:
         #'canvas_board': {'color': "primary"},
         #'canvas': {'color': "primary", 'export_file_type': ".png"},
         #'comic_preview': {'color': "primary", 'preview_direction': "vertical", 'preview_scale': 2},                 
-        #'web_view': {'color': "primary"},
+        #'web_view': {'color': "primary"},  # May of may not work in future with better support
 
         # Template widgets
-        'character': {'color': "primary", 'icon': 'character', 'template': default_character_template_data()},
-        'world': {'color': "primary", 'icon': 'world', 'template': default_world_template_data()},
-        'item': {'color': "primary", 'icon': 'item', 'template': default_item_template_data()},
-        'weapon': {'color': "primary", 'icon': 'weapon', 'template': default_weapon_template_data()},
-        'armor': {'color': "primary", 'icon': 'armor', 'template': default_armor_template_data()},
-        'macguffin': {'color': "primary", 'icon': 'macguffin', 'template': default_macguffin_template_data()}
+        'character': {'color': "primary", 'icon': 'character', 'sections': default_character_template_data()},
+        'world': {'color': "primary", 'icon': 'world', 'sections': default_world_template_data()},
+        'item': {'color': "primary", 'icon': 'item', 'sections': default_item_template_data()},
+        'weapon': {'color': "primary", 'icon': 'weapon', 'sections': default_weapon_template_data()},
+        'armor': {'color': "primary", 'icon': 'armor', 'sections': default_armor_template_data()},
+        'macguffin': {'color': "primary", 'icon': 'macguffin', 'sections': default_macguffin_template_data()}
     })
 
 
     def set_widget_default(self, tag: str, **values):
-        self.widgets.setdefault(tag, {}).get('template', {}).update(values)
+        self.widgets.setdefault(tag, {}).get('sections', {}).update(values)
         self.notify()
 
     def set_template(self, tag: str, template: dict):
-        self.widgets[tag]['template'] = template
+        self.widgets[tag]['sections'] = template
         self.notify()
 
     def __post_init__(self):
@@ -586,8 +586,8 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
 @ft.component
 def TemplateView(app, settings: Settings, story=None):
     page = ft.context.page
-    types = [widget_name for widget_name, widget_data in settings.widgets.items() if widget_data.get('template')]
-    icons = [widget_data.get('icon') for widget_data in settings.widgets.values() if widget_data.get('template')]
+    types = [widget_name for widget_name, widget_data in settings.widgets.items() if widget_data.get('sections')]
+    icons = [widget_data.get('icon') for widget_data in settings.widgets.values() if widget_data.get('sections')]
     type_index, set_type_index = ft.use_state(0)
     section_index, set_section_index = ft.use_state(0)
     adding_section, set_adding_section = ft.use_state(False)
@@ -596,7 +596,7 @@ def TemplateView(app, settings: Settings, story=None):
     field_input_ref = ft.use_ref(lambda: ft.Ref[ft.TextField]())
     header_ref = ft.use_ref(lambda: ft.Ref[ft.Row]())
     widget_type = types[type_index]
-    template = settings.widgets.get(widget_type, {}).get('template', {})
+    template = settings.widgets.get(widget_type, {}).get('sections', {})
     section_names = list(template)
     selected_index = min(section_index, max(len(section_names) - 1, 0))
 
@@ -1235,7 +1235,7 @@ def NewTemplateBody(settings: Settings, set_show_dlg: callable):
     template_data = ft.use_ref({
         'color': "primary",
         'icon': "template",
-        'template': {'Basic Info': {}, 'Notes': {}}  # We dont touch this here, but set it anyway so we are a blank template
+        'sections': {'Basic Info': {}, 'Notes': {}}  # We dont touch this here, but set it anyway so we are a blank template
     })
 
     # Action buttons to simulate dialog actions, since we need the dialog template_data ref from this component, 

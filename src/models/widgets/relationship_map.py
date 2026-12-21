@@ -60,6 +60,7 @@ class Connection:
 class RelationshipMap(Widget):
 
     tag: str = "connection_map"
+    icon: str = "connection_map"
 
     widgets: dict[str, WidgetNode] = field(default_factory=dict) # Widgets on the map, stored as {widget_id: (position_x, position_y)}
     connections: list[Connection] = field(default_factory=list) # Connections between widgets on the map

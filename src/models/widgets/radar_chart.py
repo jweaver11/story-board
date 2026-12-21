@@ -37,6 +37,7 @@ class Dataset:
 class RadarChart(Widget): 
 
     tag: str = "radar_chart"
+    icon: str = "radar_chart"
 
     # Chart metadata
     min_value: int = 0

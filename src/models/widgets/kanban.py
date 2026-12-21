@@ -56,6 +56,7 @@ class Board:
 class Kanban(Widget):
 
     tag: str = "kanban"
+    icon: str = "kanban"
     boards: list[Board] = field(default_factory=lambda: [Board(title="To Do"), Board(title="In Progress"), Board(title="Done")])
 
     # Load our board data into card objects

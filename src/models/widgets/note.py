@@ -27,6 +27,8 @@ class Card:
 class Note(Widget): 
 
     tag: str = "note"
+    icon: str = "note"
+
     card_size: str = "medium"
     cards: list[dict] = field(default_factory=lambda: [Card()])
 

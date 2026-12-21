@@ -27,6 +27,7 @@ MAX_IMAGES = 5
 class Template(Widget):
 
     tag: str # Default to character template
+    icon: str
     selected_index: int = 0 # Which section we have selected
 
     # Our sections data for this template, and a state checker to see if we created it already, in case user deletes everything, it wont re-create
@@ -604,7 +605,6 @@ def TemplateView(template: Template, story: Story):
 
 
 # Styling for fields under the overview tab
-#@ft.control
 class OverviewSectionFieldTextField(ft.TextField):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)

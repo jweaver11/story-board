@@ -95,6 +95,7 @@ class PlotPoint:
 class Plotline(Widget):
 
     tag: str = "plotline"
+    icon: str = "plotline"
 
     # Plotline labels and divisions
     starting_division_count: int = 9

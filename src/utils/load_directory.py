@@ -44,6 +44,7 @@ def load_directory_controls(
     sort_method: str,
     story: Story,                                         # Story reference for any story related data
     directory: str,                                       # The directory to load data from
+    settings,                                     # Settings reference for any settings related data
     in_base_directory: bool=False                           # Optional column to add to if this is the top most call with no parent expansion tile
 ) -> list[ft.Control]:
     
@@ -87,7 +88,7 @@ def load_directory_controls(
                 print(f"Folder not found in story: {full_path}")
                 continue
 
-            folder_view = RailFolder(folder, full_path, story, folder.color, load_directory_controls, sort_method)
+            folder_view = RailFolder(folder, full_path, story, folder.color, load_directory_controls, settings, sort_method)
             sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
             folder_view.data = sort_data
             if in_base_directory == False:

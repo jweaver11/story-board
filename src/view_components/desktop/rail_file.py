@@ -77,9 +77,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
     renaming, set_renaming = ft.use_state(False)    # If we're renaming this rail file
 
     # Set our widget reference and tag
-    tag = widget.tag
-
-    icon = all_icons.get(tag)
+    icon = all_icons.get(widget.icon)
 
     # Set our text style
     text_style = ft.TextStyle(

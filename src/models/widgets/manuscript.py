@@ -26,6 +26,7 @@ MANUSCRIPT_PADDING = 40
 @dataclass
 class Manuscript(Widget):
     tag: str = "manuscript"
+    icon: str = "manuscript"
     manuscript_data: list = None
 
     async def export(self, file_type: str="docx"):

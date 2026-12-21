@@ -21,6 +21,7 @@ from dataclasses import dataclass, field
 class BarChart(Widget):
 
     tag: str = "bar_chart"
+    icon: str = "bar_chart"
 
     # Chart metadata
     left_axis_title: str = "Left Axis"

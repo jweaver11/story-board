@@ -104,6 +104,8 @@ def delete_note(self, idx: int):
 class Map(Widget):
 
     tag: str = "map"
+    icon: str = "map"
+    
 
     # Map Background
     background_image: str = 'map_bg_fantasy_dark.png'    # Image path or src str of bg image. Used over coor

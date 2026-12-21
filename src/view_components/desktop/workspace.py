@@ -69,7 +69,7 @@ def create_placeholder_tab_view() -> ft.Container:
 def Tab(widget: Widget, hide_widget: callable) -> ft.Tab:
 
     # Set our icon based on what type of widget we have
-    icon = all_icons.get(widget.tag)
+    icon = all_icons.get(widget.icon)
 
     # Set the icon contrl
     tab_icon = ft.Icon(icon, color=widget.color)  

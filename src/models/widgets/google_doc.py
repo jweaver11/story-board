@@ -12,6 +12,9 @@ from dataclasses import dataclass
 class GoogleDoc(Widget):
 
     tag: str = "google_doc"
+    icon: str = "google_doc"
+
+    # Drive data
     drive_file_id: str = ""
     link: str = ""
     web_link: str = ""

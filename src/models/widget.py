@@ -34,6 +34,7 @@ class Widget:
 
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
 
+    icon: str = "error"
     description: str = ""
     color: str = "primary"                  
     sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data

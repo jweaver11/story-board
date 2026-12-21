@@ -56,6 +56,9 @@ class Edge:
 class PlotChart(Widget):
 
     tag: str = "plot_chart"
+    icon: str = "plot_chart"
+
+    
     view_mode: str = "curved"
     node_color: str = "white"
 
