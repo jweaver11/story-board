@@ -73,6 +73,7 @@ class Settings:
             'show_horizontal_grid_lines': True,
             'show_vertical_grid_lines': False,
         },
+        # Bar chart, radar chart
 
         # WIP widgets
         #'canvas_board': {'color': "primary"},
@@ -527,7 +528,7 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
                                 shad.SelectOption(value="map_bg_fantasy_light.png", text="Light Fantasy"),
                                 shad.SelectOption(value="map_bg_scifi.png", text="Sci-Fi"),
                                 shad.SelectOption(value="map_bg_space.jpg", text="Space"),
-                                shad.SelectOption(value="custom_image", text="Custom Image"),
+                                shad.SelectOption(value="custom_image", text="Upload Image"),
                                 shad.SelectOption(value="color", text="Color"),
                             ],
                         ),
@@ -1305,10 +1306,11 @@ def DefaultWidgetIconSelect(widget_tag: str, settings: Settings, story: Story):
     return shad.Popover(   # Select the icon
         shad.Button(
             leading=ft.Icon(all_icons.get(settings.widgets.get(widget_tag, {}).get('icon', 'error'))),
-            content=ft.Text("Select Icon"),
+            content=ft.Text(widget_tag.replace("_", " ").title()),
             on_click=lambda: set_icons_open(not icons_open),
             size=shad.ButtonSize.SM, 
-            variant=shad.ButtonVariant.SECONDARY
+            variant=shad.ButtonVariant.OUTLINE,
+            bgcolor=ft.Colors.SURFACE
         ),
         ft.Column([
             ft.Row(

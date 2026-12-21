@@ -57,12 +57,13 @@ class Story:
     # This list of widgets in the workspace for our tabs system, and which widget is active
     visible_widgets: list = field(default_factory=list)
     workspace_selected_index: int = 0
+    visible_mobile_widget: str = None   # Mobile only shows one widget at a time. This is ignored on desktop
 
     # Our list of widgets and folders contained in the story
     widgets: dict = field(default_factory=dict)
     folders: dict = field(default_factory=dict)
 
-    # Additional views (widgets) that are popped out in new windows
+    # Additional views (widgets) that are popped out in new windows (not in use rn)
     additional_views: list = field(default_factory=list)
 
     # Give us our paths based on the id after object creation
@@ -803,6 +804,9 @@ def StoryView(story: Story) -> ft.View:
     from view_components.desktop.menu_bar import MenuBar
     from view_components.desktop.tree_view_rail import TreeViewRail
     from view_components.desktop.workspace import Workspace
+    from view_components.mobile.app_bar import MobileBottomAppBar
+    from view_components.mobile.new_item_button import NewItemButton
+    from view_components.mobile.workspace import MobileWorkspace
 
     app = ft.use_context(AppContext)
 
@@ -819,6 +823,7 @@ def StoryView(story: Story) -> ft.View:
         disabled=app.cloud_syncing,
         padding=0,
         spacing=0,
+        
         controls=[
             MenuBar(),
             ft.Container(
@@ -829,6 +834,11 @@ def StoryView(story: Story) -> ft.View:
                     Workspace(story),
                 ], spacing=0, expand=True)
             ),
-        ]
+        ] if ft.context.page.platform.is_mobile() else [MobileWorkspace(story)],
+
+        # Mobile 
+        bottom_appbar=MobileBottomAppBar(story),
+        floating_action_button=NewItemButton(story),
+        floating_action_button_location=ft.FloatingActionButtonLocation.CENTER_DOCKED,    # Move floating action button on mobile
     )
 
