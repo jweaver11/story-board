@@ -806,6 +806,7 @@ def StoryView(story: Story) -> ft.View:
     from view_components.desktop.workspace import Workspace
     from view_components.mobile.menu_bar import MobileMenuBar
     from view_components.mobile.workspace import MobileWorkspace
+    from view_components.mobile.file_browser import TreeViewDrawer
 
     app = ft.use_context(AppContext)
 
@@ -822,7 +823,7 @@ def StoryView(story: Story) -> ft.View:
         disabled=app.cloud_syncing,
         padding=0,
         spacing=0,
-        
+        drawer=TreeViewDrawer(story),   # Drawer on mobile
         controls=[
             MenuBar(),
             ft.Container(

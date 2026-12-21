@@ -165,4 +165,4 @@ def CloudButton(app, icon_color=None):
     return ft.Column([
         cloud_button,
         cloud_loading,
-    ], spacing=0, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
+    ], spacing=0, tight=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER)
