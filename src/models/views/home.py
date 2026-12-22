@@ -15,6 +15,12 @@ def HomeView() -> ft.View:
 
     app = ft.use_context(AppContext)
 
+    # State for the open dialog
+    show_open_dlg, set_show_open_dlg = ft.use_state(False)
+    can_open, set_can_open = ft.use_state(False)    # Whether we have selected a story or not
+    selected_story = ft.use_ref(None)   # The story we have selected
+    ft.use_dialog(open_story_dlg(ft.context.page, app, set_show_open_dlg, can_open, set_can_open, selected_story) if show_open_dlg else None)
+
     # New story button
     new_story_button = ft.FloatingActionButton(
         ft.Text("Create Story", weight=ft.FontWeight.BOLD),
@@ -29,7 +35,7 @@ def HomeView() -> ft.View:
     open_story_button = ft.FloatingActionButton(
         ft.Text("Open Story", weight=ft.FontWeight.BOLD),
         ft.Icons.FOLDER_OPEN_OUTLINED,
-        on_click=lambda: ft.context.page.show_dialog(open_story_dlg(ft.context.page, app)),
+        on_click=lambda: set_show_open_dlg(True),
         bgcolor=ft.Colors.SURFACE,
         mouse_cursor=ft.MouseCursor.CLICK,
         shape=ft.RoundedRectangleBorder(radius=10),  
@@ -57,7 +63,7 @@ def HomeView() -> ft.View:
         controls=[      # Desktop view controls
             MenuBar(),
             background_container,
-        ] if ft.context.page.platform.is_mobile() else [    # Mobile view controls
+        ] if ft.context.page.platform.is_desktop() else [    # Mobile view controls
             ft.SafeArea(   
                 expand=True,
                 content=ft.Column(

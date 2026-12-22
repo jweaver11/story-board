@@ -12,7 +12,7 @@ def new_story_dlg(page: ft.Page, app) -> ft.DialogControl:
     ''' Opens a dialog to create a new story. Checks story is unique or not '''
 
     if page.route == "/tutorial":
-        return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+        return shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE)
     
     async def submit_new_story(e=None):
         ''' Creates a new story with the given title '''
@@ -36,7 +36,7 @@ def new_story_dlg(page: ft.Page, app) -> ft.DialogControl:
         label="Story Title",
         autofocus=True,
         on_submit=submit_new_story,
-    ) if page.platform.is_mobile() else ft.CupertinoTextField(   # Mobile
+    ) if page.platform.is_desktop() else ft.CupertinoTextField(   # Mobile
         dense=True,
         autofocus=True,
         on_submit=submit_new_story,
@@ -49,7 +49,7 @@ def new_story_dlg(page: ft.Page, app) -> ft.DialogControl:
         # Desktop actions
         shad.Button("Cancel", on_click=lambda: page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
         shad.Button("Create", on_click=submit_new_story, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM)
-    ] if page.platform.is_mobile() else [
+    ] if page.platform.is_desktop() else [
         # Mobile actions
         ft.CupertinoDialogAction("Cancel", on_click=lambda: page.pop_dialog(), text_style=ft.TextStyle(color=ft.Colors.ERROR)),
         ft.CupertinoDialogAction("Create", on_click=submit_new_story),
@@ -71,11 +71,10 @@ def new_story_dlg(page: ft.Page, app) -> ft.DialogControl:
             )
         ]),
         actions=actions,
-    ) if page.platform.is_mobile() else ft.CupertinoAlertDialog(   # Mobile
+    ) if page.platform.is_desktop() else ft.CupertinoAlertDialog(   # Mobile
         title="Create New Story",
         content=ft.Column([
             story_title_field,
-            
             template := ft.RadioGroup(
                 value="default",
                 content=ft.Column([
@@ -91,93 +90,29 @@ def new_story_dlg(page: ft.Page, app) -> ft.DialogControl:
     return dlg
 
 
-def open_story_dlg(page: ft.Page, app) -> ft.DialogControl:
+def open_story_dlg(page: ft.Page, app, set_show_open_dlg: callable, can_open: bool, set_can_open: callable, selected_story: ft.Ref) -> ft.DialogControl:
     ''' Opens a dialog to open an existing story '''
 
-    if page.route == "/tutorial":
-        return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
-
-    # Called when a new story text button is clicked
-    def change_selected_story(e):
-        ''' Changes our selected story variable '''
-
-        nonlocal selected_story
-        selected_story = e.control.value
-        open_button.disabled = False
-        open_button.style=ft.ButtonStyle(color=ft.Colors.PRIMARY, mouse_cursor="click")
-        open_button.update()
-        
-
-    cloud_stories = []
-    selected_story = None
-
-    # Returns a list of all story titles available to open
-    def get_stories_list() -> ft.Control:
-        ''' Returns a list of all story titles available to open '''
-        
-        ctrls = []
-
-        # Use something better than radio in future, but for now this works
-        for story in app.stories.values():
-            ctrls.append(shad.Radio(value=f"local:{story.id}", label=story.title))
-
-        ctrls.append(shad.Separator(ft.Margin.only(top=6, bottom=4), width=450))
-        ctrls.append(ft.Text("Cloud Stories", color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500))
-
-        ctrls.append(ft.Text("Connect to Google Drive to access your cloud stories.", visible=not app.is_cloud_authed()))
-        ctrls.append(ft.ProgressRing(width=24, height=24, stroke_width=3, visible=app.is_cloud_authed()))
-        
-        return ctrls
-
-    async def load_cloud_stories():
-        ''' Fills in the cloud section once the metadata has been read, so the dialog itself opens immediately '''
-        nonlocal cloud_stories
-        ctrls = []
-        try:
-            # Only reads each cloud story's metadata file, not the whole cloud
-            cloud_stories = await asyncio.to_thread(google_drive.list_cloud_stories)
-        except Exception as ex:
-            ctrls = [ft.Text(google_drive.describe_error(ex), color=ft.Colors.ERROR, size=12)]
-            try:
-                stories_list.items.extend(ctrls)
-                stories_list.update()
-            except Exception:
-                pass
-            return
-
-        if not cloud_stories:
-            ctrls = [ft.Text("No stories found in the cloud.", color=ft.Colors.OUTLINE, size=12)]
-        else:
-            ctrls = [
-                shad.Radio(
-                    value=f"cloud:{s['id']}", 
-                    label=s['title'],
-                ) for s in cloud_stories
-            ]
-        try:
-            stories_list.items.extend(ctrls)
-            for ctrl in stories_list.items:
-                if isinstance(ctrl, ft.ProgressRing):
-                    ctrl.visible = False
-            stories_list.update()
-        except Exception:
-            pass    # Dialog was closed before the cloud finished loading
-
+    # Close the dialogs. If we're opening the story, we don't reset the selected story reference.
+    def close_dialog(e=None):
+        selected_story.current = None
+        set_show_open_dlg(False)
+        set_can_open(False)
 
     # Called when the 'open' button is clicked in the bottom right of the dialog
-    async def open_selected_story(e=None):
+    async def open_story(e=None):
         ''' Changes the route to the selected story '''
 
-        if selected_story is None:
-            page.pop_dialog()
+        if selected_story.current is None:
+            close_dialog()
             return
 
-        source, _, story_id = selected_story.partition(":")
-        page.pop_dialog()
+        source, _, story_id = selected_story.current.partition(":")
 
+        # If cloud story
         if source == "cloud":
             if app.cloud_syncing:
-                page.show_dialog(shad.Toast("A cloud sync is already in progress.", variant=shad.ToastVariant.DESTRUCTIVE))
+                ft.context.page.show_dialog(shad.Toast("A cloud sync is already in progress.", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
             active = app.get_active_story()
             if active and os.path.basename(os.path.normpath(active.get_directory_path())) == story_id:
@@ -185,46 +120,170 @@ def open_story_dlg(page: ft.Page, app) -> ft.DialogControl:
                 return
             app.cloud_syncing = True
             try:
-                page.show_dialog(shad.Toast("Pulling changes from your google drive..."))
+                ft.context.page.show_dialog(shad.Toast("Pulling changes from your google drive..."))
                 await app.save_current_story()
                 story = await google_drive.import_story_cloud(app, story_id)
             except Exception as ex:
-                page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
+                ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
                 return
             finally:
                 app.cloud_syncing = False
-            page.show_dialog(shad.Toast("Pulled story from Google Drive"))
+            ft.context.page.show_dialog(shad.Toast("Pulled story from Google Drive"))
+
+        # If a local story, just save it and grab the story object
         else:
             await app.save_current_story()
             story = app.stories[story_id]
 
-        page.navigate(story.route)
+        # Close the dialog and navigate to the story route
+        close_dialog()
+        ft.context.page.navigate(story.route)
 
-    open_button = shad.Button("Open", on_click=open_selected_story, disabled=True, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM)
+    # Disable during tutorial
+    if page.route == "/tutorial":
+        return shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE)
 
-    stories_list = shad.RadioGroup(
-        label="Stories on this device",
-        items=get_stories_list(),
-        on_change=change_selected_story
-    )
-
-    if app.is_cloud_authed() == True:
-        page.run_task(load_cloud_stories)
-
-    # Our alert dialog that pops up when file -> open is clicked
-    dlg = shad.Dialog(
+    # The dialog for selecting a story to open
+    dlg = shad.Dialog(      # Desktop
         title="Select Story to open",
         description="Opening a story from the cloud will overwrite the local version if it exists.",
-        content=stories_list,
+        content=StoryList(app, set_can_open=set_can_open, selected_story=selected_story),
+        on_dismiss=close_dialog,
         actions=[
-            shad.Button("Cancel", on_click=lambda e: page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-            open_button,
+            shad.Button("Cancel", on_click=close_dialog, color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+            OpenActionButton(can_open=can_open, open_story=open_story)
+        ]
+    ) if page.platform.is_desktop() else ft.CupertinoAlertDialog(    # Mobile
+        title="Select Story to open",
+        content=StoryList(app, set_can_open=set_can_open, selected_story=selected_story),
+        on_dismiss=close_dialog,
+        actions=[
+            ft.CupertinoDialogAction(ft.Text("Cancel", color=ft.Colors.ERROR), on_click=close_dialog),
+            OpenActionButton(can_open=can_open, open_story=open_story)
         ]
     )
 
     return dlg
 
+# Story list component for opening stories
+@ft.component
+def StoryList(app, set_can_open: callable, selected_story: ft.Ref) -> ft.Control:
 
+    # Returns a list of all story titles available to open
+    def load_local_stories_list() -> list:
+        ''' Returns a list of all story titles available to open '''
+
+        # Load a radio of all our local stories
+        ctrls = []
+        for story in app.stories.values():
+            ctrls.append(shad.Radio(value=f"local:{story.id}", label=story.title))
+
+        # Separator and label for cloud stories. Always visible
+        ctrls.append(shad.Separator(ft.Margin.only(top=6, bottom=4), width=450))
+        ctrls.append(ft.Text("Cloud Stories", color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500))
+
+        # Text and loading control for if we are authenticated and are loading our cloud stories
+        ctrls.append(ft.Text("Connect to Google Drive to access your cloud stories.", visible=not loading_cloud))
+        ctrls.append(ft.ProgressRing(width=24, height=24, stroke_width=3, visible=loading_cloud))
+        
+        return ctrls
+
+    # Load the cloud stories onto the stories list
+    async def load_cloud_stories(_=None):
+
+        # Start with all_stories, which is only just the local ones at this point
+        ctrls = all_stories    
+
+        # Read the stories from the cloud
+        try:
+            cloud_stories = await asyncio.to_thread(google_drive.list_cloud_stories)    # Only reads each cloud story's metadata file, not the whole cloud
+
+        # Error loading cloud stories
+        except Exception as ex:
+            ctrls.append(ft.Text(google_drive.describe_error(ex), color=ft.Colors.ERROR, size=12))
+
+            # Add the error
+            try:
+                set_all_stories(ctrls)
+                set_loading_cloud(False)
+
+            # Catch state errors from closing dialog too early
+            except Exception:
+                pass
+            return
+
+        # If no stories found in cloud, just add the text stating such
+        if not cloud_stories:
+            ctrls.append(ft.Text("No stories found in the cloud.", color=ft.Colors.OUTLINE, size=12))
+
+        # Otherwise, create a ctrls list for the additional cloud stories
+        else:
+            ctrls.extend([
+                shad.Radio(
+                    value=f"cloud:{s['id']}", 
+                    label=s['title'],
+                ) for s in cloud_stories
+            ] if ft.context.page.platform.is_desktop() else [
+                ft.Radio(
+                    value=f"cloud:{s['id']}", 
+                    label=s['title'],
+                    adaptive=True
+                ) for s in cloud_stories
+            ])
+
+        # Add all the cloud stories to the list of all stories, and stop the loading
+        try:
+            set_all_stories(ctrls)
+            set_loading_cloud(False)
+
+        # Dialog closed before loading done
+        except Exception:
+            pass 
+
+    # Update the reference and button to open the selected story
+    def select_story(e: ft.Event[ft.RadioGroup]):
+        selected_story.current = e.control.value
+        set_can_open(True)
+
+    loading_cloud, set_loading_cloud = ft.use_state(True if app.is_cloud_authed() else False)
+    all_stories, set_all_stories = ft.use_state(load_local_stories_list())
+
+    # The list of stories to display in the dialog, both local and cloud
+    stories_list = shad.RadioGroup(     # Desktop
+        label="Stories on this device",
+        items=all_stories,
+        on_change=select_story,
+        value=selected_story.current
+    ) if ft.context.page.platform.is_desktop() else ft.RadioGroup(  # Mobile
+        content=ft.Column(all_stories, spacing=0),
+        on_change=select_story,
+        value=selected_story
+    )
+
+    # If we're authed, make sure to load the cloud stories as well
+    if app.is_cloud_authed() == True:
+        ft.on_mounted(load_cloud_stories)
+
+    return stories_list
+
+# Open Action button for opening a selected story
+@ft.component
+def OpenActionButton(can_open: bool, open_story: callable) -> ft.Control:
+    return shad.Button(     # Desktop
+        "Open", 
+        on_click=open_story,  # Flag to use the selected story ref and not reset it
+        disabled=not can_open, 
+        color=ft.Colors.PRIMARY, 
+        variant=shad.ButtonVariant.OUTLINE, 
+        size=shad.ButtonSize.SM,
+    ) if ft.context.page.platform.is_desktop() else ft.CupertinoButton(     # Mobile
+        "Open",
+        on_click=open_story, # Flag to use the selected story ref and not reset it
+        disabled=not can_open,
+    )
+
+
+# Dialog for renaming stories
 def rename_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
     if page.route == "/tutorial":
         return shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE)
@@ -248,43 +307,50 @@ def rename_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
             except Exception as ex:
                 page.show_dialog(shad.Dialog(f"Renamed locally, but failed to update cloud copy: {ex}", variant=shad.DialogVariant.ALERT))
 
-    title_tf = ft.TextField(
-        value=story.title,
-        autofocus=True, capitalization=ft.TextCapitalization.WORDS,
-        on_submit=rename_story,
-    )
-    title_tf = shad.Input(
+    # Title control for editing the current title
+    title_tf = shad.Input(      # Desktop
         value=story.title,
         autofocus=True,
         on_submit=rename_story,
+    ) if page.platform.is_desktop() else ft.CupertinoTextField(      # Mobile
+        value=story.title,
+        autofocus=True,
+        on_submit=rename_story,
+        capitalization=ft.TextCapitalization.WORDS,
     )
 
+    # Action buttons cancelling or confirming the rename
+    actions = [     # Desktop
+        shad.Button("Cancel", on_click=lambda: page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+        shad.Button("Rename", on_click=rename_story, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+    ] if page.platform.is_desktop() else [   # Mobile
+        ft.CupertinoDialogAction("Cancel", on_click=lambda: page.pop_dialog(), text_style=ft.TextStyle(color=ft.Colors.ERROR)),
+        ft.CupertinoDialogAction("Rename", on_click=rename_story),
+    ]
+
+    # Rename controls
     rename_controls = [title_tf]
-    if app.is_cloud_authed() == True:
+    if app.is_cloud_authed() == True:   # Add warning that renaming will rename it in the drive too
         rename_controls.append(ft.Text(
             "If this story is saved in your Google Drive, the cloud copy will be renamed too.",
             italic=True, size=12, color=ft.Colors.OUTLINE,
         ))
 
-    dlg = shad.Dialog(
-        
-        # Title of our dialog
+    # Dialog for renaming the story
+    dlg = shad.Dialog(      # Desktop
         title=f"Rename {story.title}", 
-            
-        # Main content is text box for user to input story title
         content=ft.Column(tight=True, width=320, controls=rename_controls),
-
-        # Our two action buttons at the bottom of the dialog
-        actions=[
-            shad.Button("Cancel", on_click=lambda: page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-            shad.Button("Rename", on_click=rename_story, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-        ],
+        actions=actions,
+    ) if page.platform.is_desktop() else ft.CupertinoAlertDialog(      # Mobile
+        title=f"Rename {story.title}",
+        content=ft.Column(tight=True, width=320, controls=rename_controls),
+        actions=actions
     )
     return dlg
 
 def delete_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
     if page.route == "/tutorial":
-        return page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+        return shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE)
 
     async def confirm_delete(e=ft.Event):
         try:
@@ -306,8 +372,6 @@ def delete_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
                 page.show_dialog(shad.Toast(f"{title} deleted successfully.", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
 
-            
-
             async def delete_cloud_copy():
                 try:
                     await asyncio.to_thread(google_drive.delete_story, story_id)
@@ -325,6 +389,10 @@ def delete_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
         label="Delete from cloud as well",
         value=app.is_cloud_authed() == True,
         visible=app.is_cloud_authed() == True,
+    ) if page.platform.is_desktop() else ft.CupertinoSwitch(
+        label="Delete from cloud as well",
+        value=app.is_cloud_authed() == True,
+        visible=app.is_cloud_authed() == True,
     )
 
     dlg = shad.Dialog(
@@ -333,7 +401,21 @@ def delete_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
         content=delete_from_cloud_switch,
         actions=[
             shad.Button("Cancel", on_click=lambda: page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-            shad.Button(f"Delete '{story.title}'", on_click=confirm_delete, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
+            shad.Button("Delete", on_click=confirm_delete, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
+        ],
+    ) if page.platform.is_desktop() else ft.CupertinoAlertDialog(
+        title=f"Delete {story.title}?",
+        content=delete_from_cloud_switch,
+        actions=[
+            ft.CupertinoDialogAction(
+                ft.Text("Cancel", color=ft.Colors.ERROR),
+                on_click=lambda _: page.pop_dialog(),
+            ),
+            ft.CupertinoDialogAction(
+                "Delete",
+                on_click=confirm_delete,
+                destructive=True
+            ),
         ],
     )
 

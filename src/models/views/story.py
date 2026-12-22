@@ -842,7 +842,7 @@ def StoryView(story: Story) -> ft.View:
         disabled=app.cloud_syncing,
         padding=0,
         spacing=0,
-        drawer=TreeViewDrawer(story) if not ft.context.page.platform.is_mobile() else None,   # Drawer on mobile (flipped for testing)
+        drawer=TreeViewDrawer(story) if ft.context.page.platform.is_desktop() else None,   # Drawer on mobile (flipped for testing)
         controls=[
             MenuBar(),
             ft.Container(
@@ -853,7 +853,7 @@ def StoryView(story: Story) -> ft.View:
                     Workspace(story),
                 ], spacing=0, expand=True)
             ),
-        ] if ft.context.page.platform.is_mobile() else [ # Flipped for testing
+        ] if ft.context.page.platform.is_desktop() else [ # Flipped for testing
             ft.SafeArea(
                 expand=True,
                 content=ft.Column(

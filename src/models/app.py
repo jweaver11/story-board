@@ -112,7 +112,7 @@ class App:
                 await story.rename_folder(old_dir, new_dir)
                 
             except OSError as ex:
-                ft.context.page.show_dialog(shad.Toast(f"Could not rename story folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
+                ft.context.page.show_dialog(shad.Toast(f"Story with new title already exists!", variant=shad.ToastVariant.DESTRUCTIVE))
                 story.title = old_title  # Revert the title on failure
                 return False
 
