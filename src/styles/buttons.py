@@ -6,6 +6,8 @@ class PopupMenuButton(ft.PopupMenuButton):
         super().__init__(*args, **kwargs)
         self.menu_padding = 4
         self.menu_position = ft.PopupMenuPosition.OVER
+        self.padding = 0
+        self.bgcolor = ft.Colors.SURFACE
         self.popup_animation_style = ft.AnimationStyle(
             ft.Duration(milliseconds=200),
             ft.Duration(milliseconds=200),
@@ -16,6 +18,4 @@ class PopupMenuButton(ft.PopupMenuButton):
 class PopupMenuItem(ft.PopupMenuItem):
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
-        self.height = 24
-        self.padding = ft.Padding.symmetric(vertical=2, horizontal=4)
-        self.mouse_cursor = ft.MouseCursor.CLICK
+        self.height = 36

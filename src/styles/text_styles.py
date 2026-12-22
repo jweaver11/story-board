@@ -33,6 +33,25 @@ def context_menu_text(value: str="") -> ft.Row:
                     weight=ft.FontWeight.W_500,
                 )
             )
-        ],
-        
+        ]
     )
+
+def popup_menu_text(value: str="") -> ft.PopupMenuItem:
+    return ft.PopupMenuItem(
+        padding=0,
+        disabled=True,
+        height=20,
+        content=ft.Row(
+            alignment=ft.MainAxisAlignment.CENTER,
+            controls=[
+                ft.Text(
+                    value,
+                    style=ft.TextStyle(
+                        color=ft.Colors.ON_SURFACE_VARIANT,
+                        weight=ft.FontWeight.W_500,
+                    )
+                )
+            ]
+        )
+    )
+    

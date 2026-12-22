@@ -4,7 +4,7 @@ from styles.colors import dark_gradient
 import flet_shadcn_ui as shad
 from contexts.contexts import AppContext, SettingsContext
 from utils.check_unique import check_story_unique
-
+from view_components.mobile.menu_bar import MobileMenuBar
 
 
 # Called when creating our home view (No stories exist or none active)
@@ -78,33 +78,60 @@ def HomeView() -> ft.View:
         # Open our dialog in the overlay
         ft.context.page.show_dialog(dlg)
 
+    new_story_button = ft.FloatingActionButton(
+        "Create New Story",
+        ft.Icons.ADD_OUTLINED,
+        on_click=handle_create_story,
+        bgcolor=ft.Colors.SURFACE,
+        #scale=1.5,
+        mouse_cursor=ft.MouseCursor.CLICK,
+        shape=ft.RoundedRectangleBorder(radius=10),  
+    )
 
+    open_story_button = ft.FloatingActionButton(
+        "Open Story",
+        ft.Icons.FOLDER_OPEN_OUTLINED,
+        #on_click=handle_open_story,
+        bgcolor=ft.Colors.SURFACE,
+        #scale=1.5,
+        mouse_cursor=ft.MouseCursor.CLICK,
+        shape=ft.RoundedRectangleBorder(radius=10),  
+    )
+
+    background_container = ft.Container(
+        expand=True,
+        alignment=ft.Alignment.CENTER,
+        gradient=dark_gradient,
+        content=ft.Column([
+            new_story_button,
+            open_story_button
+        ], expand=True, horizontal_alignment=ft.CrossAxisAlignment.CENTER, alignment=ft.MainAxisAlignment.CENTER)
+    )
+
+    
 
     return ft.View(
         route=ft.use_view_path(),
         disabled=app.cloud_syncing,
-        controls=[
-            MenuBar(),
-            
-
-            # Row of workspaces rail to the left (None selected)
-            ft.Container(
-                expand=True,
-                alignment=ft.Alignment.CENTER,
-                gradient=dark_gradient,
-                content=ft.FloatingActionButton(
-                    "Create New Story",
-                    ft.Icons.ADD_OUTLINED,
-                    on_click=handle_create_story,
-                    bgcolor=ft.Colors.SURFACE,
-                    
-                    scale=1.5,
-                    mouse_cursor=ft.MouseCursor.CLICK,
-                    shape=ft.RoundedRectangleBorder(radius=10),  
-                ),
-            ),
-        ],
         spacing=0,                                             # No spacing between menubar and rest of page
         padding=ft.Padding.all(0), 
-        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH
+        #bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
+        expand=True,
+        #floating_action_button_location=ft.FloatingActionButtonLocation.,
+        controls=[
+            MenuBar(),
+            background_container,
+        ] if ft.context.page.platform.is_mobile() else [
+            ft.SafeArea(
+                expand=True,
+                content=ft.Column(
+                    expand=True,
+                    spacing=0,
+                    controls=[
+                        background_container,
+                        MobileMenuBar()
+                    ]
+                ),
+            )
+        ],
     )
