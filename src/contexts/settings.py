@@ -160,6 +160,9 @@ def SettingsTitle(dlg_category: str, set_show: callable):
     elif dlg_category == 4:
         settings_title.value = "Cloud"
         settings_description.value = "Manage your cloud connection to Google Drive"
+    elif dlg_category == 5:
+        settings_title.value = "Upcoming Features"
+        settings_description.value = "See what features are coming to StoryBoard in the near future"
     else:
         settings_title.value = "Appearance"
         settings_description.value = "Settings to change the interface visibility and comfort"
@@ -184,20 +187,22 @@ def SettingsTitle(dlg_category: str, set_show: callable):
 def SettingsBody(app, settings: Settings, set_show: callable, story: Story=None):
 
 
-    sections = ("Appearance", "Widgets", "Templates", "Resources", "Cloud")
+    sections = ("Appearance", "Widgets", "Templates", "Resources", "Cloud", "Upcoming Features")
     section_icons = (
         ft.Icons.COLOR_LENS_OUTLINED,
         ft.Icons.NOW_WIDGETS_OUTLINED,
         ft.Icons.FILE_PRESENT_OUTLINED,
         ft.Icons.INFO_OUTLINED,
-        ft.Icons.CLOUD_OUTLINED
+        ft.Icons.CLOUD_OUTLINED,
+        ft.Icons.UPCOMING_OUTLINED
     )
     selected_section_icons = (
         ft.Icons.COLOR_LENS_ROUNDED,
         ft.Icons.NOW_WIDGETS_ROUNDED,
         ft.Icons.FILE_PRESENT_ROUNDED,
         ft.Icons.INFO_ROUNDED,
-        ft.Icons.CLOUD_ROUNDED
+        ft.Icons.CLOUD_ROUNDED,
+        ft.Icons.UPCOMING_ROUNDED
     )
     
     nav_rail = ft.Container(
@@ -254,8 +259,7 @@ def settings_dlg(app, settings: Settings, set_show: callable, story: Story=None)
     return ft.AlertDialog(
         disabled=app.cloud_syncing,
         
-        #title=SettingsTitle(settings.dlg_category, set_show),
-        title=ft.Text(" ", size=1, height=0),
+        title=ft.Text(" ", size=1, height=0),   # Invisible title, but required to be present so dialog is not blank while component renders
         content=SettingsBody(app, settings, set_show, story),
         
         #bgcolor=ft.Colors.SURFACE_CONTAINER,
@@ -1146,9 +1150,49 @@ def CloudView(app, settings: Settings, story: Story=None):
         ], alignment=ft.MainAxisAlignment.START, expand=True, spacing=0, scroll=ft.ScrollMode.AUTO)
     )
 
+md = '''
+# More Widgets! 
+- Many widgets are planned with an emphasis on drawing support and comic capabilities\n
+ 
+# Mobile App
+- StoryBoard will be coming to Android and IOS app stores for mobile
+
+# More Settings
+- More settings and customization options
+- Ability to create a StoryBoard account to match you settings, preferences, and template widgets between your devices
+
+# Automatic Google Drive Sync
+- The ability for StoryBoard to recognize your most recent changes between devices, and push and pull them automatically for you
+
+# Better styling
+- A more modern and uniform look is coming
+
+# Better performance
+- Mainly on desktop, but there are several inefficiencies in the app made out of convenience, that will be updated soon
+'''
+
+@ft.component
+def UpcomingFeaturesView(app, settings: Settings, story: Story=None):
+
+    
+    return ft.Container(
+        expand=True,
+        padding=ft.Padding.only(left=20, right=20, top=20),
+        content=ft.Column([
+            ft.Markdown(
+                value=md,
+                md_style_sheet=ft.MarkdownStyleSheet(
+                    h1_padding=ft.Padding.only(top=26),
+                    h1_text_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE),
+                    list_bullet_text_style=ft.TextStyle(weight=ft.FontWeight.W_500, color=ft.Colors.ON_SURFACE_VARIANT),
+                )
+            )
+        ], alignment=ft.MainAxisAlignment.START, expand=True, spacing=0, scroll=ft.ScrollMode.AUTO)
+    )
+
 
 # Grab a view based on the category
-SETTINGS_VIEWS = (AppearanceView, WidgetView, TemplateView, ResourcesView, CloudView)
+SETTINGS_VIEWS = (AppearanceView, WidgetView, TemplateView, ResourcesView, CloudView, UpcomingFeaturesView)
 
 
 # Standard styling for most text fields we use

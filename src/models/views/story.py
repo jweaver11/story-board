@@ -275,6 +275,10 @@ class Story:
     async def hide_widget(self, e: ft.Event[ft.Control]):
         ''' Hides this widget from the workspace but keeps it in the story and rail '''
 
+        # Mobile should never be able to be called, but if it is just return early, since it needs no logic
+        if self.app.is_mobile:
+            return
+
         widget_id = e.control.data
         if not widget_id:
             print("Error: No widget ID found in event control data")
