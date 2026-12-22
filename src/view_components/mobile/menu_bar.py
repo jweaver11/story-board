@@ -1,7 +1,7 @@
 import flet as ft
 from models.views.story import Story
 from contexts.contexts import AppContext, SettingsContext
-from view_components.cloud_button import CloudButton
+from view_components.desktop.cloud_button import CloudButton
 import flet_shadcn_ui as shad
 from contexts.settings import settings_dlg
 

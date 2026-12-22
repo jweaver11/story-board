@@ -7,7 +7,7 @@ from contexts.contexts import AppContext, SettingsContext, StoryContext
 from models.views.story import Story
 from styles.text_fields import TextField
 from flet_color_pickers import ColorPicker
-from view_components.cloud_button import CloudButton
+from view_components.desktop.cloud_button import CloudButton
 import math
 import flet.canvas as cv
 import os
