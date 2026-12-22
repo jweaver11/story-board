@@ -329,8 +329,6 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         resizable=False,
     )
 
-
-
     show_notes, set_show_notes = ft.use_state(False)
 
     notes_popover = shad.Popover(
@@ -338,6 +336,8 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         notes_text,
         open=show_notes,
         on_dismiss=toggle_notes,
+        width=0,
+        margin=ft.Margin(left=6),
     )
 
     sub_folder_controls = ft.use_memo(
@@ -354,7 +354,8 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT)),
         items=menu_items(),
         open_on_tap=True,
-        opacity=1 if show_cm else 0
+        opacity=1 if show_cm else 0,
+        
     )
 
     # The expansiontile that will hold everything
@@ -367,18 +368,19 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
                     on_click=lambda: folder.__setattr__('expanded', not folder.expanded),
                     content=ft.Row(
                         [
-                            ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color),  # icon
+                            ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, margin=ft.Margin(right=6)),  # icon
                             ft.Text(value=folder.name, weight=ft.FontWeight.BOLD, text_align="left", expand=True, overflow=ft.TextOverflow.ELLIPSIS),
                             notes_popover, # Shows the popover for the textarea for the notes
                             context_menu,
                         ], 
-                        expand=True, spacing=6, 
+                        expand=True, spacing=0, 
                         tooltip=Tooltip(message=folder.notes)
                     ),
                 ),
                 items=menu_items(),
             )
         ),
+        #show_trailing_icon=False,
         dense=True, min_tile_height=0,
         collapsed_shape=ft.RoundedRectangleBorder(radius=4),
         visual_density=ft.VisualDensity.COMPACT,

@@ -163,6 +163,9 @@ def SettingsTitle(dlg_category: str, set_show: callable):
     elif dlg_category == 5:
         settings_title.value = "Upcoming Features"
         settings_description.value = "See what features are coming to StoryBoard in the near future"
+    elif dlg_category == 6:
+        settings_title.value = "Change Log"
+        settings_description.value = "View the update history of StoryBoard"
     else:
         settings_title.value = "Appearance"
         settings_description.value = "Settings to change the interface visibility and comfort"
@@ -187,14 +190,15 @@ def SettingsTitle(dlg_category: str, set_show: callable):
 def SettingsBody(app, settings: Settings, set_show: callable, story: Story=None):
 
 
-    sections = ("Appearance", "Widgets", "Templates", "Resources", "Cloud", "Upcoming Features")
+    sections = ("Appearance", "Widgets", "Templates", "Resources", "Cloud", "Upcoming Features", "Update Log")
     section_icons = (
         ft.Icons.COLOR_LENS_OUTLINED,
         ft.Icons.NOW_WIDGETS_OUTLINED,
         ft.Icons.FILE_PRESENT_OUTLINED,
         ft.Icons.INFO_OUTLINED,
         ft.Icons.CLOUD_OUTLINED,
-        ft.Icons.UPCOMING_OUTLINED
+        ft.Icons.UPCOMING_OUTLINED,
+        ft.Icons.HISTORY_OUTLINED
     )
     selected_section_icons = (
         ft.Icons.COLOR_LENS_ROUNDED,
@@ -202,7 +206,8 @@ def SettingsBody(app, settings: Settings, set_show: callable, story: Story=None)
         ft.Icons.FILE_PRESENT_ROUNDED,
         ft.Icons.INFO_ROUNDED,
         ft.Icons.CLOUD_ROUNDED,
-        ft.Icons.UPCOMING_ROUNDED
+        ft.Icons.UPCOMING_ROUNDED,
+        ft.Icons.HISTORY_ROUNDED
     )
     
     nav_rail = ft.Container(
@@ -848,7 +853,7 @@ def TemplateView(app, settings: Settings, story=None):
                 ft.NavigationRailDestination(
                     icon=ft.Icon(all_icons[icons[i]], color=ft.Colors.ON_SURFACE),
                     selected_icon=ft.Icon(all_icons[icons[i]], color=ft.Colors.PRIMARY),
-                    label=tag.title(), padding=ft.Padding.only(top=20),
+                    label=tag.replace('_', ' ').title(), padding=ft.Padding.only(top=20),
                 )
                 for i, tag in enumerate(types)
             ],
@@ -1150,7 +1155,12 @@ def CloudView(app, settings: Settings, story: Story=None):
         ], alignment=ft.MainAxisAlignment.START, expand=True, spacing=0, scroll=ft.ScrollMode.AUTO)
     )
 
-md = '''
+
+
+@ft.component
+def UpcomingFeaturesView(app, settings: Settings, story: Story=None):
+
+    md = '''
 # More Widgets! 
 - Many widgets are planned with an emphasis on drawing support and comic capabilities\n
  
@@ -1171,13 +1181,9 @@ md = '''
 - Mainly on desktop, but there are several inefficiencies in the app made out of convenience, that will be updated soon
 '''
 
-@ft.component
-def UpcomingFeaturesView(app, settings: Settings, story: Story=None):
-
-    
     return ft.Container(
         expand=True,
-        padding=ft.Padding.only(left=20, right=20, top=20),
+        padding=ft.Padding.only(left=20, right=20),
         content=ft.Column([
             ft.Markdown(
                 value=md,
@@ -1190,9 +1196,33 @@ def UpcomingFeaturesView(app, settings: Settings, story: Story=None):
         ], alignment=ft.MainAxisAlignment.START, expand=True, spacing=0, scroll=ft.ScrollMode.AUTO)
     )
 
+@ft.component
+def ChangeLogView(app, settings: Settings, story: Story=None):
+
+    md = '''
+# Version 0.2.0
+- Initial alpha release of StoryBoard
+'''
+    # Version 1.0.0
+    # - Initial Release for Mobile
+
+    return ft.Container(
+        expand=True,
+        padding=ft.Padding.only(left=20, right=20, top=20),
+        content=ft.Column([
+            ft.Markdown(
+                value=md,
+                md_style_sheet=ft.MarkdownStyleSheet(
+                    h1_text_style=ft.TextStyle(weight=ft.FontWeight.BOLD, color=ft.Colors.ON_SURFACE),
+                    list_bullet_text_style=ft.TextStyle(weight=ft.FontWeight.W_500, color=ft.Colors.ON_SURFACE_VARIANT),
+                )
+            )
+        ], alignment=ft.MainAxisAlignment.START, expand=True, spacing=0, scroll=ft.ScrollMode.AUTO)
+    )
+
 
 # Grab a view based on the category
-SETTINGS_VIEWS = (AppearanceView, WidgetView, TemplateView, ResourcesView, CloudView, UpcomingFeaturesView)
+SETTINGS_VIEWS = (AppearanceView, WidgetView, TemplateView, ResourcesView, CloudView, UpcomingFeaturesView, ChangeLogView)
 
 
 # Standard styling for most text fields we use
