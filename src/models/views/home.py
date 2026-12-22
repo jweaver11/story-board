@@ -78,26 +78,27 @@ def HomeView() -> ft.View:
         # Open our dialog in the overlay
         ft.context.page.show_dialog(dlg)
 
+    # New story button
     new_story_button = ft.FloatingActionButton(
         "Create New Story",
         ft.Icons.ADD_OUTLINED,
         on_click=handle_create_story,
         bgcolor=ft.Colors.SURFACE,
-        #scale=1.5,
         mouse_cursor=ft.MouseCursor.CLICK,
         shape=ft.RoundedRectangleBorder(radius=10),  
     )
 
+    # Open story button
     open_story_button = ft.FloatingActionButton(
         "Open Story",
         ft.Icons.FOLDER_OPEN_OUTLINED,
         #on_click=handle_open_story,
         bgcolor=ft.Colors.SURFACE,
-        #scale=1.5,
         mouse_cursor=ft.MouseCursor.CLICK,
         shape=ft.RoundedRectangleBorder(radius=10),  
     )
 
+    # Container to hold the gradient background and buttons
     background_container = ft.Container(
         expand=True,
         alignment=ft.Alignment.CENTER,
@@ -109,20 +110,18 @@ def HomeView() -> ft.View:
     )
 
     
-
+    # Return the view
     return ft.View(
         route=ft.use_view_path(),
         disabled=app.cloud_syncing,
         spacing=0,                                             # No spacing between menubar and rest of page
         padding=ft.Padding.all(0), 
-        #bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
         expand=True,
-        #floating_action_button_location=ft.FloatingActionButtonLocation.,
-        controls=[
+        controls=[      # Desktop view controls
             MenuBar(),
             background_container,
-        ] if ft.context.page.platform.is_mobile() else [
-            ft.SafeArea(
+        ] if not ft.context.page.platform.is_mobile() else [    # Mobile view controls
+            ft.SafeArea(   
                 expand=True,
                 content=ft.Column(
                     expand=True,

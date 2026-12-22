@@ -1,7 +1,7 @@
 import flet as ft
 from models.views.story import Story
 from contexts.contexts import AppContext, SettingsContext
-from view_components.desktop.cloud_button import CloudButton
+from view_components.mobile.mobile_cloud_button import MobileCloudButton
 import flet_shadcn_ui as shad
 from contexts.settings import settings_dlg
 from styles.buttons import PopupMenuButton, PopupMenuItem
@@ -10,6 +10,38 @@ from styles.text_styles import popup_menu_text
 
 @ft.component
 def NewItemButton(story: Story=None):
+
+    def show_new_item_dlg(e: ft.Event[ft.Control]):
+
+        async def submit_item(e=None):
+            ft.context.page.pop_dialog()
+            # Grab our title from the textfield
+            title = new_item_tf.value or ""
+    
+            # Protect against empty titles. They break things
+            if title is None or title.strip() == "":
+                return
+
+            if new_item_type == "folder":
+                await story.create_folder(name=title, color=settings.default_folder_color)
+            else:
+                kwargs = settings.widgets.get(new_item_type, {})
+                await story.create_widget(title, new_item_type, **kwargs)
+
+        new_item_type: str = e.control.data
+        new_item_tf = ft.CupertinoTextField(autofocus=True, on_submit=submit_item, autocorrect=False)
+        print("New widget type:", new_item_type)
+
+        ft.context.page.show_dialog(
+            ft.CupertinoAlertDialog(
+                title=ft.Text(f"Name your {new_item_type.replace('_', ' ').title()}"),
+                content=new_item_tf,
+                actions=[
+                    ft.CupertinoDialogAction("Cancel", on_click=ft.context.page.pop_dialog, text_style=ft.TextStyle(color=ft.Colors.ERROR)),
+                    ft.CupertinoDialogAction("Create", on_click=submit_item)
+                ]
+            )
+        )
 
     settings = ft.use_context(SettingsContext)
 
@@ -25,14 +57,14 @@ def NewItemButton(story: Story=None):
                 icon=ft.Icon(ft.Icons.FOLDER_OUTLINED, ft.Colors.PRIMARY, size=20),
                 content="Folder",
                 data="folder", 
-                #on_click=new_item_clicked,
+                on_click=show_new_item_dlg,
             )
         ] + [   # All our non-template widgets
             PopupMenuItem(
                 icon=ft.Icon(all_icons.get(widget_data.get('icon', 'error'), 'error'), ft.Colors.PRIMARY, size=20),
                 content=str(widget_name).replace('_', ' ').title(),
                 data=widget_name, 
-                #on_click=new_item_clicked,
+                on_click=show_new_item_dlg,
             )
             for widget_name, widget_data in settings.widgets.items() if not widget_data.get('sections')
         ] + [
@@ -43,7 +75,7 @@ def NewItemButton(story: Story=None):
                 icon=ft.Icon(all_icons.get(widget_data.get('icon', 'error'), 'error'), ft.Colors.PRIMARY, size=20),
                 content=str(widget_name).replace('_', ' ').title(),
                 data=widget_name, 
-                #on_click=new_item_clicked,
+                on_click=show_new_item_dlg,
             )
             for widget_name, widget_data in settings.widgets.items() if widget_data.get('sections')
         ] + [   # Coming Soon section
@@ -52,20 +84,20 @@ def NewItemButton(story: Story=None):
             PopupMenuItem(
                 content="Canvas",
                 icon=ft.Icon(all_icons.get('canvas', 'error'), ft.Colors.PRIMARY, size=20),
-               # data="canvas", on_click=new_item_clicked, close_on_click=True,
+                data="canvas", on_click=show_new_item_dlg,
                 tooltip="Create a new Canvas for sketching, drawing, or visual note taking",
                 disabled=True, 
             ),
             PopupMenuItem(
                 content="Canvas Board",
                 icon=ft.Icon(all_icons.get('canvas_board', 'error'), ft.Colors.PRIMARY, size=20), 
-                #data="canvas_board", on_click=new_item_clicked, close_on_click=True,
+                data="canvas_board", on_click=show_new_item_dlg,
                 tooltip="Create a new Canvas Board to organize your panels and plan your story visually",
                 disabled=True,
             ),
             PopupMenuItem(
                 icon=ft.Icon(all_icons.get('comic_preview', 'error'), ft.Colors.PRIMARY, size=20), content="Comic Preview", 
-                #data="comic_preview", on_click=new_item_clicked, close_on_click=True,
+                data="comic_preview", on_click=show_new_item_dlg,
                 tooltip="Preview the panels in your story as a comic strip",
                 disabled=True, 
             ),
@@ -167,8 +199,7 @@ def MobileMenuBar(story: Story=None):
             file_options,
             items_button,
             NewItemButton(story),
-            #ft.IconButton(ft.Icons.CLOUD_OUTLINED, ft.Colors.ON_SURFACE),
-            CloudButton(app, icon_color=ft.Colors.ON_SURFACE),
+            MobileCloudButton(app),
             settings_button
         ]
     )

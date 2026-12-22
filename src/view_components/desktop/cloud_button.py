@@ -7,7 +7,7 @@ from styles.tooltip import Tooltip
 
 # Our cloud button for showing google drive connection status
 @ft.component
-def CloudButton(app, icon_color=None):
+def CloudButton(app):
     async def handle_connect_cloud(e=None):
         ''' Opens the browser so the user can connect their Google account '''
 
@@ -84,15 +84,13 @@ def CloudButton(app, icon_color=None):
             )
         )
 
-    #is_authing, set_is_authing = ft.use_state(False)
-
     # Cloud controls
     cloud_loading = ft.ProgressBar(width=24, bar_height=2, visible=app.cloud_syncing)  # Progress bar to indicate cloud operations (e.g., push/pull)
 
     # Cloud menu button for Google Drive actions on the menu bar
     cloud_button: ft.PopupMenuButton = ft.PopupMenuButton( 
         icon=ft.Icons.CLOUD_DONE_OUTLINED if app.cloud_authed == True else ft.Icons.CLOUD_OUTLINED,
-        icon_color=ft.Colors.PRIMARY if not icon_color else icon_color,
+        icon_color=ft.Colors.PRIMARY,
         tooltip=Tooltip("Google Drive options"),
         style=ft.ButtonStyle(
             mouse_cursor=ft.MouseCursor.CLICK, 

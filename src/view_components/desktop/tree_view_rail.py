@@ -104,7 +104,6 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
             return
         
         tag = new_item_tf.data
-        
             
         if tag == "folder":
             await story.create_folder(name=title, color=settings.default_folder_color)

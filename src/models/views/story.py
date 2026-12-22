@@ -189,6 +189,9 @@ class Story:
             # Clean up names for folders created through the UI.
             name = name.rstrip()
             name = sanitize(name)
+            if not name:
+                ft.context.page.show_dialog(shad.Toast("Folder name cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
+                return
             folder_path = os.path.join(path, name)
 
             if folder_path in self.folders:
@@ -242,6 +245,15 @@ class Story:
         if not widget_id:
             print("Error: No widget ID found in event control data")
             return
+
+        # Mobile, just set the visible mobile widget and return early, so we don't effect desktop settings
+        if not self.app.is_mobile:
+            self.visible_mobile_widget = widget_id
+            print(f"Visible mobile widget set to {self.visible_mobile_widget}")
+            #TODO: Google doc??
+            return
+
+        print("Mobile check wrong")
 
         # Already showing, focus the tab and return early
         if widget_id in self.visible_widgets:
@@ -645,14 +657,13 @@ class Story:
             directory_path=directory_path, 
             tag=tag,
             **kwargs
-            #color=color,
         )
 
         if not widget:
             return None
 
         # For google doc, make sure creates in cloud before proceeding. 
-        if widget and widget.tag == 'google_doc':
+        if widget.tag == 'google_doc':
             
             success, error = await self.run_google_doc_cloud_action(widget, 'create')
 
@@ -674,6 +685,13 @@ class Story:
         if await widget.save_file():
             self.widgets[widget.id] = widget       
             if update:
+
+                # Mobile
+                if not self.app.is_mobile:
+                    await self.show_widget(widget_id=widget.id)
+                    return widget
+
+                # Desktop
                 self.visible_widgets = [*self.visible_widgets, widget.id]
                 self.workspace_selected_index = len(self.visible_widgets) - 1
             return widget
