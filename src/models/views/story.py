@@ -247,7 +247,7 @@ class Story:
             return
 
         # Mobile, just set the visible mobile widget and return early, so we don't effect desktop settings
-        if not self.app.is_mobile:
+        if self.app.is_mobile:
             self.visible_mobile_widget = widget_id
             #TODO: Google doc??
             return
@@ -684,7 +684,7 @@ class Story:
             if update:
 
                 # Mobile
-                if not self.app.is_mobile:
+                if self.app.is_mobile:
                     await self.show_widget(widget_id=widget.id)
                     return widget
 
