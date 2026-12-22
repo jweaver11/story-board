@@ -21,12 +21,6 @@ from contexts.contexts import AppContext, SettingsContext
 from utils.delete_file import delete_file
 from utils.check_unique import get_filename
 from utils.sanitize import sanitize
-import webbrowser
-from utils import google_drive
-from google.auth.exceptions import RefreshError, TransportError
-from googleapiclient.errors import HttpError
-import webbrowser
-import httplib2
 
 # Folders that sit inside the story
 @ft.observable
@@ -44,7 +38,7 @@ class Folder:
 class Story:   
  
     title: str
-    app: any    # Reference to the app, since we need that context but its broken in some areas
+    app: any = None    # Reference to the app, since we need that context but its broken in some areas
     tag: str = "story"
     id: str = field(default_factory=lambda: str(uuid.uuid4()))  
     route: str = None
@@ -727,94 +721,15 @@ class Story:
 
     async def run_google_doc_cloud_action(self, widget, action: str, title: str="Invalid Name", new_directory: str="") -> (bool | str):
         ''' Runs a cloud action for this Google Doc widget, returning a bool of the cloud actions success '''
+        from models.widgets.google_doc import GoogleDoc
 
-        match action:
-            case 'create':
-                if not self.app.is_cloud_authed():
-                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to create {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
-                    return (False, "Not authenticated")
-                # Run the cloud action for creating
-                ft.context.page.show_dialog(shad.Dialog(f"Creating Google Doc {widget.title} in the cloud...", modal=True, variant=shad.DialogVariant.ALERT))
-                # Docs share the widget's safe name, so the Drive name matches "<title>" next to "Google doc <title>.json"
-                safe_title = sanitize(widget.title)
-                try:
-                    document = await asyncio.to_thread(
-                        google_drive.create_doc,
-                        self.get_directory_path(),
-                        safe_title,
-                        widget.directory_path,
-                    )
-                except (OSError, ValueError, google_drive.SecureStorageError,
-                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
-                    ft.context.page.pop_dialog()  # Close the creating dialog if there was an error
-                    return (False, google_drive.describe_error(error))
-                link = document.get('webViewLink') or f"https://drive.google.com/file/d/{document['id']}/view"
-                widget.__setattr__('title', safe_title)
-                widget.__setattr__('drive_file_id', document['id'])
-                widget.__setattr__('link', link)
-                widget.__setattr__('web_link', link)
-                await widget.save_file()    # Makes sure we save with updated web link
-                ft.context.page.pop_dialog()  # Close the creating dialog if successful
-                ft.context.page.show_dialog(shad.Toast(f"Google Doc {title} created successfully in the cloud."))
-                return (True, "")
-            case 'rename':
-                if not self.app.is_cloud_authed():
-                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to rename {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
-                    return (False, "Not authenticated")
-                ft.context.page.show_dialog(shad.Dialog(f"Renaming {widget.title} in Google Drive...", modal=True, variant=shad.DialogVariant.ALERT))
-                try:
-                    await asyncio.to_thread(
-                        google_drive.rename_doc,
-                        widget.drive_file_id,
-                        title,
-                    )
-                except (OSError, ValueError, google_drive.SecureStorageError,
-                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
-                    ft.context.page.pop_dialog()  # Close the renaming dialog if there was an error
-                    return (False, google_drive.describe_error(error))
-                ft.context.page.pop_dialog()  # Close the renaming dialog if successful
-                return (True, "")
-            case 'delete':
-                # make sure we're connected to google
-                if not self.app.is_cloud_authed():
-                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to delete {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
-                    return (False, "Not authenticated to Google Drive")
-                ft.context.page.show_dialog(shad.Dialog(f"Deleting {widget.title} from Google Drive...", modal=True, variant=shad.DialogVariant.ALERT))
-                try:
-                    await asyncio.to_thread(
-                        google_drive.delete_doc,
-                        widget.drive_file_id,
-                    )
-                except (OSError, ValueError, google_drive.SecureStorageError,
-                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
-                    ft.context.page.pop_dialog()  # Close the deleting dialog if successful
-                    return (False, google_drive.describe_error(error))
-                ft.context.page.pop_dialog()  # Close the deleting dialog if successful
-                return (True, "")
-            case 'show':
-                ft.context.page.show_dialog(shad.Toast(f"Opening {widget.title} in your browser..."))
-                return (webbrowser.open(widget.web_link), "")
-            case 'move':
-                # Check we are connected and can move cloud first, then do it locally
-                if not self.app.is_cloud_authed():
-                    ft.context.page.show_dialog(shad.Toast(f"Connect to Google Drive to move {widget.title}", variant=shad.ToastVariant.DESTRUCTIVE))
-                    return (False, "Not authenticated to Google Drive")
-                ft.context.page.show_dialog(shad.Dialog(f"Moving {widget.title} in cloud...", modal=True, variant=shad.DialogVariant.ALERT))
-                try:
-                    await asyncio.to_thread(
-                        google_drive.move_doc,
-                        self.get_directory_path(),
-                        widget.drive_file_id,
-                        new_directory,
-                    )
-                except (OSError, ValueError, google_drive.SecureStorageError,
-                        RefreshError, TransportError, HttpError, httplib2.HttpLib2Error) as error:
-                    ft.context.page.pop_dialog()  # Close the moving dialog if there was an error
-                    return (False, google_drive.describe_error(error))
-                ft.context.page.pop_dialog()  # Close the moving dialog if successful
-                return (True, "")
-            case _:
-                return (False, "Invalid action")
+        return await GoogleDoc.run_cloud_action(
+            widget,
+            action,
+            title=title,
+            new_directory=new_directory,
+            story=self,
+        )
         
 
 @ft.component

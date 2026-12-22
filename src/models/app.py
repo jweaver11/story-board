@@ -56,10 +56,11 @@ class App:
         ''' Returns the currently active story if there is one'''
         
         page = ft.context.page
-        if not page.route.startswith("stories/"):
+        route = page.route.lstrip("/")
+        if not route.startswith("stories/"):
             return None
         for story in self.stories.values():
-            if story.route.lstrip("/") == page.route.lstrip("/"):
+            if story.route.lstrip("/") == route:
                 return story
         return None
 

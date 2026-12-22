@@ -820,6 +820,7 @@ async def _push_active_story(story) -> int:
         saved_data = json.load(f)
         expected = {f.name: getattr(story, f.name) for f in fields(story) if f.name != "widgets"}
         expected["folders"] = {path: asdict(folder) for path, folder in story.folders.items()}
+        expected["app"] = None
         if saved_data != json.loads(json.dumps(expected)):
             raise OSError("Could not save story metadata before pushing.")
     return await asyncio.to_thread(push_story, story_dir, content_dir, metadata_name)
@@ -840,8 +841,7 @@ async def _sync_active_story(app, story_id: str, *, pull: bool):
     try:
         page.show_dialog(
             shad.Dialog(
-                title="Pulling Changes" if pull else "Pushing Changes",
-                description="Pulling changes from your google drive..." if pull
+                title="Pulling changes from your google drive..." if pull
                 else "Pushing changes to your google drive...",
                 variant=shad.DialogVariant.ALERT,
                 modal=True
@@ -853,6 +853,8 @@ async def _sync_active_story(app, story_id: str, *, pull: bool):
             paused = True
             loaded = await _load_cloud_story(app, story_id, expected_id=story.id)
             for story_field in fields(story):
+                if story_field.name == "app":
+                    continue
                 setattr(story, story_field.name, getattr(loaded, story_field.name))
             result = story
             message = "Pulled story from Google Drive"
@@ -860,6 +862,8 @@ async def _sync_active_story(app, story_id: str, *, pull: bool):
             result = await _push_active_story(story)
             message = f"Pushed story to Google Drive ({result} files)"
     except Exception as ex:
+        if callable(getattr(page, "pop_dialog", None)):
+            page.pop_dialog()
         page.show_dialog(shad.Toast(describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
         return None
     finally:
@@ -867,10 +871,11 @@ async def _sync_active_story(app, story_id: str, *, pull: bool):
             if pull:
                 story._cloud_pull_in_progress = False
                 if paused and app.get_active_story() is story:
-                    story.start_periodic_worker()
+                    story.start_periodic_worker(page)
         finally:
             app.cloud_syncing = False
-    page.pop_dialog()
+    if callable(getattr(page, "pop_dialog", None)):
+        page.pop_dialog()
     page.show_dialog(shad.Toast(message))
     return result
 
@@ -920,6 +925,7 @@ async def _load_cloud_story(app, story_id: str, *, expected_id: str | None = Non
     from models.views.story import Story
     if is_dataclass(Story):
         data = {key: value for key, value in data.items() if key in {f.name for f in fields(Story)}}
+        data["app"] = app
         story = Story(**data)
     else:
         story = Story(data.get('title', story_id), data)
