@@ -249,11 +249,8 @@ class Story:
         # Mobile, just set the visible mobile widget and return early, so we don't effect desktop settings
         if not self.app.is_mobile:
             self.visible_mobile_widget = widget_id
-            print(f"Visible mobile widget set to {self.visible_mobile_widget}")
             #TODO: Google doc??
             return
-
-        print("Mobile check wrong")
 
         # Already showing, focus the tab and return early
         if widget_id in self.visible_widgets:
@@ -845,7 +842,7 @@ def StoryView(story: Story) -> ft.View:
         disabled=app.cloud_syncing,
         padding=0,
         spacing=0,
-        drawer=TreeViewDrawer(story) if not story.app.is_mobile else None,   # Drawer on mobile (flipped for testing)
+        drawer=TreeViewDrawer(story) if not ft.context.page.platform.is_mobile() else None,   # Drawer on mobile (flipped for testing)
         controls=[
             MenuBar(),
             ft.Container(
@@ -856,7 +853,7 @@ def StoryView(story: Story) -> ft.View:
                     Workspace(story),
                 ], spacing=0, expand=True)
             ),
-        ] if story.app.is_mobile else [ # Flipped for testing
+        ] if ft.context.page.platform.is_mobile() else [ # Flipped for testing
             ft.SafeArea(
                 expand=True,
                 content=ft.Column(

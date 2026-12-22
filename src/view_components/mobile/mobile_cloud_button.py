@@ -49,12 +49,12 @@ def MobileCloudButton(app):
         story_title = story.title
 
         ft.context.page.show_dialog(
-            shad.Dialog(
-                title=F"Push {story_title} to Google Drive?",
-                description=f"This saves {story_title} to your Google Drive from your current device. Make sure this device has the most up-to-date version of your story.",
+            ft.CupertinoAlertDialog(
+                title=f"Push {story_title} to Google Drive?",
+                content=ft.Text(f"This saves {story_title} to your Google Drive from your current device. Make sure this device has the most up-to-date version of your story."),
                 actions=[
-                    shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.OUTLINE),
-                    shad.Button("Confirm", on_click=push_story, color=ft.Colors.PRIMARY, size=shad.ButtonSize.SM, variant=shad.ButtonVariant.OUTLINE),
+                    ft.CupertinoDialogAction("Cancel", on_click=ft.context.page.pop_dialog, text_style=ft.TextStyle(color=ft.Colors.ERROR)),
+                    ft.CupertinoDialogAction("Confirm", on_click=push_story),
                 ],
             )
         )
@@ -93,11 +93,10 @@ def MobileCloudButton(app):
         icon_color=ft.Colors.ON_SURFACE,
         tooltip=Tooltip("Google Drive options"),
         style=ft.ButtonStyle(
-            mouse_cursor=ft.MouseCursor.CLICK, 
-            shape=ft.RoundedRectangleBorder(radius=6),
             overlay_color={ft.ControlState.HOVERED: ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE)}
         ),
         menu_padding=0,
+        bgcolor=ft.Colors.SURFACE,
         popup_animation_style=ft.AnimationStyle(
             ft.Duration(milliseconds=200),
             ft.Duration(milliseconds=200),

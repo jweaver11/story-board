@@ -7,6 +7,7 @@ from contexts.settings import settings_dlg
 from styles.buttons import PopupMenuButton, PopupMenuItem
 from styles.icons import all_icons
 from styles.text_styles import popup_menu_text
+from utils.dialogs import new_story_dlg, open_story_dlg, rename_story_dlg, delete_story_dlg
 
 @ft.component
 def NewItemButton(story: Story=None):
@@ -153,31 +154,29 @@ def MobileMenuBar(story: Story=None):
             PopupMenuItem(
                 "New Story",
                 ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_ROUNDED, ft.Colors.PRIMARY,),
-                #on_click=handle_create_story,
+                on_click=lambda: ft.context.page.show_dialog(new_story_dlg(ft.context.page, app)),
             ),
             PopupMenuItem(
                 "Open Story",
-                ft.Icon(ft.CupertinoIcons.BOOK, ft.Colors.PRIMARY),
-                #on_click=handle_open_story,
+                ft.Icon(ft.Icons.FOLDER_OPEN_OUTLINED, ft.Colors.PRIMARY),
+                on_click=lambda: ft.context.page.show_dialog(open_story_dlg(ft.context.page, app)),
             ),
             PopupMenuItem(
                 "Rename Story",
                 ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY),
-                #disabled=story is None,
-                #on_click=handle_rename_story,
+                disabled=story is None,
+                on_click=lambda: ft.context.page.show_dialog(rename_story_dlg(ft.context.page, app, story)) if story is not None else lambda: None,
             ),
             PopupMenuItem(
                 "Settings",
                 ft.Icon(ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY),
-               
-                #on_click=handle_settings_clicked,
+                on_click=handle_settings_clicked,
             ),
             PopupMenuItem(
                 "Delete Story", 
                 ft.Icon(ft.Icons.DELETE_OUTLINED, ft.Colors.ERROR),
-               
-                #disabled=story is None,
-                #on_click=handle_delete_story,
+                disabled=story is None,
+                on_click=lambda: ft.context.page.show_dialog(delete_story_dlg(ft.context.page, app, story)) if story is not None else lambda: None,
             ),
         ],
     )
