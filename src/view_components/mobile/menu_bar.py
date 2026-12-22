@@ -137,6 +137,12 @@ def MobileMenuBar(story: Story=None):
     app = ft.use_context(AppContext)
     settings = ft.use_context(SettingsContext)
 
+     # State for the open dialog
+    show_open_dlg, set_show_open_dlg = ft.use_state(False)
+    can_open, set_can_open = ft.use_state(False)    # Whether we have selected a story or not
+    selected_story = ft.use_ref(None)   # The story we have selected
+    ft.use_dialog(open_story_dlg(ft.context.page, app, set_show_open_dlg, can_open, set_can_open, selected_story) if show_open_dlg else None)
+
     # Build the settings dialog
     show_settings_dlg, set_show_settings_dlg = ft.use_state(False)
     ft.use_dialog(settings_dlg(app, settings, set_show_settings_dlg, story) if show_settings_dlg else None)
@@ -159,7 +165,7 @@ def MobileMenuBar(story: Story=None):
             PopupMenuItem(
                 "Open Story",
                 ft.Icon(ft.Icons.FOLDER_OPEN_OUTLINED, ft.Colors.PRIMARY),
-                on_click=lambda: ft.context.page.show_dialog(open_story_dlg(ft.context.page, app)),
+                on_click=lambda: set_show_open_dlg(True),
             ),
             PopupMenuItem(
                 "Rename Story",

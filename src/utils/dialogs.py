@@ -168,101 +168,71 @@ def open_story_dlg(page: ft.Page, app, set_show_open_dlg: callable, can_open: bo
 # Story list component for opening stories
 @ft.component
 def StoryList(app, set_can_open: callable, selected_story: ft.Ref) -> ft.Control:
-
-    # Returns a list of all story titles available to open
-    def load_local_stories_list() -> list:
-        ''' Returns a list of all story titles available to open '''
-
-        # Load a radio of all our local stories
-        ctrls = []
-        for story in app.stories.values():
-            ctrls.append(shad.Radio(value=f"local:{story.id}", label=story.title))
-
-        # Separator and label for cloud stories. Always visible
-        ctrls.append(shad.Separator(ft.Margin.only(top=6, bottom=4), width=450))
-        ctrls.append(ft.Text("Cloud Stories", color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500))
-
-        # Text and loading control for if we are authenticated and are loading our cloud stories
-        ctrls.append(ft.Text("Connect to Google Drive to access your cloud stories.", visible=not loading_cloud))
-        ctrls.append(ft.ProgressRing(width=24, height=24, stroke_width=3, visible=loading_cloud))
-        
-        return ctrls
-
-    # Load the cloud stories onto the stories list
-    async def load_cloud_stories(_=None):
-
-        # Start with all_stories, which is only just the local ones at this point
-        ctrls = all_stories    
-
-        # Read the stories from the cloud
-        try:
-            cloud_stories = await asyncio.to_thread(google_drive.list_cloud_stories)    # Only reads each cloud story's metadata file, not the whole cloud
-
-        # Error loading cloud stories
-        except Exception as ex:
-            ctrls.append(ft.Text(google_drive.describe_error(ex), color=ft.Colors.ERROR, size=12))
-
-            # Add the error
-            try:
-                set_all_stories(ctrls)
-                set_loading_cloud(False)
-
-            # Catch state errors from closing dialog too early
-            except Exception:
-                pass
-            return
-
-        # If no stories found in cloud, just add the text stating such
-        if not cloud_stories:
-            ctrls.append(ft.Text("No stories found in the cloud.", color=ft.Colors.OUTLINE, size=12))
-
-        # Otherwise, create a ctrls list for the additional cloud stories
-        else:
-            ctrls.extend([
-                shad.Radio(
-                    value=f"cloud:{s['id']}", 
-                    label=s['title'],
-                ) for s in cloud_stories
-            ] if ft.context.page.platform.is_desktop() else [
-                ft.Radio(
-                    value=f"cloud:{s['id']}", 
-                    label=s['title'],
-                    adaptive=True
-                ) for s in cloud_stories
-            ])
-
-        # Add all the cloud stories to the list of all stories, and stop the loading
-        try:
-            set_all_stories(ctrls)
-            set_loading_cloud(False)
-
-        # Dialog closed before loading done
-        except Exception:
-            pass 
-
     # Update the reference and button to open the selected story
     def select_story(e: ft.Event[ft.RadioGroup]):
         selected_story.current = e.control.value
         set_can_open(True)
 
-    loading_cloud, set_loading_cloud = ft.use_state(True if app.is_cloud_authed() else False)
-    all_stories, set_all_stories = ft.use_state(load_local_stories_list())
+    cloud_authed = app.is_cloud_authed()
+    cloud_stories, set_cloud_stories = ft.use_state([])
+    loading_cloud, set_loading_cloud = ft.use_state(cloud_authed)
+    cloud_error, set_cloud_error = ft.use_state("")
+
+    async def load_cloud_stories():
+        if not cloud_authed:
+            return
+        set_loading_cloud(True)
+        set_cloud_error("")
+        try:
+            stories = await asyncio.to_thread(google_drive.list_cloud_stories)
+        except Exception as ex:
+            set_cloud_error(google_drive.describe_error(ex))
+        else:
+            set_cloud_stories(stories)
+        finally:
+            set_loading_cloud(False)
+
+    ft.on_mounted(load_cloud_stories)
+
+    controls = [
+        shad.Radio(value=f"local:{story.id}", label=story.title)
+        for story in app.stories.values()
+    ]
+    controls.extend([
+        shad.Separator(ft.Margin.only(top=6, bottom=4), width=450),
+        ft.Text("Cloud Stories", color=ft.Colors.ON_SURFACE, weight=ft.FontWeight.W_500),
+    ])
+
+    if not cloud_authed:
+        controls.append(ft.Text("Connect to Google Drive to access your cloud stories."))
+    elif loading_cloud:
+        controls.append(ft.ProgressRing(width=24, height=24, stroke_width=3))
+    elif cloud_error:
+        controls.append(ft.Text(cloud_error, color=ft.Colors.ERROR, size=12))
+    elif not cloud_stories:
+        controls.append(ft.Text("No stories found in the cloud.", color=ft.Colors.OUTLINE, size=12))
+    elif ft.context.page.platform.is_desktop():
+        controls.extend(
+            shad.Radio(value=f"cloud:{story['id']}", label=story['title'])
+            for story in cloud_stories
+        )
+    else:
+        controls.extend(
+            ft.Radio(value=f"cloud:{story['id']}", label=story['title'], adaptive=True)
+            for story in cloud_stories
+        )
 
     # The list of stories to display in the dialog, both local and cloud
     stories_list = shad.RadioGroup(     # Desktop
         label="Stories on this device",
-        items=all_stories,
+        items=controls,
         on_change=select_story,
         value=selected_story.current
     ) if ft.context.page.platform.is_desktop() else ft.RadioGroup(  # Mobile
-        content=ft.Column(all_stories, spacing=0),
+        content=ft.Column(controls, spacing=0),
         on_change=select_story,
-        value=selected_story
+        value=selected_story.current
     )
-
-    # If we're authed, make sure to load the cloud stories as well
-    if app.is_cloud_authed() == True:
-        ft.on_mounted(load_cloud_stories)
 
     return stories_list
 
