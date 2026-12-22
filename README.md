@@ -1,7 +1,6 @@
 # StoryBoard app
 
 StoryBoard is a passion project for authors and illustrators to visualize, organize, and create their novels or comics. 
-\nAlso useful for D&D Campaign tracking.\n
 
 [Website](https://storyboardstudio.org) | [Download StoryBoard](https://get.flet.app/uQK1nuYs2jy2_I1bU8jIkw)
 
