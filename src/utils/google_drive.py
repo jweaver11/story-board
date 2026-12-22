@@ -714,14 +714,32 @@ def _rebase_story_metadata(data: dict, story_dir: str, content_dir: str) -> None
 
 def _write_story_files(story_dir: str, content_dir: str, metadata_name: str,
                        metadata: dict, files: dict, dirs: set) -> int:
+    content_dir = os.path.abspath(content_dir)
     if os.path.lexists(content_dir):
         _local_content(content_dir, validate_json=False)
+    _rebase_story_metadata(metadata, story_dir, content_dir)
+    metadata_folders = metadata.get("folders")
+    if isinstance(metadata_folders, dict):
+        for folder_path in metadata_folders:
+            if not isinstance(folder_path, str) or not os.path.isabs(folder_path):
+                continue
+            normalized_folder = os.path.normcase(os.path.abspath(folder_path))
+            normalized_content = os.path.normcase(content_dir)
+            try:
+                inside_content = os.path.commonpath(
+                    [normalized_content, normalized_folder]
+                ) == normalized_content
+            except ValueError:
+                inside_content = False
+            if inside_content:
+                relative = os.path.relpath(folder_path, content_dir)
+                if relative != ".":
+                    dirs.add(relative)
     for rel in dirs | set(files):
         path = os.path.join(content_dir, rel)
         if os.path.lexists(path) and ((rel in dirs and not os.path.isdir(path)) or
                                       (rel in files and not os.path.isfile(path))):
             raise FileExistsError(f"Local content conflicts with cloud path: {path}")
-    _rebase_story_metadata(metadata, story_dir, content_dir)
     for rel, data in files.items():
         if isinstance(data, dict) and data.get("tag"):
             data["directory_path"] = os.path.join(content_dir, os.path.dirname(rel))

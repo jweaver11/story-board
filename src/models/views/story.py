@@ -16,7 +16,7 @@ import uuid
 from concurrent.futures import ThreadPoolExecutor
 import time
 import flet_shadcn_ui as shad
-from dataclasses import dataclass, field, fields, asdict
+from dataclasses import dataclass, field, fields, asdict, InitVar
 from contexts.contexts import AppContext, SettingsContext
 from utils.delete_file import delete_file
 from utils.check_unique import get_filename
@@ -60,14 +60,16 @@ class Story:
     # Additional views (widgets) that are popped out in new windows (not in use rn)
     additional_views: list = field(default_factory=list)
 
+    initialize_template: InitVar[bool] = False
+
     # Give us our paths based on the id after object creation
-    def __post_init__(self):
+    def __post_init__(self, initialize_template: bool):
 
         # Set our route and create template content
         self.route = f"stories/{self.id}"
-        if self.template_created == False:
-            self.template_created = True
+        if initialize_template:
             ft.context.page.run_task(self.create_template_content)
+        self.template_created = True
             
         # Load our folders into dataclass objects
         self.folders = {
@@ -689,28 +691,40 @@ class Story:
         return None 
 
     async def rename_widget(self, widget_id: str, new_title: str) -> bool:
+        from utils.check_unique import check_widget_unique
+
         widget = self.widgets.get(widget_id)
         if not widget:
             print("Error: Widget not found")
-            return
+            return False
 
         # Sanitize the new title to ensure it is safe for use as a filename
         new_title = sanitize(new_title)
         if not new_title:
             ft.context.page.show_dialog(shad.Toast(f"Title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
             return False
+        if new_title == widget.title:
+            return True
+
+        if not check_widget_unique(
+            self,
+            new_title,
+            widget.id,
+            widget.tag,
+            widget.directory_path,
+        ):
+            ft.context.page.show_dialog(
+                shad.Toast(
+                    f"A widget with the name '{new_title}' already exists in the current folder.",
+                    variant=shad.ToastVariant.DESTRUCTIVE,
+                )
+            )
+            return False
 
         if widget.tag == "google_doc":
             result, error = await self.run_google_doc_cloud_action(widget, 'rename', title=new_title)
             if not result:
                 ft.context.page.show_dialog(shad.Toast(f"Error renaming Google Doc: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return False
-
-        # Check if any widgets exist in that directory with matching tab and title
-        for w in self.widgets.values():
-            # Check no widget exists with same title in the new directory
-            if w.get_file_path() == os.path.join(widget.directory_path, get_filename(new_title, widget.tag)):
-                ft.context.page.show_dialog(shad.Toast(f"A widget with the name '{new_title}' already exists in the current folder.", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
 
         # Delete old file, update the title and it will save to its new filename

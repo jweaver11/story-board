@@ -128,7 +128,12 @@ class App:
 
         ft.context.page.run_task(self.save_current_story)
 
-        story = Story(title=title, app=self, template=template)
+        story = Story(
+            title=title,
+            app=self,
+            template=template,
+            initialize_template=True,
+        )
         ft.context.page.run_task(story.save_file)  # Save it to data
         
         # Create a new story object and add it to our stories dict
