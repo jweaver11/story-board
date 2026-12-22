@@ -1,7 +1,7 @@
 # StoryBoard app
 
-StoryBoard is a passion project for authors and illustrators to visualize, organize, and create their novels or comics. Built entirely in Python using the Flet framework.
-Also useful for D&D Campaign tracking.
+StoryBoard is a passion project for authors and illustrators to visualize, organize, and create their novels or comics. 
+\nAlso useful for D&D Campaign tracking.\n
 
 [Website](https://storyboardstudio.org) | [Download StoryBoard](https://get.flet.app/uQK1nuYs2jy2_I1bU8jIkw)
 
@@ -41,6 +41,8 @@ Also useful for D&D Campaign tracking.
 </p>
 
 # For Devs
+
+## StoryBoard is built entirely in Python using the Flet framework.
 
 ## Run the app
 
