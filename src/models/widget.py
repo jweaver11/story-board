@@ -217,7 +217,7 @@ def Description(widget: Widget, **kwargs):
 
         
 @ft.component
-def WidgetView(widget: Widget, content: ft.Control, **kwargs):
+def WidgetView(content: ft.Control, **kwargs):
     return ft.Container(
         content=content,
         expand=True,

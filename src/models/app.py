@@ -37,10 +37,13 @@ class App:
     current_story: Story = field(default=None)  # Current story view we're using
     ignore_settings_change: bool = field(default=True)
 
+    # State tracking for certain references inside functions that dont have access to context
     cloud_authed: bool = field(default=False)
     cloud_syncing: bool = field(default=False)
-
     is_mobile: bool = field(default=False)
+    is_mac: bool = field(default=False)
+    is_windows: bool = field(default=False)
+    is_linux: bool = field(default=False)
 
 
     def is_cloud_authed(self) -> bool:
@@ -206,6 +209,9 @@ def AppView() -> list[ft.Control]:
         configure_page(app, settings, ft.context.page)  # Will load last route based on settings
         app.is_cloud_authed()   # Check if we're authed or not
         app.is_mobile = ft.context.page.platform.is_mobile()
+        app.is_windows = ft.context.page.platform.is_desktop() and not ft.context.page.platform.is_apple()
+        app.is_linux = ft.context.page.platform.is_desktop() and not ft.context.page.platform.is_apple()
+        app.is_mac = ft.context.page.platform.is_apple() and ft.context.page.platform.is_desktop()
         app.ignore_settings_change = False  # Now we can ignore settings changes
         
     # Load our stories and configure the page on initialization

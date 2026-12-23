@@ -364,7 +364,6 @@ def RadarChartView(radar_chart: RadarChart, story: Story):
 
     # Set up our main conent
     return WidgetView(
-        radar_chart,
         ft.Row(
             spacing=0, expand=True, 
             alignment=ft.MainAxisAlignment.END, 

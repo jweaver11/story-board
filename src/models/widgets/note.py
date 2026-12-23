@@ -193,7 +193,6 @@ def NoteView(note: Note, story: Story):
     sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
-        note,
         ft.Row([
             ft.Column([card_row], ref=column_ref, expand=True, alignment=ft.MainAxisAlignment.START, scroll=ft.ScrollMode.HIDDEN, margin=ft.Margin.only(left=10, top=10, bottom=10),),
             Sidebar(note, story, width=sidebar_width)

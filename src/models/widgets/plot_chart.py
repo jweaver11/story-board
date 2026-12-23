@@ -629,7 +629,6 @@ def PlotChartView(plot_chart: PlotChart, story: Story):
 
     # Set up our main conent
     return WidgetView(
-        plot_chart,
         ft.Stack([
             iv,
             Sidebar(

@@ -593,7 +593,6 @@ def TemplateView(template: Template, story: Story):
     sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
-        template,
         ft.Row([
             tabs,
             Sidebar(template, story, width=sidebar_width)

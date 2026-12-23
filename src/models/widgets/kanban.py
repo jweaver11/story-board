@@ -272,7 +272,6 @@ def KanbanView(kanban: Kanban, story: Story):
     sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
-        kanban,
         ft.Row([
             ft.Row(
                 expand=True, 

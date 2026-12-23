@@ -696,7 +696,6 @@ def PlotlineView(plotline: Plotline, story: Story):
     sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
-        plotline,
         ft.Stack([
             iv,
             Sidebar(

@@ -16,6 +16,7 @@ widget_icons = {
     'plotline': ft.Icons.TIMELINE_OUTLINED,
     'plot_chart': ft.Icons.ACCOUNT_TREE_OUTLINED,
     'map': ft.Icons.MAP_OUTLINED,
+    'web_view': ft.Icons.WEB_OUTLINED,
     'radar_chart': ft.CupertinoIcons.COMPASS,
     'bar_chart': ft.Icons.INSERT_CHART_OUTLINED,
     'relationship_map': ft.Icons.LINK_OUTLINED,
@@ -26,12 +27,11 @@ widget_icons = {
     'armor': ft.Icons.SHIELD_OUTLINED,
     'item': ft.Icons.DIAMOND_OUTLINED,
     'macguffin': ft.Icons.STAR_OUTLINE_ROUNDED,
+    'error': ft.Icons.ERROR_OUTLINE,
 
     # Not in use
-    'web_view': ft.Icons.WEB_OUTLINED,
     'canvas': ft.Icons.BRUSH_OUTLINED,
     'comic_preview': ft.Icons.SLIDESHOW_OUTLINED,
-    'error': ft.Icons.ERROR_OUTLINE,
 }
 
 # Icons used for plot points

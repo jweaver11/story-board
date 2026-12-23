@@ -720,7 +720,6 @@ def MapView(map: Map, story: Story) -> ft.Container:
     
     # Set up our main conent
     return WidgetView(
-        map,
         ft.Stack(
             expand=True, 
             alignment=ft.Alignment.CENTER_RIGHT,

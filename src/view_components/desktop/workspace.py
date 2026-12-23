@@ -26,6 +26,8 @@ from models.widgets.radar_chart import RadarChartView
 from models.widgets.plotline import PlotlineView
 from models.widgets.map import MapView
 from models.widgets.plot_chart import PlotChartView
+from models.widgets.web_view import WebViewView
+
 
 # Return the appropriate view for a given widget based on its tag
 def get_widget_view(widget: Widget, story: Story):
@@ -49,6 +51,8 @@ def get_widget_view(widget: Widget, story: Story):
             return MapView(widget, story)
         case 'plot_chart':
             return PlotChartView(widget, story)
+        case 'web_view':
+            return WebViewView(widget, story)
         case _:
             return TemplateView(widget, story)
       

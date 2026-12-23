@@ -131,6 +131,14 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
                 content=str(widget_name).replace('_', ' ').title(),
                 data=widget_name, 
                 on_click=new_item_clicked,
+                trailing=ft.Icon(   # Show disabled tooltip for web views on Windows or Linux
+                    ft.Icons.ERROR_OUTLINE_OUTLINED, 
+                    ft.Colors.OUTLINE, 
+                    16, 
+                    tooltip=Tooltip("Web View is not supported on Windows or Linux")
+                ) if widget_name == "web_view" and (app.is_windows or app.is_linux) else None,
+                # Web view doesnt work on windows or mac
+                disabled=widget_name == "web_view" and (app.is_windows or app.is_linux),
             )
             for widget_name, widget_data in settings.widgets.items() if not widget_data.get('sections')
         ] + [

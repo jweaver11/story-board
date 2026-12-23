@@ -295,7 +295,6 @@ def ManuscriptView(manuscript: Manuscript, story: Story) -> WidgetView:
     sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
-        manuscript,
         ft.Column([
             ft.Container(
                 quill_toolbar, 

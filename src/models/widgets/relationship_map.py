@@ -849,7 +849,6 @@ def RelationshipMapView(connection_map: RelationshipMap, story: Story):
     sidebar_width, set_sidebar_width = ft.use_state(0)
 
     return WidgetView(
-        connection_map,  
         ft.Stack([
             iv,
             Sidebar(connection_map, story, sidebar_width)

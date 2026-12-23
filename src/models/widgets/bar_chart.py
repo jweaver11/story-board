@@ -367,7 +367,6 @@ def BarChartView(chart: BarChart, story: Story):
 
     # Set up our main conent
     return WidgetView(
-        chart,
         ft.Row(
             spacing=0, expand=True, 
             alignment=ft.MainAxisAlignment.END, 

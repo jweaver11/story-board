@@ -54,6 +54,7 @@ class Settings:
         'plot_chart': {'color': "primary", 'icon': 'plot_chart', 'view_mode': "curved"},
         'relationship_map': {'color': "primary", 'icon': 'relationship_map', 'view_mode': "curved"},
         'map': {'color': "primary", 'icon': 'map', 'background_color': None, 'background_image': "map_bg_fantasy_dark.png"},
+        'web_view': {'color': "primary", 'icon': 'web_view'},
         'radar_chart': {
             'color': "primary",
             'icon': 'radar_chart',
@@ -79,7 +80,6 @@ class Settings:
         #'canvas_board': {'color': "primary"},
         #'canvas': {'color': "primary", 'export_file_type': ".png"},
         #'comic_preview': {'color': "primary", 'preview_direction': "vertical", 'preview_scale': 2},                 
-        #'web_view': {'color': "primary"},  # May of may not work in future with better support
 
         # Template widgets
         'character': {'color': "primary", 'icon': 'character', 'sections': default_character_template_data()},

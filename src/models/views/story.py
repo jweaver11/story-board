@@ -590,6 +590,7 @@ class Story:
         from models.widgets.kanban import Kanban
         from models.widgets.web_view import WebView
         from models.widgets.google_doc import GoogleDoc
+        from models.widgets.web_view import WebView
 
         match tag:
             case "manuscript":
@@ -600,7 +601,7 @@ class Story:
                 return Canvas
             case "canvas_board":
                 return CanvasBoard
-            case "template" | "world" | "character" | "item" | "weapon" | "armor" | "macguffin":
+            case "template" | "world" | "character" | "item" | "weapon" | "armor" | "macguffin":    # Built in templates
                 return Template
             case "plotline":
                 return Plotline
@@ -622,8 +623,9 @@ class Story:
                 return WebView
             case "google_doc":
                 return GoogleDoc
-            case _:
-                print("Invalid widget tag: " + tag)
+            case "web_view":
+                return WebView
+            case _:     # All custom made template widgets could be named anything, so we treat them as templates
                 return Template
         
     # Called to create a new widget based on tag (document, note, character, etc)
