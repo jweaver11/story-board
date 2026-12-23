@@ -24,6 +24,35 @@ MAX_IMAGES = 5
 
 @ft.observable
 @dataclass
+class Section:
+    name: str
+    fields: dict = field(default_factory=dict)
+
+    def rename(self, new_name: str):
+        new_name = new_name.rstrip()
+        if new_name:
+            self.name = new_name
+
+    def add_field(self, field_name: str, value: str=""):
+        field_name = sanitize(field_name) or ""
+        if not field_name:  # Handle empty
+            return
+        self.fields[field_name] = value
+        self.notify()
+
+    def delete_field(self, field_name: str):
+        if field_name in self.fields:
+            del self.fields[field_name]
+            self.notify()
+
+    def update_field(self, field_name: str, value: str):
+        if field_name in self.fields:
+            self.fields[field_name] = value
+            self.notify()
+            
+
+@ft.observable
+@dataclass
 class Template(Widget):
 
     tag: str # Default to character template
@@ -31,97 +60,49 @@ class Template(Widget):
     selected_index: int = 0 # Which section we have selected
 
     # Our sections data for this template, and a state checker to see if we created it already, in case user deletes everything, it wont re-create
-    sections: dict = field(default_factory=dict)
+    sections: list[Section] = field(default_factory=list)
     has_created_section_data: bool = False
 
-    # Build our section data if it doesn't already exist
-    def load_template(self, settings):
-        if not self.sections:
-            if self.has_created_section_data:   # Don't recreate after the first time
-                return
-            data = deepcopy(settings.widgets.get(self.tag, {}).get("sections", {}))
-            self.sections = data
-            self.has_created_section_data = True
+    # Load our sections into live objects for their components to use
+    def __post_init__(self):
+        self.sections = [
+            Section(**section_data)
+            for section_data in self.sections
+        ]
+
+    
 
     def add_section(self, section_name: str):
-        section_name = sanitize(section_name)
+        section_name = section_name.rstrip()
         if not section_name:
             ft.context.page.show_dialog(shad.Toast("Section name cannot be empty.", variant=shad.ToastVariant.DESTRUCTIVE))
             return
-        if section_name not in self.sections:
-            data = self.sections.copy()
-            data[section_name] = {}
-            self.sections = data
-            self.selected_index = len(self.sections)    # Offset for overview tab
-        else:
-            ft.context.page.show_dialog(shad.Toast("Section already exists.", variant=shad.ToastVariant.DESTRUCTIVE))
-
-    def delete_section(self, section_name: str):
-        if section_name in self.sections:
-            data = list(self.sections.items()).copy()
-            index = [i for i, (k, v) in enumerate(data) if k == section_name][0]
-            data.pop(index)
-            self.sections = dict(data)
+        self.sections.append(Section(name=section_name))
+        self.selected_index = len(self.sections)    # Offset for overview tab, so no (- 1)
+       
+    def delete_section(self, idx: int):
+        if 0 <= idx < len(self.sections):
+            self.sections.pop(idx)
             self.selected_index = min(self.selected_index, len(self.sections))
-
-    def rename_section(self, section_name: str, new_section_name: str):
-        new_section_title = sanitize(new_section_name)
-        if new_section_title and new_section_title != section_name and new_section_title not in self.sections:
-            # Convert to list to before renaming to keep the order of sections intact
-            data = list(self.sections.items()).copy()
-            index = [i for i, (k, v) in enumerate(data) if k == section_name][0]
-            data[index] = (new_section_title, data[index][1])
-            self.sections = dict(data)
-            ft.context.page.pop_dialog()
-        else:
-            ft.context.page.pop_dialog()
-            ft.context.page.show_dialog(shad.Toast("Section name already exists or is invalid", variant=shad.ToastVariant.DESTRUCTIVE))
 
     def move_section(self, old_index: int, new_index: int):
         if 0 <= old_index < len(self.sections) and 0 <= new_index < len(self.sections):
-            section_names = list(self.sections.keys())
-            section_name = section_names.pop(old_index)
-            section_names.insert(new_index, section_name)
-            self.sections = {name: self.sections[name] for name in section_names}
+            section = self.sections.pop(old_index)
+            self.sections.insert(new_index, section)
             self.selected_index = new_index + 1
-            # Dictionary equality ignores order, so this assignment may not notify.
-            self.notify()
-
-    def add_field(self, section_name: str, field_name: str, value: str=""):
-        field_name = sanitize(field_name) or ""
-        if not field_name:  # Handle empty
-            return
-        if section_name not in self.sections:
-            self.sections[section_name] = {}
-        if field_name in self.sections[section_name]:
-            return ft.context.page.show_dialog(shad.Toast("Field name already exists", variant=shad.ToastVariant.DESTRUCTIVE))
-        self.sections[section_name][field_name] = value
-        self.notify()
-
-    def delete_field(self, section_name: str, field_name: str):
-        if section_name in self.sections and field_name in self.sections[section_name]:
-            del self.sections[section_name][field_name]
-            self.notify()
-
-    def update_field(self, section_name: str, field_name: str, value: str):
-        if section_name in self.sections and field_name in self.sections[section_name]:
-            self.sections[section_name][field_name] = value
-            self.notify()
 
     # Resets our image in data and refreshes the images
     def clear_image(self, idx: int):
         self.images[idx] = ""
-        #self.images = [img for img in self.images]
         self.notify()
 
     def set_image(self, idx: int, value: str):
         self.images[idx] = value
-        #self.images = [img for img in self.images]
         self.notify()
 
 # Returns a control for an image in the gallery
 @ft.component
-def Image(idx: int, src: str, set_image: callable, clear_image: callable, is_thumbnail: bool=False):
+def Image(idx: int, src: str, set_image: callable, clear_image: callable):
     ''' Returns a standardized control to set or clear an image, with the first one being the thumbnail image '''
 
     # Options when setting the image of a widget. Either upload, set a canvas, or clear image
@@ -170,7 +151,6 @@ def Image(idx: int, src: str, set_image: callable, clear_image: callable, is_thu
                     gapless_playback=True,
                     width=IMAGES_SIZE + IMAGES_SPACING if idx == 0 else IMAGES_SIZE / 2,
                     height=IMAGES_SIZE + IMAGES_SPACING if idx == 0 else IMAGES_SIZE / 2,
-                    #fit=ft.BoxFit.COVER if is_thumbnail else ft.BoxFit.CONTAIN,
                     fit=ft.BoxFit.COVER,
                 ) if src else ft.Icon(
                     ft.Icons.IMAGE_OUTLINED, 
@@ -183,7 +163,8 @@ def Image(idx: int, src: str, set_image: callable, clear_image: callable, is_thu
                 bgcolor=ft.Colors.SURFACE_CONTAINER_LOW if highlighting else ft.Colors.SURFACE,
                 #shape=ft.BoxShape.CIRCLE if is_thumbnail else ft.BoxShape.RECTANGLE
             ), 
-            on_enter=lambda: set_highlighting(True), on_exit=lambda: set_highlighting(False), 
+            on_enter=lambda: set_highlighting(True), 
+            on_exit=lambda: set_highlighting(False), 
             mouse_cursor=ft.MouseCursor.CLICK,
             
         ), 
@@ -194,7 +175,9 @@ def Image(idx: int, src: str, set_image: callable, clear_image: callable, is_thu
 
 # Builds our section ctrl for sections not in the overview tab
 @ft.component
-def Section(template: Template, section_name: str, section_data: dict) -> ft.Column:
+def SectionView(section: Section) -> ft.Column:
+
+    #print("SectionView")
 
     # Hides the new field text field and shows the new field button
     def hide_new_field_tf(e=None):
@@ -219,53 +202,60 @@ def Section(template: Template, section_name: str, section_data: dict) -> ft.Col
     # Text field for entering the name of the new field
     new_field_tf = ft.TextField(
         label="New Field Name", capitalization=ft.TextCapitalization.SENTENCES,
-        visible=show_new_field, on_submit=lambda e: template.add_field(section_name, e.control.value), on_blur=lambda: set_show_new_field(False),
-        dense=True, bgcolor=ft.Colors.SURFACE, data=section_name,
+        visible=show_new_field, on_submit=lambda e: section.add_field(e.control.value), on_blur=lambda: set_show_new_field(False),
+        dense=True, bgcolor=ft.Colors.SURFACE, 
         ref=new_field_tf_ref,
     )
 
     section_row = ft.Row(
-        [
-            Field(template, section_name, field_name, field_value)
-            for field_name, field_value in section_data.items()
-        ] if section_data else [
+        wrap=True, 
+        spacing=20, 
+        run_spacing=20, 
+        expand=True,
+        vertical_alignment=ft.CrossAxisAlignment.START,
+        controls=[
+            FieldView(section, field_name, field_value)
+            for field_name, field_value in section.fields.items()
+        ] if section.fields else [
             ft.Text("Click New Field to add fields to this section", italic=True, color=ft.Colors.ON_SURFACE_VARIANT)
         ],
-        wrap=True, spacing=20, run_spacing=20, expand=True,
-        vertical_alignment=ft.CrossAxisAlignment.START,
     )
 
-    return ft.Column([section_row, new_field_button, new_field_tf], expand=True, scroll=ft.ScrollMode.HIDDEN, spacing=20) 
+    return ft.Column(
+        expand=True, 
+        scroll=ft.ScrollMode.HIDDEN, 
+        spacing=20,
+        controls=[section_row, new_field_button, new_field_tf]
+    ) 
 
 # Builds a normal field control for a section view not inside the overview tab
 @ft.component
-def Field(template: Template, section_name: str, field_name: str, field_value: str) -> ft.GestureDetector:
+def FieldView(section: Section, field_name: str, field_value: str) -> ft.GestureDetector:
 
+    # State
     show_delete_field, set_show_delete_field = ft.use_state(False)
-    field_val, set_field_val = ft.use_state(field_value)
+
+    # Textfield for the field value
+    field_value_ctrl = SectionFieldTextField(
+        value=field_value,
+        on_change=lambda e: section.update_field(field_name, e.control.value),
+        key=f"{section.name}_{field_name}"
+    )
 
     # Delete button for removing the field
     delete_button = ft.IconButton(
         ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 18,
         bgcolor=ft.Colors.SURFACE, height=26, width=30,
-        on_click=lambda: template.delete_field(section_name, field_name),
+        on_click=lambda: section.delete_field(field_name),
         tooltip=Tooltip("Delete Field"), visible=show_delete_field,
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8), padding=ft.Padding.symmetric(vertical=4, horizontal=6), mouse_cursor=ft.MouseCursor.CLICK), 
     )
 
-    # Textfield for the field value
-    field_value_ctrl = SectionFieldTextField(
-        value=field_val,
-        on_change=lambda e: set_field_val(e.control.value),
-        on_blur=lambda e: template.update_field(section_name, field_name, e.control.value),
-        data=field_name,
-    )
-
+    
     # Gesture detector to show/hide delete button on hover
     return ft.GestureDetector(
         on_enter=lambda: set_show_delete_field(True), 
         on_exit=lambda: set_show_delete_field(False),
-        data=field_name,
         content=ft.Column(
             spacing=4,
             controls=[
@@ -283,25 +273,23 @@ def Field(template: Template, section_name: str, field_name: str, field_value: s
 
 # Builds our field ctrl for the overview tab
 @ft.component
-def OverviewField(template: Template, section_name: str, field_name: str, field_value: str):
+def OverviewField(section: Section, field_name: str, field_value: str):
     
     show_delete_field, set_show_delete_field = ft.use_state(False)
-    field_val, set_field_val = ft.use_state(field_value)
 
     delete_button = ft.IconButton(
         ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 16, 
         bgcolor=ft.Colors.SURFACE,
-        on_click=lambda: template.delete_field(section_name, field_name),
+        on_click=lambda: section.delete_field(field_name),
         tooltip=Tooltip(f"Delete Field: {field_name}"), 
         height=20, width=24, 
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=6), padding=2), visible=show_delete_field,
     )
     
     value_control = OverviewSectionFieldTextField(
-        field_val, 
+        field_value, 
         expand=True,
-        on_change=lambda e: set_field_val(e.control.value),
-        on_blur=lambda e: template.update_field(section_name, field_name, field_val),
+        on_change=lambda e: section.update_field(field_name, e.control.value),
     )
     return ft.GestureDetector(
         ft.Row([
@@ -309,13 +297,17 @@ def OverviewField(template: Template, section_name: str, field_name: str, field_
             value_control,
             delete_button,
         ], spacing=4, vertical_alignment=ft.CrossAxisAlignment.CENTER),
-        on_enter=lambda: set_show_delete_field(True), on_exit=lambda: set_show_delete_field(False),
-        data=field_name
+        on_enter=lambda: set_show_delete_field(True), 
+        on_exit=lambda: set_show_delete_field(False),
     )
 
-# Build us a column for each section within the overview view
+# Title component for each section within the overview view
 @ft.component
-def OverviewSection(template: Template, section_name: str, sections: dict) -> ft.Column:
+def OverviewSectionTitle(section: Section):
+    return ft.Text(section.name, size=18, weight=ft.FontWeight.BOLD)
+
+@ft.component
+def OverviewSectionView(section: Section) -> ft.Column:
 
     # Show the text field for adding a new field within this section.
     async def show_new_field_tf(e=None):
@@ -325,7 +317,6 @@ def OverviewSection(template: Template, section_name: str, sections: dict) -> ft
 
     # Hide the text field for adding a new field within this section.
     def hide_new_field_tf(e=None):
-        #new_field_tf.value = ""
         set_adding_new_field(False)
 
     adding_new_field, set_adding_new_field = ft.use_state(False)
@@ -346,7 +337,7 @@ def OverviewSection(template: Template, section_name: str, sections: dict) -> ft
     # Text field for adding a new field within this section.
     new_field_tf = ft.TextField(
         autofocus=True, label="Field Name", capitalization=ft.TextCapitalization.SENTENCES,
-        on_submit=lambda e: template.add_field(section_name, e.control.value), 
+        on_submit=lambda e: section.add_field(e.control.value), 
         on_blur=hide_new_field_tf, 
         dense=True, bgcolor=ft.Colors.SURFACE,
         margin=ft.Margin.only(left=10), content_padding=ft.Padding.symmetric(vertical=8, horizontal=10),
@@ -355,122 +346,41 @@ def OverviewSection(template: Template, section_name: str, sections: dict) -> ft
     )
 
     # The column to hold those section controls so we can reference it
-    section_column = ft.Column([
-        ft.Divider(),
-        ft.Row([
-            ft.Text(section_name, size=18, weight=ft.FontWeight.BOLD),
-            new_field_button,
-            new_field_tf,
-        ]),
-        *[
-            OverviewField(template, section_name, field_name, field_value)
-            for field_name, field_value in sections.items()
-        ],
-    ], spacing=8, tight=True)
-    
-    return section_column
-
-# Builds a tab control for the given section index and name
-@ft.component
-def SectionTab(template: Template, index: int, section_name: str):
-
-    # Rename the section
-    def rename_section(e=None):
-        
-        def confirm_rename(e=None):
-            template.rename_section(section_name, section_title_tf.value)
-            
-        section_title_tf = shad.Input(
-            value=section_name,
-            autofocus=True, 
-            on_submit=confirm_rename,
-        )
-
-        ft.context.page.show_dialog(
-            shad.Dialog(      
-                title=f"Rename {section_name}", 
-                content=section_title_tf,
-                # Our two action buttons at the bottom of the dialog
-                actions=[
-                    shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                    shad.Button("Rename", on_click=confirm_rename, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                ],
-            )
-        )
-
-        
-    # First one can't be deleted, since the tabs need 2 or more tabs (overview + section 1)
-    if index == 0:   
-        return ft.Text(section_name, data=index)
-
-    # Otherwise build out a context menu tab with delete option
-    return shad.ContextMenu(    # CM so we can right click on the tab
-        content=ft.GestureDetector(     # GD to switch tabs since the CM blocks click events :(
-            ft.Row([ft.Text(section_name)], alignment=ft.MainAxisAlignment.CENTER), # Row forces text to take up the full width of the tab
-            on_tap=lambda e: change_tab(template, e), 
-            data=index  # Hold index so we know which tab was right clicked or changed to
-        ),
-        items=[
-            shad.MenuItem(
-                "Rename", ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY, 20),
-                on_click=rename_section,
-            ),
-            shad.MenuItem(
-                "Move Left", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20, rotate=math.pi),
-                on_click=lambda: template.move_section(index - 1, index - 2), disabled=index <= 1
-            ),
-            shad.MenuItem(
-                "Move Right", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20),
-                on_click=lambda: template.move_section(index - 1, index), disabled=index >= len(template.sections)
-            ),
-            shad.Separator(ft.Margin.symmetric(vertical=4)),
-            shad.MenuItem(  # Delete section option
-                "Delete Section", ft.Icon(ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 20),
-                on_click=lambda: template.delete_section(section_name), disabled=len(template.sections) <= 1
-            )
-        ],
+    return ft.Column(
+        spacing=8, 
+        tight=True, 
+        controls=[
+            ft.Divider(),
+            ft.Row([
+                OverviewSectionTitle(section),
+                new_field_button,
+                new_field_tf,
+            ]),
+            *[
+                OverviewField(section, field_name, field_value)
+                for field_name, field_value in section.fields.items()
+            ],
+        ]
     )
 
-# Change the tab manually
-def change_tab(template: Template, e: ft.Event[ft.Control]):
-
-    if isinstance(e.control, ft.GestureDetector):   # Handle our manual tab switching via gesture detector
-        new_index = e.control.data
-    else:
-        new_index = e.control.selected_index    # Use built in tab switching
-    template.selected_index = new_index   # Update data
-
-
+# Build us a column for each section within the overview view
 @ft.component
-def TemplateView(template: Template, story: Story):
+def OverviewView(template: Template) -> ft.Column:
 
-    # Show the tf to the right of the tabs to name a new section and hide the button
-    async def new_section_clicked(e=None):
-        set_adding_new_section(True)
-        await asyncio.sleep(0.05)
-        await tab_header_ref.current.scroll_to(offset=-1, duration=ft.Duration(milliseconds=200))
-        await new_section_tf_ref.current.focus()
+    #print("OverviewView")
 
-    # Grab the settings context to load template data after creation. This just returns early/no logic if already loaded
-    settings = ft.use_context(SettingsContext)
-    template.load_template(settings)
+    # Builds a ctrl for each section within the overview view.
+    def build_section_views():
+        print("Built Overview Sections")
+        return [
+            OverviewSectionView(section)
+            for section in template.sections
+        ]
 
-    adding_new_section, set_adding_new_section = ft.use_state(False)
-
-    tab_header_ref = ft.use_ref(ft.Ref(ft.Row()))
-    new_section_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
-
-    tab_button_controls = ft.use_memo(
-        lambda: [
-            ft.Text("Overview")
-        ] + [
-            SectionTab(template, index + 1, section_name, key=f"section-{index}:{template.id}") for index, section_name in enumerate(template.sections)
-        ],
-        dependencies=[tuple(template.sections)]
-    )    
+    
 
     thumbnail = ft.Container()  # Just a container to hold the one larger image
-
+    
     # The row that holds our images at the top of the overview tab
     image_gallery = ft.Row(
         spacing=IMAGES_SPACING, 
@@ -484,40 +394,187 @@ def TemplateView(template: Template, story: Story):
 
     for idx, image in enumerate(template.images):
         if idx == 0:
-            thumbnail.content = Image(idx, image, template.set_image, template.clear_image, is_thumbnail=True)
+            thumbnail.content = Image(idx, image, template.set_image, template.clear_image)
         else:
             image_gallery.controls.append(Image(idx, image, template.set_image, template.clear_image))
+
+    # Memo the views for the section, since the overview gets rebuilt on every tab change
+    section_views = ft.use_memo(
+        lambda: build_section_views(),
+        dependencies=[template.sections]
+    )
 
     # Column that holds our sections controls within the overview tab
     overview_sections = ft.Column(
         spacing=20, 
         tight=True,
-        controls=[
-            OverviewSection(template, section_name, sections)
-            for section_name, sections in template.sections.items()
-        ]
+        controls=section_views
     )
 
-    # The 'view' (column) of our Overview tab, which contains our images, description, and modified sections of each section
-    overview_view = ft.Column([
-        ft.Row(
-            spacing=IMAGES_SPACING * 2,
-            controls=[
-                thumbnail,      # Holds the first image, which is displayed larger than the rest
-                image_gallery,
-                ft.Column([
-                    ft.Text("Description", size=18, weight=ft.FontWeight.BOLD),
-                    Description(
-                        template, 
-                        bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
-                        label=None,
-                        margin=None
-                    ),
-                ], expand=True)
-            ]
+    # Column format
+    return ft.Column(
+        scroll=ft.ScrollMode.HIDDEN, 
+        expand=True,
+        controls=[
+            ft.Row(
+                spacing=IMAGES_SPACING * 2,
+                controls=[
+                    thumbnail,      # Holds the first image, which is displayed larger than the rest
+                    image_gallery,
+                    ft.Column(
+                        expand=True,
+                        controls=[
+                            ft.Text("Description", size=18, weight=ft.FontWeight.BOLD),
+                            Description(
+                                template, 
+                                bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST,
+                                label=None,
+                                margin=None
+                            ),
+                        ]
+                    )
+                ]
+            ),
+            overview_sections,
+        ]
+    )
+    
+
+# Builds a tab control for the given section index and name
+@ft.component
+def SectionTab(
+    index: int, 
+    section: Section, 
+    sections_length: int,
+    change_tab: callable, 
+    move_section: callable, 
+    delete_section: callable
+):
+
+    # Rename the section
+    def handle_rename_section(e=None):
+        
+        def confirm_rename(e=None):
+            section.rename(section_title_tf.value)
+            ft.context.page.pop_dialog()
+            
+        section_title_tf = shad.Input(
+            value=section.name,
+            autofocus=True, 
+            on_submit=confirm_rename,
+        )
+
+        ft.context.page.show_dialog(
+            shad.Dialog(      
+                title=f"Rename {section.name}", 
+                content=section_title_tf,
+                # Our two action buttons at the bottom of the dialog
+                actions=[
+                    shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                    shad.Button("Rename", on_click=confirm_rename, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
+                ],
+            )
+        )
+
+    def move_section_left(e=None):
+        move_section(index - 1, index - 2)
+
+    def move_section_right(e=None):
+        move_section(index - 1, index)
+  
+    # First one can't be deleted, since the tabs need 2 or more tabs (overview + section 1)
+    if index == 0:   
+        return ft.Text(section.name, data=index)
+
+    # Otherwise build out a context menu tab with delete option
+    return shad.ContextMenu(    # CM so we can right click on the tab
+        content=ft.GestureDetector(     # GD to switch tabs since the CM blocks click events :(
+            ft.Row([ft.Text(section.name)], alignment=ft.MainAxisAlignment.CENTER), # Row forces text to take up the full width of the tab
+            on_tap=change_tab, 
+            data=index  # Hold index so we know which tab was right clicked or changed to
         ),
-        overview_sections,
-    ], scroll=ft.ScrollMode.HIDDEN, expand=True)
+        items=[
+            shad.MenuItem(
+                "Rename", ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY, 20),
+                on_click=handle_rename_section,
+            ),
+            shad.MenuItem(
+                "Move Left", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20, rotate=math.pi),
+                on_click=move_section_left, 
+                disabled=index <= 1
+            ),
+            shad.MenuItem(
+                "Move Right", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20),
+                on_click=move_section_right, 
+                disabled=index >= sections_length
+            ),
+            shad.Separator(ft.Margin.symmetric(vertical=4)),
+            shad.MenuItem(  # Delete section option
+                "Delete Section", ft.Icon(ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 20),
+                on_click=lambda: delete_section(index - 1), 
+                disabled=sections_length <= 1
+            )
+        ],
+    )
+
+@ft.component
+def TemplateView(template: Template, story: Story):
+
+    # Function that resets the tab button controls
+    def build_tab_ctrls() -> list[ft.Control]:
+
+        print("Rebuilt tab ctrls")
+
+        return [ft.Text("Overview")] + [
+            SectionTab(
+                index + 1, 
+                section, 
+                len(template.sections),
+                change_tab=change_tab,
+                move_section=template.move_section,
+                delete_section=template.delete_section,
+            ) 
+            for index, section in enumerate(template.sections)
+        ]
+        
+
+    def build_section_views():
+
+        print("Rebuilt Section Views")
+
+
+        # Create the new views
+        return [OverviewView(template)] + [
+            SectionView(section) for section in template.sections
+        ]
+
+
+    # Show the tf to the right of the tabs to name a new section and hide the button
+    async def new_section_clicked(e=None):
+        set_adding_new_section(True)
+        await asyncio.sleep(0.05)
+        await tab_header_ref.current.scroll_to(offset=-1, duration=ft.Duration(milliseconds=200))
+        await new_section_tf_ref.current.focus()
+
+    # Change the tab manually
+    def change_tab(e: ft.Event[ft.Control]):
+
+        if isinstance(e.control, ft.GestureDetector):   # Handle our manual tab switching via gesture detector
+            new_index = e.control.data
+        else:
+            new_index = e.control.selected_index    # Use built in tab switching
+        template.selected_index = new_index   # Update data
+
+    adding_new_section, set_adding_new_section = ft.use_state(False)
+
+    tab_header_ref = ft.use_ref(ft.Ref(ft.Row()))
+    new_section_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
+
+    # Tab ctrls
+    tab_ctrls = ft.use_memo(
+        build_tab_ctrls,
+        dependencies=[template.sections]
+    )   
 
     # Button to add new sections
     new_section_button = ft.IconButton(
@@ -529,10 +586,15 @@ def TemplateView(template: Template, story: Story):
         style=ft.ButtonStyle(shape=ft.RoundedRectangleBorder(radius=8), mouse_cursor=ft.MouseCursor.CLICK, padding=ft.Padding.symmetric(vertical=5, horizontal=9))
     )
 
+    def handle_add_section(e: ft.Event[ft.TextField]):
+        template.add_section(e.control.value)
+
     # Textfield for adding new sections
     new_section_tf = ft.TextField(
-        autofocus=True, label="Section Name", capitalization=ft.TextCapitalization.SENTENCES, 
-        on_submit=lambda e: template.add_section(e.control.value), dense=True, bgcolor=ft.Colors.SURFACE,
+        autofocus=True, label="Section Name", 
+        capitalization=ft.TextCapitalization.SENTENCES, 
+        on_submit=handle_add_section, 
+        dense=True, bgcolor=ft.Colors.SURFACE,
         content_padding=ft.Padding.symmetric(vertical=8, horizontal=10),
         visible=adding_new_section,
         on_blur=lambda: set_adding_new_section(False),
@@ -543,11 +605,9 @@ def TemplateView(template: Template, story: Story):
     tab_buttons = ft.CupertinoSlidingSegmentedButton(
         thumb_color=ft.Colors.SURFACE,
         selected_index=template.selected_index,
-        on_change=lambda e: change_tab(template, e),
-        controls=tab_button_controls     
+        on_change=change_tab,
+        controls=tab_ctrls  
     )
-
-    
 
     # Simple header to hold our tab buttons + a button and textfield to add new sections
     tab_header = ft.Row([  
@@ -559,17 +619,15 @@ def TemplateView(template: Template, story: Story):
     ], scroll=ft.ScrollMode.AUTO, ref=tab_header_ref)
 
 
-    tab_views_controls = ft.use_memo(
-        lambda: [overview_view] + [
-            Section(template, section_name, section_data) for section_name, section_data in template.sections.items()
-        ],
-        dependencies=[tuple(template.sections), template.sections, template.images]
+    tab_views_ctrls = ft.use_memo(
+        build_section_views,
+        dependencies=[template.sections]
     )
 
     # Our tab views
     tab_views = ft.TabBarView(
         expand=True, 
-        controls=tab_views_controls
+        controls=tab_views_ctrls
     )
 
     # The tabs control to manage our tab buttons and views
@@ -577,7 +635,7 @@ def TemplateView(template: Template, story: Story):
         length=max(0, len(template.sections) + 1),  # Add 1 for overview section
         selected_index=template.selected_index, 
         expand=True,
-        on_change=lambda e: change_tab(template, e),
+        on_change=change_tab,
         margin=ft.Margin.only(left=16, top=6, bottom=16),
         content=ft.Column(
             expand=True,
@@ -588,6 +646,9 @@ def TemplateView(template: Template, story: Story):
             ]
         ), 
     )
+
+    #TODO: Overview and the current section get rebuilt only when there is a section change, everything else is the same
+    # Tabs get rebuilt only on a tab action (rename, move, delete, select new tab, add)
 
     # Sidebars width
     sidebar_width, set_sidebar_width = ft.use_state(0)

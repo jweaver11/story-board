@@ -43,9 +43,13 @@ class Settings:
     show_canvas_rail: bool = True
     rail_sort_method: str = "alphabetical"
     dlg_category: int = 0   # Which category the settings dlg has open
+    bookmarks: list[str] = field(default_factory=list)  # Bookmark bar for web view
 
-    # Our widgets dict used for creating new widgets and templates. Stores their data for preferences
+    # Our widgets dict used for creating new widgets and templates. Stores their data for preferences.
+    # Order matters since this is the order they show up when creating new widgets and templates.
     widgets: dict = field(default_factory=lambda: {
+
+        # Main widgets
         'google_doc': {'color': "primary", 'icon': 'google_doc'},
         'manuscript': {'color': "primary", 'icon': 'manuscript', 'export_file_type': ".docx"},
         'note': {'color': "primary", 'icon': 'note', 'card_size': "medium"},
@@ -55,32 +59,9 @@ class Settings:
         'relationship_map': {'color': "primary", 'icon': 'relationship_map', 'view_mode': "curved"},
         'map': {'color': "primary", 'icon': 'map', 'background_color': None, 'background_image': "map_bg_fantasy_dark.png"},
         'web_view': {'color': "primary", 'icon': 'web_view'},
-        'radar_chart': {
-            'color': "primary",
-            'icon': 'radar_chart',
-            'round': True,   # If chart is round or polygon based on nodes
-            'tick_count': 2,    # Number of lines between the center and outer edge of the chart
-            'show_tick_labels': False,      # Whether to show the labels for each tick line or not
-            'rotate_node_titles': True,    # Whether to keep our titles flat and not rotate them with the chart or not
-        },
-        'bar_chart': {
-            'color': "primary",
-            'icon': 'bar_chart',
-            'show_labels': True,           
-            'rod_shape': "rounded",          
-            'rod_width': 30,     
-            'rod_spacing': 4,    
-            'stack_rods': False,      
-            'show_horizontal_grid_lines': True,
-            'show_vertical_grid_lines': False,
-        },
-        # Bar chart, radar chart
-
-        # WIP widgets
-        #'canvas_board': {'color': "primary"},
-        #'canvas': {'color': "primary", 'export_file_type': ".png"},
-        #'comic_preview': {'color': "primary", 'preview_direction': "vertical", 'preview_scale': 2},                 
-
+        'radar_chart': {'color': "primary", 'icon': 'radar_chart', 'round': True, 'tick_count': 2, 'show_tick_labels': False, 'rotate_node_titles': True},
+        'bar_chart': {'color': "primary",'icon': 'bar_chart', 'show_labels': True, 'rod_shape': "rounded", 'rod_width': 30, 'rod_spacing': 4, 'stack_rods': False, 'show_horizontal_grid_lines': True, 'show_vertical_grid_lines': False},
+         
         # Template widgets
         'character': {'color': "primary", 'icon': 'character', 'sections': default_character_template_data()},
         'world': {'color': "primary", 'icon': 'world', 'sections': default_world_template_data()},
@@ -88,6 +69,11 @@ class Settings:
         'weapon': {'color': "primary", 'icon': 'weapon', 'sections': default_weapon_template_data()},
         'armor': {'color': "primary", 'icon': 'armor', 'sections': default_armor_template_data()},
         'macguffin': {'color': "primary", 'icon': 'macguffin', 'sections': default_macguffin_template_data()}
+
+        # WIP widgets
+        #'canvas_board': {'color': "primary"},
+        #'canvas': {'color': "primary", 'export_file_type': ".png"},
+        #'comic_preview': {'color': "primary", 'preview_direction': "vertical", 'preview_scale': 2},      
     })
 
 

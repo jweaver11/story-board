@@ -1,38 +1,51 @@
 
-def default_item_template_data() -> dict:
-    return {
-        'Basic': {
-            'Aliases': "",
-            'Type': "",
-            'Rarity': "",
-            'Origin': "",
-            'Cost': "",
-            'Location': "",
-            'Count': "",
-            'Restrictions': "",
+def default_item_template_data() -> list:
+
+    return [
+        {
+            'name': "Basic",
+            'fields': {
+                'Aliases': "",
+                'Type': "",
+                'Rarity': "",
+                'Origin': "",
+                'Cost': "",
+                'Location': "",
+                'Count': "",
+                'Restrictions': "",
+            }
         },
-        'Physical Description': {
-            'Size': "",
-            'Color': "",
-            'Weight': "",
-            'Material': ""
-        }, 
-        'Combat Stats': {
-            'Attack': "",
-            'Defense': "",
-            'Speed': "",
-            'Range': "",
-            'Durability': "",
+        {
+            'name': "Physical Description",
+            'fields': {
+                'Size': "",
+                'Color': "",
+                'Weight': "",
+                'Material': ""
+            }
         },
-        'Enchantments': {
-            'Offense': "",
-            'Defense': "",
-            'Utility': "",
-            'Passive': "",
-            'Elemental Affinity': "",
-            'Conditions': "",
-            'Drawbacks': "",
-            'Duration': "",
-            'Cooldown': "",
+        {
+            'name': "Combat Stats",
+            'fields': {
+                'Attack': "",
+                'Defense': "",
+                'Speed': "",
+                'Range': "",
+                'Durability': "",
+            }
         },
-    }
+        {
+            'name': "Enchantments",
+            'fields': {
+                'Offense': "",
+                'Defense': "",
+                'Utility': "",
+                'Passive': "",
+                'Elemental Affinity': "",
+                'Conditions': "",
+                'Drawbacks': "",
+                'Duration': "",
+                'Cooldown': "",
+            }
+        }
+    ]

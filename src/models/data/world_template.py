@@ -2,47 +2,69 @@
 Default data dict for world data templates 
 '''
 
-def default_world_template_data() -> dict:
-    return  {
-        'Basic': {
-            'Aliases': "",
-            'Type': "",
-            'Origin': "",
-            'Lore': "",
-            'History': "",
-            'Era': ""
+def default_world_template_data() -> list:
+
+    return [
+        {
+            'name': "Basic",
+            'fields': {
+                'Aliases': "",
+                'Type': "",
+                'Origin': "",
+                'Lore': "",
+                'History': "",
+                'Era': ""
+            }
         },
-        'Locations & States': {},
-        'Species & Races': {},
-        'Magic & Technology': {
-            'Magic': "",
-            'Rules': "",
-            'Technology': "",
-            'Limits': "",
-            'Other': "",
+        {
+            'name': "Locations & States",
+            'fields': {}
         },
-        'Cosmography': {
-            'Size': "",
-            'Climate': "",
-            'Astronomy': "",
-            'Geography': "",
-            'Topography': "",
-            'Nature': ""
+        {
+            'name': "Species & Races",
+            'fields': {}
         },
-        'Cultures': {
-            'Societies': "",
-            'Languages': "",
-            'Religions': "",
-            'Traditions': "",
-            'Customs': "",
-            'Arts': "",
-            'Cuisine': "",
+        {
+            'name': "Magic & Technology",
+            'fields': {
+                'Magic': "",
+                'Rules': "",
+                'Technology': "",
+                'Limits': "",
+                'Other': "",
+            }
         },
-        'Economy': {
-            'Currency': "",
-            'Trade': "",
-            'Goods': "",
-            'Resources': "",
-            'Services': "",
+        {
+            'name': "Cosmography",
+            'fields': {
+                'Size': "",
+                'Climate': "",
+                'Astronomy': "",
+                'Geography': "",
+                'Topography': "",
+                'Nature': ""
+            }
         },
-    }
+        {
+            'name': "Cultures",
+            'fields': {
+                'Societies': "",
+                'Languages': "",
+                'Religions': "",
+                'Traditions': "",
+                'Customs': "",
+                'Arts': "",
+                'Cuisine': "",
+            }
+        },
+        {
+            'name': "Economy",
+            'fields': {
+                'Currency': "",
+                'Trade': "",
+                'Goods': "",
+                'Resources': "",
+                'Services': "",
+            }
+        }
+    ]

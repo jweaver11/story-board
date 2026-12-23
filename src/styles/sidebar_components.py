@@ -18,7 +18,7 @@ def Notes(obj: dataclass):
             on_blur=lambda e: obj.__setattr__('notes', e.control.value),
             min_height=80,
             expand=True,
-            border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.OUTLINE_VARIANT), border_radius=4),
+            border=ft.OutlineInputBorder(side=ft.BorderSide(width=2, color=ft.Colors.OUTLINE_VARIANT), border_radius=4),
             multiline=True,
             dense=True,
             min_lines=4
