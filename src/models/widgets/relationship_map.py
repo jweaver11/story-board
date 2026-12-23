@@ -20,6 +20,7 @@ from dataclasses import dataclass, field
 from styles.popovers import ColorPopover
 from utils.clamp import clamp_position
 from styles.interactive_viewer import InteractiveViewer
+import asyncio
 
 NODE_LABEL_HEIGHT = 20  # Height of label above each widget img
 NODE_IMAGE_SIZE = 150   # Size of the widget image itself
@@ -343,8 +344,8 @@ def ConnectionIcon(connection: Connection, source_node: WidgetNode, target_node:
     async def toggle_notes(e=None):
         set_show_notes(not show_notes)
         connection.__setattr__('notes', notes_text_ref.current.value)
-        if show_notes:
-            await notes_text_ref.current.focus()
+        yield
+        await notes_text_ref.current.focus()
 
     # State tracking
     is_highlighting, set_is_highlighting = ft.use_state(False)  # Highlight when hovering over this icon
