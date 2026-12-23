@@ -1365,14 +1365,13 @@ def DefaultWidgetIconSelect(widget_tag: str, settings: Settings, story: Story):
             set_icons_open(False) # Close the popover when an icon is selected
             settings.set_default_widget_icon(widget_tag, new_icon, story)
 
-        sorted_all_icons = add_all_icons(widget_icons)
         return [
             shad.Button(
                 ft.Icon(icon, ft.Colors.ON_SURFACE),
                 on_click=lambda e, i=icon_str: handle_set_icon(i), data=icon_str,
                 variant=shad.ButtonVariant.GHOST,
                 size=shad.ButtonSize.SM,
-            ) for icon_str, icon in sorted_all_icons.items()
+            ) for icon_str, icon in all_icons.items() 
         ]
 
     icons_open, set_icons_open = ft.use_state(False)

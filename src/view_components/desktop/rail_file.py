@@ -148,7 +148,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
                     border_radius=4,
                     on_click=show_widget,
                     data=widget.id,
-                    padding=ft.Padding.symmetric(vertical=2),
+                    padding=ft.Padding(0, 2, 0, 2),
                     bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting else None
                 ),
                 items=get_menu_options(),

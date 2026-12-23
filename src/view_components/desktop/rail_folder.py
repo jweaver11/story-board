@@ -337,7 +337,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         open=show_notes,
         on_dismiss=toggle_notes,
         width=0,
-        margin=ft.Margin(left=6),
+        #margin=ft.Margin(left=6),
     )
 
     sub_folder_controls = ft.use_memo(
@@ -355,7 +355,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         items=menu_items(),
         open_on_tap=True,
         opacity=1 if show_cm else 0,
-        
+        margin=ft.Margin(left=6),
     )
 
     # The expansiontile that will hold everything
@@ -370,10 +370,11 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
                         [
                             ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, margin=ft.Margin(right=6)),  # icon
                             ft.Text(value=folder.name, weight=ft.FontWeight.BOLD, text_align="left", expand=True, overflow=ft.TextOverflow.ELLIPSIS),
-                            notes_popover, # Shows the popover for the textarea for the notes
                             context_menu,
+                            notes_popover,  # Shows the notes
                         ], 
-                        expand=True, spacing=0, 
+                        expand=True, 
+                        spacing=0, 
                         tooltip=Tooltip(message=folder.notes)
                     ),
                 ),
@@ -381,14 +382,16 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             )
         ),
         #show_trailing_icon=False,
-        dense=True, min_tile_height=0,
+        #affinity=ft.TileAffinity.LEADING,
+        dense=True, 
+        min_tile_height=0,
         collapsed_shape=ft.RoundedRectangleBorder(radius=4),
         visual_density=ft.VisualDensity.COMPACT,
         expanded=folder.expanded,
         tile_padding=ft.Padding(6, 2, 6, 2),
         icon_color=folder.color, 
         adaptive=True,
-        controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented slightly
+        controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented
         expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
         shape=ft.RoundedRectangleBorder(radius=4),
         on_change=lambda e: folder.__setattr__('expanded', e.control.expanded),
