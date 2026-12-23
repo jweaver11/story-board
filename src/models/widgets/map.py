@@ -509,6 +509,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
     
         # Uploads an image and sets it as the background image for our map
         async def handle_set_bg_image(e: ft.Event[ft.MenuItemButton]):
+            set_show_bg_options(False)
             
             files = await ft.FilePicker().pick_files(allow_multiple=False, allowed_extensions=["jpg", "jpeg", "png", "webp", "jfif"])
             if files:
@@ -530,6 +531,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
         def handle_set_built_in_image(e: ft.Event[ft.MenuItemButton]):
             map.background_image = e.control.data
             map.background_color = None
+            set_show_bg_options(False)
 
         def set_bg_color(e=None):
 
@@ -541,6 +543,8 @@ def MapView(map: Map, story: Story) -> ft.Container:
                 map.background_image = None
                 map.background_color = color
                 ft.context.page.pop_dialog()
+
+            set_show_bg_options(False)
             
             color = map.background_color
             color_picker = ColorPicker(
@@ -583,7 +587,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
                 shad.MenuItem(
                     content=ft.Row([ft.Text("Background"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
                     leading=ft.Icon(ft.Icons.IMAGE_OUTLINED, ft.Colors.PRIMARY, size=20),
-                    #on_click=toggle_bg_popover, 
+                    on_click=lambda: set_show_bg_options(True), 
                     close_on_click=False, 
                 ),
                 ft.Column([
@@ -618,7 +622,8 @@ def MapView(map: Map, story: Story) -> ft.Container:
                         data="map_bg_space.jpg", on_click=handle_set_built_in_image,
                     ), 
                 ], tight=True, width=150, spacing=0),
-                #on_dismiss=close_popovers
+                open=show_bg_options,
+                on_dismiss=lambda: set_show_bg_options(False)
             ),
         ]
 
@@ -633,6 +638,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
 
     # State management
     new_item_position = ft.use_ref(None)
+    show_bg_options, set_show_bg_options = ft.use_state(False)  # State for whether the background options popover is visible
 
     background = ft.Container(           # Background container
         ignore_interactions=True,
