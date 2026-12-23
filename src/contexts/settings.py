@@ -190,7 +190,7 @@ def SettingsTitle(dlg_category: str, set_show: callable):
 def SettingsBody(app, settings: Settings, set_show: callable, story: Story=None):
 
 
-    sections = ("Appearance", "Widgets", "Templates", "Resources", "Cloud", "Upcoming Features", "Update Log")
+    sections = ("Appearance", "Widgets", "Templates", "Resources", "Cloud", "Upcoming Features", "Change Log")
     section_icons = (
         ft.Icons.COLOR_LENS_OUTLINED,
         ft.Icons.NOW_WIDGETS_OUTLINED,

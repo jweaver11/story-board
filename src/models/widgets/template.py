@@ -39,7 +39,7 @@ class Template(Widget):
         if not self.sections:
             if self.has_created_section_data:   # Don't recreate after the first time
                 return
-            data = deepcopy(settings.templates.get(self.tag, {}))
+            data = deepcopy(settings.widgets.get(self.tag, {}).get("sections", {}))
             self.sections = data
             self.has_created_section_data = True
 
