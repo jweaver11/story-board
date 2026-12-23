@@ -283,8 +283,8 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     async def toggle_notes(e=None):
         set_show_notes(not show_notes)
         folder.__setattr__('notes', notes_tf_ref.current.value)
-        if show_notes:
-            await notes_tf_ref.current.focus()
+        yield
+        await notes_tf_ref.current.focus()
 
     adding_new_item, set_adding_new_item = ft.use_state(False)
     new_item_tag, set_new_item_tag = ft.use_state("")
