@@ -41,6 +41,7 @@ class Note(Widget):
 
     def create_card(self):
         self.cards.append(Card())
+        #self.cards = [*[card for card in self.cards]]
 
     # Delete a card from the list
     def delete_card(self, idx: int):
@@ -49,8 +50,6 @@ class Note(Widget):
 
     def set_card_size(self, size: str):
         self.card_size = size
-        print(f"Card size set to: {size}")
-        self.notify()
 
     # Move a card up or down in the list
     def move_card(self, idx: int, offset: int):
@@ -101,7 +100,7 @@ def get_card_options(note: Note, idx: int, card: Card) -> list[ft.Control]:
 def CardView(idx: int, card: Card, note: Note) -> ft.Card:
 
     # Memoize the menu items for the card to avoid unnecessary recalculations
-    menu_items = ft.use_memo(lambda: get_card_options(note, idx, card), [idx, card, card.color, card.strikethrough])
+   # menu_items = ft.use_memo(lambda: get_card_options(note, idx, card), [idx, card, card.color, card.strikethrough])
 
     match note.card_size:
         case "Small":
@@ -129,7 +128,7 @@ def CardView(idx: int, card: Card, note: Note) -> ft.Card:
             ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT),
             use_padding=True
         ),
-        menu_items,
+        get_card_options(note, idx, card),
         open_on_tap=True
     )
 

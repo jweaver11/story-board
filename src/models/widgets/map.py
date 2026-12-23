@@ -232,8 +232,6 @@ def LocationSidebarBody(location: Location, story: Story) -> ft.Column:
 @ft.component
 def LabelView(label: Label, delete_label: callable) -> ft.GestureDetector:
 
-    print("LabelView")
-
     # Returns our options for our label
     def get_label_options() -> list[shad.MenuItem]:
         return [
@@ -329,8 +327,6 @@ def LabelView(label: Label, delete_label: callable) -> ft.GestureDetector:
 @ft.component
 def LocationView(location: Location, show_location: callable, delete_location: callable) -> ft.GestureDetector:
     """ Rebuilds our map control that holds our plot point and slider """
-
-    print("LocationView")
 
     # Gets our menu options for the location
     def get_menu_options() -> list[ft.Control]:
@@ -508,8 +504,6 @@ def LocationView(location: Location, show_location: callable, delete_location: c
 # Build the map
 @ft.component
 def MapView(map: Map, story: Story) -> ft.Container:
-
-    print("MapView")
 
     def get_new_item_options() -> list[ft.Control]:
     
