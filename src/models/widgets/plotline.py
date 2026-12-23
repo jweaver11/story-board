@@ -177,6 +177,12 @@ class Plotline(Widget):
             self.sidebar_visible = True
             self.visible_plot_point = plot_point_id
 
+@ft.component
+def PlotPointHeader(plot_point: PlotPoint) -> ft.Row:
+    return ft.Row([SidebarTitleTextField(
+        value=plot_point.title,
+        on_change=lambda e: plot_point.__setattr__('title', e.control.value)
+    )])
 
 @ft.component
 def PlotPointSidebarBody(plot_point: PlotPoint, story: Story) -> ft.Column:
@@ -603,10 +609,7 @@ def PlotlineView(plotline: Plotline, story: Story):
     )
 
     # Lazy build our sidebar controls if we are showing a plot point in the sidebar or not
-    header = ft.Row([SidebarTitleTextField(
-        value=plotline.plot_points.get(plotline.visible_plot_point).title,
-        on_blur=lambda e: plotline.plot_points.get(plotline.visible_plot_point).__setattr__('title', e.control.value)
-    )]) if plotline.visible_plot_point else None
+    header = PlotPointHeader(plotline.plot_points.get(plotline.visible_plot_point)) if plotline.visible_plot_point else None
     body = PlotPointSidebarBody(plotline.plot_points.get(plotline.visible_plot_point), story) if plotline.visible_plot_point else None  # Plot point sidebar
     footer = ft.Row([Description(plotline.plot_points.get(plotline.visible_plot_point))]) if plotline.visible_plot_point else None
 

@@ -183,6 +183,13 @@ def set_location_image_items(location: Location, show_divider: bool=True) -> lis
     ]
 
 @ft.component
+def LocationHeader(location: Location) -> ft.Row:
+    return ft.Row([SidebarTitleTextField(
+        value=location.title,
+        on_change=lambda e: location.__setattr__('title', e.control.value)
+    )])
+
+@ft.component
 def LocationSidebarBody(location: Location, story: Story) -> ft.Column:
 
     
@@ -292,7 +299,7 @@ def LabelView(label: Label, delete_label: callable) -> ft.GestureDetector:
         expand=True, 
         text_align=ft.TextAlign.CENTER,
         content_padding=ft.Padding.all(0),
-        on_blur=lambda e: label.__setattr__('value', e.control.value), 
+        on_change=lambda e: label.__setattr__('value', e.control.value), 
         dense=True,
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         multiline=True,
@@ -702,10 +709,7 @@ def MapView(map: Map, story: Story) -> ft.Container:
 
     # Lazy build our sidebar controls if we are showing a plot point in the sidebar or not
     sidebar_body_ctrls = [] if not map.visible_location else []  # Normal map sidebar
-    header = ft.Row([SidebarTitleTextField(
-        value=map.locations.get(map.visible_location).title,
-        on_blur=lambda e: map.locations.get(map.visible_location).__setattr__('title', e.control.value)
-    )]) if map.visible_location else None
+    header = LocationHeader(map.locations.get(map.visible_location)) if map.visible_location else None
     body = LocationSidebarBody(map.locations.get(map.visible_location), story) if map.visible_location else None  # Plot point sidebar
     footer = ft.Row([Description(map.locations.get(map.visible_location))]) if map.visible_location else None
     
