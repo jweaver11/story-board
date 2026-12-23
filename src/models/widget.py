@@ -22,7 +22,7 @@ from dataclasses import dataclass, field, fields, asdict, is_dataclass
 from utils.delete_file import delete_file
 from contexts.contexts import StoryContext, SettingsContext
 from utils.check_unique import get_filename
-from styles.sidebar_components import NotesColumn, TiesSearchBar
+from styles.sidebar_components import TiesSearchBar, Notes
 
 @ft.observable
 @dataclass
@@ -39,7 +39,7 @@ class Widget:
     color: str = "primary"                  
     sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data
     ties: list[str] = field(default_factory=list)   # A list of widget id's that tie to this widget
-    notes: list[str] = field(default_factory=list)                # Several widgets have notes{'label': str(), 'value': str()}
+    notes: str = ""
     images: list[str] = field(default_factory=lambda: ["", "", "", "", ""])     # images of this widget. Only template uses it, but Connection Maps view them as well
     created_at: float = field(default_factory=lambda: time.time())
     has_shown_new_widget_toast: bool = False     # Certain widgets have info toasts to show when first created
@@ -103,17 +103,6 @@ class Widget:
     def set_thumnail(self, img: str):
         self.images[0] = img
         self.notify()
-        
-    def add_note(self, label: str=""):
-        self.notes.append({'label': label, 'value': ''})
-
-    def save_note(self, idx: int, value: str):
-        if len(self.notes) > idx:
-            self.notes[idx]['value'] = value
-
-    def delete_note(self, idx: int):
-        if len(self.notes) > idx:
-            self.notes.pop(idx)
 
     def add_tie(self, widget_id: str):
         if widget_id not in self.ties:
@@ -175,8 +164,17 @@ def Sidebar(
     sidebar_footer = ft.Row([Description(widget)])
 
     # Where we build the different content in each sidebar
-    sidebar_column_ref = ft.use_ref(ft.Ref(ft.Column()))
-    sidebar_body = ft.Column([*body_ctrls, TiesSearchBar(widget, story), NotesColumn(widget, sidebar_column_ref)], scroll=ft.ScrollMode.HIDDEN, expand=True, spacing=0, ref=sidebar_column_ref)
+    sidebar_body = ft.Column(
+        scroll=ft.ScrollMode.HIDDEN, 
+        expand=True, 
+        spacing=0, 
+        controls=[
+            *body_ctrls, 
+            TiesSearchBar(widget, story), 
+            ft.Text(f"Notes", style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16), margin=ft.Margin.only(bottom=4, top=10)),
+            Notes(widget)
+        ], 
+    )
 
     # Container on right side of widgets to hold mini widgets or sidebar info
     return ft.Row(

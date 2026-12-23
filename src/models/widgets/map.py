@@ -21,7 +21,7 @@ from utils.clamp import clamp_position
 from styles.popovers import ColorPopover, IconPopover, SizePopover
 from styles.icons import all_icons, location_icons
 from styles.tooltip import Tooltip
-from styles.sidebar_components import NotesColumn, TiesSearchBar
+from styles.sidebar_components import TiesSearchBar, Notes
 from styles.interactive_viewer import InteractiveViewer
 
 MAP_WIDTH = 2000
@@ -64,7 +64,7 @@ class Location:
     top: int = LOCATION_HEIGHT.get('Small')
 
     ties: list[str] = field(default_factory=list)
-    notes: list = field(default_factory=list)
+    notes: str = ""
 
     thumbnail: str = ""      # Thumbnail image for this location, shown in sidebar and when hovering over the location on the map
     map_id: str = ""                       # id of map we're connected too (if we're connected to one)
@@ -75,13 +75,6 @@ class Location:
         self.icon = icon
     def set_icon_size(self, icon_size: str):
         self.icon_size = icon_size
-
-    def add_note(self, label: str=""):
-        self.notes.append({'label': label, 'value': ''})
-
-    def delete_note(self, idx: int):
-        if len(self.notes) > idx:
-            self.notes.pop(idx)
 
     def add_tie(self, widget_id: str):
         if widget_id not in self.ties:
@@ -228,11 +221,11 @@ def LocationSidebarBody(location: Location, story: Story) -> ft.Column:
         expand=True, 
         spacing=10, 
         ref=sidebar_column_ref,
-        horizontal_alignment=ft.CrossAxisAlignment.CENTER,
         controls=[
-            set_image_preview_button,
+            ft.Row([set_image_preview_button], alignment=ft.MainAxisAlignment.CENTER),
             TiesSearchBar(location, story),
-            NotesColumn(location, sidebar_column_ref)
+            ft.Text(f"Notes", style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16), margin=ft.Margin.only(bottom=4, top=10)),
+            Notes(location)
         ], 
     )
 

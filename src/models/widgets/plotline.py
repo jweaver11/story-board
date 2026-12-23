@@ -12,9 +12,8 @@ import flet_shadcn_ui as shad
 from styles.text_styles import context_menu_text
 from dataclasses import dataclass, field
 from styles.popovers import ColorPopover, IconPopover, SizePopover
-from styles.sidebar_components import TiesSearchBar
+from styles.sidebar_components import TiesSearchBar, Notes
 from styles.icons import all_icons, plot_point_icons
-from styles.sidebar_components import NotesColumn
 from utils.clamp import clamp_position
 from styles.interactive_viewer import InteractiveViewer
 
@@ -57,7 +56,7 @@ class PlotPoint:
     ties: list[str] = field(default_factory=list) 
 
     # Notes associated with the plot point
-    notes: list[str] = field(default_factory=list)
+    notes: str = ""
 
     def set_color(self, color: str):
         self.color = color
@@ -190,7 +189,8 @@ def PlotPointSidebarBody(plot_point: PlotPoint, story: Story) -> ft.Column:
         ref=sidebar_column_ref,
         controls=[
             TiesSearchBar(plot_point, story),
-            NotesColumn(plot_point, sidebar_column_ref)
+            ft.Text(f"Notes", style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16), margin=ft.Margin.only(bottom=4, top=10)),
+            Notes(plot_point)
         ], 
     )
 
