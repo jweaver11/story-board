@@ -232,21 +232,31 @@ def ManuscriptView(manuscript: Manuscript, story: Story) -> WidgetView:
                     wc += len(block["insert"].split())
         set_word_count(f"Word Count: {wc}")
 
-    # Save the manuscript before it leaves the page
-    async def save_manuscript_data():
-        manuscript.manuscript_data = await quill_ref.current.save()
 
+    
+
+    # Saves the ref of our quill editor without flooding the ui with updates
+    async def save_manuscript_data(e=None):
+        quill_data_ref.current = await quill_ref.current.save()
+
+    # Sets whatever our most up to date data is to the manuscript object
+    def set_manuscript_data():
+            manuscript.manuscript_data = quill_data_ref.current
+
+    # Hides the word count popover and updates the word count
     def hide_word_count(_=None):
         set_show_word_count(False)
         get_word_count()
 
-    settings = ft.use_context(SettingsContext)
+    # State
+    quill_ref = ft.use_ref(ft.Ref(FletQuillEditor()))   # Ref for the editor to save
+    quill_data_ref = ft.use_ref(manuscript.manuscript_data) # Ref to store the current manuscript data without flooding the UI with updates
+    show_word_count, set_show_word_count = ft.use_state(False)  # State for whether the word count popover is visible
+    word_count, set_word_count = ft.use_state(f"Word Count: 0") # State for storing the current word count
 
-    quill_ref = ft.use_ref(ft.Ref(FletQuillEditor()))
-    show_word_count, set_show_word_count = ft.use_state(False)
-    word_count, set_word_count = ft.use_state(f"Word Count: 0")
-
+    # Get word cound on launch and set manuscript data
     ft.use_effect(lambda: get_word_count())
+    ft.on_unmounted(set_manuscript_data)
     
 
     # Word count button
