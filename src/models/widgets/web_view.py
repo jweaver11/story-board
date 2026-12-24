@@ -1,13 +1,15 @@
-''' Class for the WebView, allowing user to connect to external web content '''
+''' Webview widget allows for displaying a browser inside the workspace on mac and mobile, or opening the tab externally on windows and linux '''
 
 import flet as ft
 from models.views.story import Story
-from models.widget import Widget, WidgetView, Sidebar
+from models.widget import Widget, WidgetView
 from styles.text_fields import TextField
 import asyncio
 import flet_webview as fwv
-from flet_webview_all import FletWebviewAll
 from dataclasses import dataclass
+from contexts.contexts import SettingsContext
+from styles.icons import all_icons
+import flet_shadcn_ui as shad
 
 @ft.observable
 @dataclass
@@ -16,136 +18,144 @@ class WebView(Widget):
     tag: str = "web_view"
     icon: str = "web_view"
 
-    url: str = "https://www.google.com" # Current url in the web view
+    url: str = "https://www.google.com"     # Current url in the web view
+    drive_file_id: str = ""     # If we're a google doc, this stores the file ID, and we ALWAYS open it instead
 
+# TODO: Remove web views from visible widgets on launch on windows and linux. Probly story.post_init
     
 
+# The view for the webview in the workspace. This is NEVER called on windows or linux, so no need to handle checks
 @ft.component
 def WebViewView(web_view: WebView, story: Story):
 
-    
-            
-    
-
+    # Go to last visited page in the web view
     async def go_back():
-        if wv.can_go_back():
+        if await wv.can_go_back():
             await wv.go_back()
+            await update_state()
 
+    # Go to next page in the web view
     async def go_forward():
-        if wv.can_go_forward():
+        if await wv.can_go_forward():
             await wv.go_forward()
+            await update_state()
 
-    def show_loading(e=None):
-        progress_bar.visible = True
-        progress_bar.update()
-    def hide_loading(e=None):
-        progress_bar.visible = False
-        progress_bar.update()
-
+    # Refresh the current page in the web view
     async def refresh(e=None):
         await wv.reload()
 
-    def bookmark_url():
-        # TODO: Store bookmarks for the app, not per wv
-        # Give landing page in settings.
-        return
-        if bookmark in bookmarks:
-            return
-        web_view.page.show_dialog()
+    async def page_loaded(e=None):
+        set_is_loading(False)
+        await update_state()
 
     # Set the states of the control buttons after an action
-    def set_control_buttons():
-        return
+    async def update_state(e=None):
+        # Update URL State
+        set_url(await wv_ref.current.get_current_url()) 
+        web_view.url = url
 
-    async def go_to_url(e: ft.Event[ft.TextField]):
-        url = e.control.value
-        web_view.data['url'] = url
-        wv.url = url
+        # Update buttons state
+        if await wv_ref.current.can_go_back():
+            set_can_go_back(True)
+        else:
+            set_can_go_back(False)
+        if await wv_ref.current.can_go_forward():
+            set_can_go_forward(True)
+        else:
+            set_can_go_forward(False)
         
-        wv.update()
-        await wv.open_devtools()
-        print("Loading url: ", url)
+        
+    async def go_to_url(e: ft.Event[ft.Control]):
+        if isinstance(e.control, ft.TextField):
+            new_url = e.control.value
+        else:
+            new_url = e.control.data
+        if new_url:
+            await wv.load_request(new_url)
+            set_url(new_url)
+            web_view.url = new_url
+        await update_state()
 
-    back_button = ControlButton(ft.Icons.ARROW_BACK_OUTLINED, ft.Colors.PRIMARY, on_click=go_back)
-    forward_button = ControlButton(ft.Icons.ARROW_FORWARD_OUTLINED, ft.Colors.PRIMARY, on_click=go_forward,)
-    refresh_button = ControlButton(ft.Icons.REFRESH_OUTLINED, ft.Colors.PRIMARY, on_click=refresh,)
-    bookmark_button = ControlButton(ft.Icons.BOOKMARK_ADD_OUTLINED, ft.Colors.PRIMARY, on_click=bookmark_url, )
-    home_button = ControlButton(ft.Icons.HOME_OUTLINED, ft.Colors.PRIMARY, on_click=lambda e: go_to_url(ft.Event(control=search_bar, value="https://www.google.com")))
-    set_home_button = ControlButton(ft.Icons.HOME_OUTLINED, ft.Colors.PRIMARY, on_click=lambda e: go_to_url(ft.Event(control=search_bar, value="https://www.google.com")))
+    async def go_home(e=None):
+        await wv.load_request("https://www.google.com")
 
-    progress_bar = ft.ProgressBar(visible=False)
 
-    
+    # State
+    is_loading, set_is_loading = ft.use_state(False)
+    url, set_url = ft.use_state(web_view.drive_file_id if web_view.drive_file_id else web_view.url)    # Track the URL as we navigate
+    can_go_back, set_can_go_back = ft.use_state(False)
+    can_go_forward, set_can_go_forward = ft.use_state(False)
+    wv_ref = ft.use_ref(ft.Ref(fwv.WebView()))
+
+    # Control buttons for the web view
+    back_button = ControlButton(ft.Icons.ARROW_BACK_OUTLINED, ft.Colors.PRIMARY if can_go_back else ft.Colors.OUTLINE, on_click=go_back, disabled=not can_go_back)
+    forward_button = ControlButton(ft.Icons.ARROW_FORWARD_OUTLINED, ft.Colors.PRIMARY if can_go_forward else ft.Colors.OUTLINE, on_click=go_forward, disabled=not can_go_forward)
+
+    # Refresh and bookmark buttons
+    refresh_button = ControlButton(ft.Icons.REFRESH_OUTLINED, ft.Colors.PRIMARY, on_click=refresh)
+    home_button = ControlButton(ft.Icons.HOME_OUTLINED, ft.Colors.PRIMARY, on_click=go_home)
+
+    # Search bar for new url
     search_bar = ft.TextField(
-        value=web_view.data.get('url') or "https://www.google.com", 
+        value=url, 
         expand=True,
-        suffix_icon=ft.Row([bookmark_button, set_home_button], spacing=0, tight=True),
         on_submit=go_to_url,
-        prefix_icon=home_button,
+        border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
+        dense=True
     )
-    
-    bookmarks = ft.Row([])
 
+    # Progress loading bar when loading pages
+    loading_bar = ft.ProgressBar(visible=is_loading)
+
+    # Control bar above the web view
     control_bar = ft.Row(
         spacing=0,
         controls=[
             back_button,
             forward_button,
             refresh_button,
-            search_bar
+            home_button,
+            search_bar,
         ],
-        
-    )
-    
-    wv = FletWebviewAll(
-        url=web_view.data.get('url') or "https://www.google.com",
-        expand=True,
-        javascript_channels=["FletBridge"],
-        on_permission_request=lambda e: print(e),
-        ad_block_allowed_domains=["example.com"],   # never block here (subdomains too)
-        ad_block_blocked_domains=["adserver.somedomain.com",],    # always block
-        on_ad_blocked=lambda e: print("blocked", e.url, e.is_main_frame),
-        on_page_started=show_loading,
-        on_page_finished=hide_loading,
-        on_progress=lambda e: print(f"{e.progress}%"),  # Any updates as its loading (usually 1)
-        on_web_resource_error=lambda e: print(e.error_code, e.description),
-        on_javascript_message=lambda e: print(e.channel_name, e.message_body),
-        debugging_enabled=True, allow_webview_permissions=True,
-        ad_block_enabled=False, javascript_mode=True
     )
 
-    # Sidebars width
-    sidebar_width, set_sidebar_width = ft.use_state(0)
+    # The actual web view
+    wv = fwv.WebView(
+        url=url,
+        ref=wv_ref,
+        expand=True,
+        on_page_started=lambda: set_is_loading(True),
+        on_page_ended=page_loaded,
+        on_url_change=update_state,
+        #on_web_resource_error=lambda e: print(f"Web resource error: {e}"),
+    )
+
 
     return WidgetView(
-        content=ft.Row(
-            expand=True,
+        content=ft.Column(
+            expand=True, 
             spacing=0,
             controls=[
-                ft.Column(
-                    expand=True, 
-                    spacing=0,
-                    controls=[
-                        control_bar,
-                        bookmarks,
-                        wv,
-                        progress_bar
-                    ],
-                ),
-                Sidebar(web_view, story, width=sidebar_width),
-            ]
+                control_bar,
+                loading_bar,
+                wv
+            ],
         ),
-        padding=10,
+        padding=0,
         bgcolor=ft.Colors.SURFACE,
-        on_size_change=lambda e: set_sidebar_width(e.width/4),
-        size_change_interval=50,
     )
 
 
 @ft.control
-class ControlButton(ft.IconButton):
-    def __init__(web_view, *args, **kwargs):
-        super().__init__(*args, **kwargs)
-        web_view.style = ft.ButtonStyle(
-            shape=ft.RoundedRectangleBorder(radius=6),
+class ControlButton(ft.Container):
+    def __init__(self, icon: ft.Icon, color: ft.Colors = ft.Colors.PRIMARY, on_click=None, disabled=False):
+        super().__init__(
+            content=ft.Icon(icon, color=color),
+            on_click=on_click,
+            disabled=disabled,
+            ink=True,
+            border_radius=6,
+            padding=4
         )
+
+        

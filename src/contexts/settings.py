@@ -43,7 +43,6 @@ class Settings:
     show_canvas_rail: bool = True
     rail_sort_method: str = "alphabetical"
     dlg_category: int = 0   # Which category the settings dlg has open
-    bookmarks: list[str] = field(default_factory=list)  # Bookmark bar for web view
 
     # Our widgets dict used for creating new widgets and templates. Stores their data for preferences.
     # Order matters since this is the order they show up when creating new widgets and templates.
@@ -75,7 +74,6 @@ class Settings:
         #'canvas': {'color': "primary", 'export_file_type': ".png"},
         #'comic_preview': {'color': "primary", 'preview_direction': "vertical", 'preview_scale': 2},      
     })
-
 
     def set_widget_default(self, tag: str, **values):
         self.widgets.setdefault(tag, {}).get('sections', {}).update(values)

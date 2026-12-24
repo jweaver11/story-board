@@ -70,6 +70,11 @@ class Story:
         if initialize_template:
             ft.context.page.run_task(self.create_template_content)
         self.template_created = True
+
+        # Remove web views from visible widgets on non-Mac and non-mobile platforms
+        if not self.app.is_mac:
+            if not self.app.is_mobile:
+                self.visible_widgets = [w for w in self.visible_widgets if w != "web_view"]
             
         # Load our folders into dataclass objects
         self.folders = {

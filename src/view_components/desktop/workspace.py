@@ -30,7 +30,7 @@ from models.widgets.web_view import WebViewView
 
 
 # Return the appropriate view for a given widget based on its tag
-def get_widget_view(widget: Widget, story: Story, is_mac: bool):
+def get_widget_view(widget: Widget, story: Story):
     tag = widget.tag if widget else None
     match tag:
         case 'manuscript':

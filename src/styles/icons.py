@@ -137,6 +137,7 @@ all_icons.update(connection_icons)
 
 # Any additional icons we might want tagged onto the end
 all_icons.update({
+    'bookmark': ft.Icons.BOOKMARK,
     'account_balance_outlined': ft.Icons.ACCOUNT_BALANCE_OUTLINED,
     'adb_outlined': ft.Icons.ADB_OUTLINED,
     'airplanemode_active_outlined': ft.Icons.AIRPLANEMODE_ACTIVE_OUTLINED,
