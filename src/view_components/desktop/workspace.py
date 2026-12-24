@@ -30,7 +30,7 @@ from models.widgets.web_view import WebViewView
 
 
 # Return the appropriate view for a given widget based on its tag
-def get_widget_view(widget: Widget, story: Story):
+def get_widget_view(widget: Widget, story: Story, is_mac: bool):
     tag = widget.tag if widget else None
     match tag:
         case 'manuscript':
@@ -62,7 +62,7 @@ def create_placeholder_tab_ctrl() -> ft.Tab:
     return ft.Tab(" ")
 
 # Placeholder tab view for when there are no widgets in the workspace
-def create_placeholder_tab_view() -> ft.Container:
+def create_placeholder_view() -> ft.Container:
     return ft.Container(
         ft.Text("Select or create a widget to get started", theme_style=ft.TextThemeStyle.TITLE_LARGE, color=ft.Colors.ON_SURFACE_VARIANT), 
         expand=True, alignment=ft.Alignment.CENTER
@@ -117,22 +117,6 @@ def WorkspaceTabBar(active_widget: Widget | None, workspace_widgets: list[Widget
         width=0 if not workspace_widgets else None
     )
 
-def build_views_list(workspace_widgets: list[Widget], story: Story) -> list[ft.Control]:
-    ''' Returns an empty container for each widget except the visible one, which it returns the widget view for'''
-
-    views = []
-
-    for i, widget in enumerate(workspace_widgets):
-        if i != story.workspace_selected_index:
-            views.append(ft.Container(ft.ProgressRing(width=50, height=50), expand=True, alignment=ft.Alignment.CENTER))  # Empty container for non-visible widgets
-        else:
-            views.append(get_widget_view(widget, story))
-
-    if not views:
-        views.append(create_placeholder_tab_view())
-
-    return views
-
 # Our workspace object that is stored in our story object
 @ft.component
 def Workspace(story: Story, visible: bool=True):
@@ -167,8 +151,7 @@ def Workspace(story: Story, visible: bool=True):
     tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, story.hide_widget, key=f"{story.id}:workspace_tab_bar")
 
     widget_views = ft.use_memo(
-        #lambda: build_views_list(workspace_widgets, story),    # More performative builds
-        lambda: [get_widget_view(widget, story) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_view()],
+        lambda: [get_widget_view(widget, story) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_view()],
         dependencies=[story.visible_widgets, widget_identities, story.workspace_selected_index]
     )
 
