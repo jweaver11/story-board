@@ -155,21 +155,18 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     async def new_item_clicked(e: ft.Event[ft.Control]):
         ''' Shows the textfield for creating new item. Requires what type of item (folder, chapter, note, etc.) '''
 
-        set_adding_new_item(True)
-        
-
-        set_new_item_tag(str(e.control.data))
-        
-        if new_item_tag == "canvas":
+        tag = str(e.control.data)
+        if tag == "canvas":
             ft.context.page.show_dialog(new_canvas_alert_dlg(ft.context.page, story, folder_path))
             return
-        elif new_item_tag == "google_doc":
-            return
-            if not app.is_cloud_authed():
+        elif tag == "google_doc":
+            if not story.app.is_cloud_authed():
                 ft.context.page.show_dialog(shad.Toast("Connect to Google Drive to create a new Google Doc", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
 
-        set_hint_text(new_item_tag.capitalize().replace("_", " ").replace(":", " ") + " Name")
+        set_adding_new_item(True)
+        set_new_item_tag(tag)
+        set_hint_text(tag.capitalize().replace("_", " ").replace(":", " ") + " Name")
 
         # Expand and focus the tf (text field) for new item creation
         if not folder.expanded:
@@ -261,6 +258,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         # Append an overlay to confirm the deletion
         dlg = shad.Dialog(
             title=f"Are you sure you want to delete folder '{folder.name}' forever?",
+            description="Google Docs in this folder and its subfolders will be moved to the Google Drive trash.",
             actions=[
                 shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
                 shad.Button(f"Delete {folder.name}", on_click=_delete_confirmed, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),

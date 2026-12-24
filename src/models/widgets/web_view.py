@@ -5,6 +5,7 @@ from models.views.story import Story
 from models.widget import Widget, WidgetView
 import flet_webview as fwv
 from dataclasses import dataclass
+from utils.google_drive import widget_open_url
 
 @ft.observable
 @dataclass
@@ -44,8 +45,10 @@ def WebViewView(web_view: WebView, story: Story):
     # Set the states of the control buttons after an action
     async def update_state(e=None):
         # Update URL State
-        set_url(await wv_ref.current.get_current_url()) 
-        web_view.url = url
+        current_url = await wv_ref.current.get_current_url()
+        if current_url:
+            set_url(current_url)
+            web_view.url = current_url
 
         # Update buttons state
         if await wv_ref.current.can_go_back():
@@ -70,12 +73,12 @@ def WebViewView(web_view: WebView, story: Story):
         await update_state()
 
     async def go_home(e=None):
-        await wv.load_request("https://www.google.com")
+        await wv.load_request(widget_open_url(web_view) if web_view.tag == "google_doc" else "https://www.google.com")
 
 
     # State
     is_loading, set_is_loading = ft.use_state(False)
-    url, set_url = ft.use_state(web_view.drive_file_id if web_view.drive_file_id else web_view.url)    # Track the URL as we navigate
+    url, set_url = ft.use_state(widget_open_url(web_view))
     can_go_back, set_can_go_back = ft.use_state(False)
     can_go_forward, set_can_go_forward = ft.use_state(False)
     wv_ref = ft.use_ref(ft.Ref(fwv.WebView()))

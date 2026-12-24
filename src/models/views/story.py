@@ -71,11 +71,6 @@ class Story:
             ft.context.page.run_task(self.create_template_content)
         self.template_created = True
 
-        # Check if we can use the web view widget (not on windows or linux), and remove them from the workspace
-        if not self.app.can_use_web_view:
-            self.visible_widgets = [w_id for w_id in self.visible_widgets if self.get_widget_by_id(w_id).tag != "web_view"]
-            self.workspace_selected_index = min(self.workspace_selected_index, len(self.visible_widgets) - 1)   # Clamp selected idx
-            
         # Load our folders into dataclass objects
         self.folders = {
             folder_path: Folder(**folder_data)
@@ -84,6 +79,16 @@ class Story:
 
         # Load our widgets
         self.load_widgets()
+        self.visible_widgets = [
+            w_id for w_id in self.visible_widgets
+            if (widget := self.get_widget_by_id(w_id))
+            and (widget.tag != "google_doc" or widget.drive_file_id)
+            and (self.app.can_use_web_view or widget.tag not in ("web_view", "google_doc"))
+        ]
+        self.workspace_selected_index = max(0, min(self.workspace_selected_index, len(self.visible_widgets) - 1))
+        mobile_widget = self.get_widget_by_id(self.visible_mobile_widget)
+        if mobile_widget and mobile_widget.tag == "google_doc" and not mobile_widget.drive_file_id:
+            self.visible_mobile_widget = None
         
 
     def get_directory_path(self, title: str="") -> str:
@@ -231,12 +236,19 @@ class Story:
         # If we delete the file successfully, remove it from the story and visible widgets
         if await delete_file(widget.get_file_path()):
             self.widgets.pop(widget_id, None)
+            if self.visible_mobile_widget == widget_id:
+                self.visible_mobile_widget = None
             if widget_id in self.visible_widgets:
                 self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
                 if self.workspace_selected_index >= len(self.visible_widgets):
                     self.workspace_selected_index = max(0, len(self.visible_widgets) - 1)
 
             ft.context.page.show_dialog(shad.Toast(f"Deleted {widget.title}"))
+        else:
+            message = f"Could not delete the local widget {widget.title}."
+            if widget.tag == "google_doc":
+                message += " The Google Doc was already moved to the trash."
+            ft.context.page.show_dialog(shad.Toast(message, variant=shad.ToastVariant.DESTRUCTIVE))
 
     # Called to show the widget in the workspace
     async def show_widget(self, e: ft.Event[ft.Control]=None, widget_id: str=None):
@@ -247,23 +259,13 @@ class Story:
             print("Error: No widget ID found in event control data")
             return
 
-        # Mobile, just set the visible mobile widget and return early, so we don't effect desktop settings
-        if self.app.is_mobile:
-            self.visible_mobile_widget = widget_id
-            #TODO: Google doc??
-            return
-
-        # Already showing, focus the tab and return early
-        if widget_id in self.visible_widgets:
-            for i, w_id in enumerate(self.visible_widgets):
-                if w_id == widget_id:
-                    self.workspace_selected_index = i
-                    return
-            return
-
         # Check widget is valid
         widget = self.get_widget_by_id(widget_id)
         if not widget:
+            return
+
+        if widget.tag == "google_doc" and not widget.drive_file_id:
+            ft.context.page.show_dialog(shad.Toast("Cannot open Google Doc: the document file ID is missing.", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
         # Don't allow web view widgets on platforms that don't support them
@@ -278,8 +280,17 @@ class Story:
             if not self.app.can_use_web_view:
                 result, error = await self.run_google_doc_cloud_action(widget, "show", widget.title)  # Op
                 if not result:
-                    ft.context.page.show_dialog(shad.Toast(f"Error opening {widget.title} in the cloud: {error}"))
+                    ft.context.page.show_dialog(shad.Toast(f"Error opening {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return  # Docs never touch workspace no matter what
+
+        # Mobile only shows one widget at a time.
+        if self.app.is_mobile:
+            self.visible_mobile_widget = widget_id
+            return
+
+        if widget_id in self.visible_widgets:
+            self.workspace_selected_index = self.visible_widgets.index(widget_id)
+            return
 
         # Add the new widget id to the list and focus it
         # Reassign (not mutate) so the observable Story notifies and re-renders
@@ -330,28 +341,45 @@ class Story:
         if not new_directory:
             return False
 
-        # Google docs special
+        # Check no widget exists with same title in the new directory
+        for w in self.widgets.values():
+            if w.id != widget.id and w.get_file_path() == os.path.join(new_directory, get_filename(widget.title, widget.tag)):
+                ft.context.page.show_dialog(shad.Toast(f"A widget with the same title already exists in the target directory.", variant=shad.ToastVariant.DESTRUCTIVE))
+                return False
+
+        if os.path.normcase(os.path.abspath(widget.directory_path)) == os.path.normcase(os.path.abspath(new_directory)):
+            return False
+
+        new_path = os.path.join(new_directory, get_filename(widget.title, widget.tag))
+        if os.path.exists(new_path):
+            ft.context.page.show_dialog(shad.Toast("A file already exists in the target directory.", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+
         if widget.tag == "google_doc":
-            
             result, error = await self.run_google_doc_cloud_action(widget, 'move', title=widget.title, new_directory=new_directory)
             if not result:
                 ft.context.page.show_dialog(shad.Toast(f"Error moving {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
-            
-            
-        # Check no widget exists with same title in the new directory
-        for w in self.widgets.values():
-            if w.get_file_path() == os.path.join(new_directory, get_filename(widget.title, widget.tag)):
-                ft.context.page.show_dialog(shad.Toast(f"A widget with the same title already exists in the target directory.", variant=shad.ToastVariant.DESTRUCTIVE))
-                return False
 
-        # Delete the old one
-        if await delete_file(widget.get_file_path()):
-            widget.directory_path = new_directory
-            await widget.save_file()
-            self.widgets[widget_id] = widget    # Re-touch our dict to trigger observers
-            return True
-        return False
+        old_directory = widget.directory_path
+        old_path = widget.get_file_path()
+        widget.directory_path = new_directory
+        if not await widget.save_file():
+            widget.directory_path = old_directory
+            message = f"Could not save {widget.title} in the target directory."
+            if os.path.exists(new_path) and not await delete_file(new_path):
+                message += " The incomplete local file could not be removed."
+            if widget.tag == "google_doc":
+                rolled_back, error = await self.run_google_doc_cloud_action(widget, "move", new_directory=old_directory)
+                if not rolled_back:
+                    message += f" The cloud move could not be undone: {error}"
+            ft.context.page.show_dialog(shad.Toast(message, variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+        self.widgets[widget_id] = widget
+        if not await delete_file(old_path):
+            ft.context.page.show_dialog(shad.Toast(f"Moved {widget.title}, but could not remove its old local file.", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+        return True
         
 
         
@@ -365,12 +393,31 @@ class Story:
             path_norm = os.path.normcase(os.path.abspath(path))
             return path_norm == full_norm or path_norm.startswith(full_norm + os.sep)
 
-        shutil.rmtree(full_path)
-
         removed_ids = {
             widget_id for widget_id, widget in self.widgets.items()
             if widget.directory_path and is_inside(widget.directory_path)
         }
+        if not os.path.isdir(full_path) or os.path.islink(full_path):
+            raise OSError(f"Folder not found or is a symbolic link: {full_path}")
+
+        trashed = []
+        for widget_id, widget in self.widgets.items():
+            if widget_id in removed_ids and widget.tag == "google_doc":
+                success, error = await self.run_google_doc_cloud_action(widget, "delete")
+                if not success:
+                    suffix = f" Already moved to the trash: {', '.join(trashed)}." if trashed else ""
+                    raise OSError(f"Could not trash Google Doc {widget.title}: {error}.{suffix}")
+                trashed.append(widget.title)
+
+        try:
+            shutil.rmtree(full_path)
+        except OSError as error:
+            if trashed:
+                raise OSError(f"Could not delete the local folder; these Google Docs were already moved to the trash: {', '.join(trashed)}. {error}") from error
+            raise
+
+        if self.visible_mobile_widget in removed_ids:
+            self.visible_mobile_widget = None
         remaining_visible = [widget_id for widget_id in self.visible_widgets if widget_id not in removed_ids]
         removed_before_selected = sum(
             widget_id in removed_ids
@@ -529,7 +576,10 @@ class Story:
 
     # Saves the widgets
     async def save_widgets(self):
-        for w_id in self.visible_widgets:
+        widget_ids = set(self.visible_widgets)
+        if self.visible_mobile_widget:
+            widget_ids.add(self.visible_mobile_widget)
+        for w_id in widget_ids:
             widget = self.widgets.get(w_id)
             if widget:
                 await widget.save_file()
@@ -574,6 +624,12 @@ class Story:
                         tag = widget_data.get("tag", "")
                         directory_path = widget_data.get("directory_path", "")
                         id = widget_data.get("id", "")
+
+                        if tag == "google_doc":
+                            link = widget_data.pop("link", "")
+                            web_link = widget_data.pop("web_link", "")
+                            if not widget_data.get("url") and (web_link or link):
+                                widget_data["url"] = web_link or link
 
                         widget = self.widget_builder(tag)(**widget_data)
 
@@ -629,8 +685,6 @@ class Story:
                 return PlotChart
             case "kanban":
                 return Kanban
-            case "web_view":
-                return WebView
             case "web_view" | "google_doc":
                 return WebView
             case _:     # All custom made template widgets could be named anything, so we treat them as templates
@@ -655,6 +709,8 @@ class Story:
             return
             
         # Build the widget object
+        if tag == "google_doc":
+            kwargs.setdefault("icon", "google_doc")
         widget = self.widget_builder(tag)(
             title=title, 
             directory_path=directory_path, 
@@ -668,6 +724,9 @@ class Story:
 
         # Special handling for Google Docs and Web Views
         if widget.tag == 'google_doc' or widget.tag == 'web_view':
+            if os.path.exists(widget.get_file_path()):
+                ft.context.page.show_dialog(shad.Toast("A file with that name already exists.", variant=shad.ToastVariant.DESTRUCTIVE))
+                return None
 
             # Google docs need to be created in cloud first, if they fail we don't proceed with local save
             if widget.tag == 'google_doc':
@@ -681,15 +740,20 @@ class Story:
                     return None
 
             # We created, so save it locally
-            await widget.save_file()
+            if not await widget.save_file():
+                error = "Could not save the widget locally."
+                if os.path.exists(widget.get_file_path()) and not await delete_file(widget.get_file_path()):
+                    error += " The incomplete local file could not be removed."
+                if widget.tag == "google_doc":
+                    cleaned_up, cleanup_error = await self.run_google_doc_cloud_action(widget, "delete")
+                    if not cleaned_up:
+                        error += f" The new cloud document ({widget.drive_file_id}) could not be removed: {cleanup_error}"
+                ft.context.page.show_dialog(shad.Toast(error, variant=shad.ToastVariant.DESTRUCTIVE))
+                return None
             self.widgets[widget.id] = widget
 
-            # Show the web view/doc normally if we can, otherwise open it in the cloud
-            # This should never be reached on windows or linux for web view, but this will handle it
-            if self.app.can_use_web_view:
+            if update:
                 await self.show_widget(widget_id=widget.id)
-            else:
-                await self.run_google_doc_cloud_action(widget, 'show')    # Show the widget in the cloud
             return widget
 
         # All other widgets
@@ -739,19 +803,46 @@ class Story:
             )
             return False
 
+        old_path = widget.get_file_path()
+        new_path = os.path.join(widget.directory_path, get_filename(new_title, widget.tag))
+        same_file = os.path.exists(new_path) and os.path.exists(old_path) and os.path.samefile(old_path, new_path)
+        if os.path.exists(new_path) and not same_file:
+            ft.context.page.show_dialog(shad.Toast("A file with that name already exists.", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+
         if widget.tag == "google_doc":
             result, error = await self.run_google_doc_cloud_action(widget, 'rename', title=new_title)
             if not result:
                 ft.context.page.show_dialog(shad.Toast(f"Error renaming Google Doc: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
 
-        # Delete old file, update the title and it will save to its new filename
-        await delete_file(widget.get_file_path())
+        old_title = widget.title
         widget.title = new_title
-        await widget.save_file()
+        if not await widget.save_file():
+            widget.title = old_title
+            message = f"Could not save {new_title} locally."
+            if not same_file and os.path.exists(new_path) and not await delete_file(new_path):
+                message += " The incomplete local file could not be removed."
+            if widget.tag == "google_doc":
+                rolled_back, error = await self.run_google_doc_cloud_action(widget, "rename", title=old_title)
+                if not rolled_back:
+                    message += f" The cloud rename could not be undone: {error}"
+            ft.context.page.show_dialog(shad.Toast(message, variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
+        if same_file:
+            if old_path != new_path:
+                try:
+                    os.rename(old_path, new_path)
+                except OSError as error:
+                    ft.context.page.show_dialog(shad.Toast(f"Renamed {new_title}, but could not rename its local file: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return False
+            return True
+        if not await delete_file(old_path):
+            ft.context.page.show_dialog(shad.Toast(f"Renamed {new_title}, but could not remove its old local file.", variant=shad.ToastVariant.DESTRUCTIVE))
+            return False
         return True
 
-    async def run_google_doc_cloud_action(self, widget, action: str, title: str="", new_directory: str="") -> (bool | str):
+    async def run_google_doc_cloud_action(self, widget, action: str, title: str="", new_directory: str="") -> tuple[bool, str]:
         ''' Runs a cloud action for this Google Doc widget, returning a bool of the cloud actions success '''
 
         return await run_cloud_action(

@@ -79,6 +79,15 @@ class SecureStorageError(RuntimeError):
 _key_lock = threading.Lock()
 _credentials_lock = threading.RLock()
 
+
+def widget_open_url(widget) -> str:
+    if widget.tag == "google_doc":
+        if not widget.drive_file_id:
+            raise ValueError("The document file ID is missing.")
+        return f"https://docs.google.com/document/d/{widget.drive_file_id}/edit"
+    return widget.url
+
+
 async def run_cloud_action(
     widget,
     action: str,
@@ -115,8 +124,8 @@ async def run_cloud_action(
                 link = document.get("webViewLink") or (
                     f"https://drive.google.com/file/d/{document['id']}/view"
                 )
-                widget.drive_file_id("drive_file_id", document["id"])
-                widget.url("link", link)
+                widget.drive_file_id = document["id"]
+                widget.url = link
 
             # Renames the google doc in the drive
             case "rename":
@@ -135,7 +144,8 @@ async def run_cloud_action(
 
             # Opens the browser to the google doc
             case "show":
-                return (webbrowser.open(widget.drive_file_id if widget.drive_file_id else widget.url))
+                if not await asyncio.to_thread(webbrowser.open, widget_open_url(widget)):
+                    return (False, "Could not open the browser.")
 
             # Moves the google doc to a new directory in the drive
             case "move":

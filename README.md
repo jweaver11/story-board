@@ -22,6 +22,8 @@ StoryBoard is a passion project for authors and illustrators to visualize, organ
 - Many color and organization settings.
 - Offline editing.
 
+Google Docs open in the embedded web view on supported platforms, or in your browser on Windows and Linux. Deleting a folder moves its Google Docs to the Google Drive trash; folder moves and renames are reflected in Drive on the next story push.
+
 # Gallery
 <p align="center">
   <img src="images/Screenshot%206.png" alt="Screenshot 6 of the StoryBoard app" width="700">

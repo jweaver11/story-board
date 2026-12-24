@@ -51,7 +51,7 @@ def get_widget_view(widget: Widget, story: Story):
             return MapView(widget, story)
         case 'plot_chart':
             return PlotChartView(widget, story)
-        case 'web_view':
+        case 'web_view' | 'google_doc':
             return WebViewView(widget, story)
         case _:
             return TemplateView(widget, story)
