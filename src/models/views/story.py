@@ -71,10 +71,10 @@ class Story:
             ft.context.page.run_task(self.create_template_content)
         self.template_created = True
 
-        # Remove web views from visible widgets on non-Mac and non-mobile platforms
-        if not self.app.is_mac:
-            if not self.app.is_mobile:
-                self.visible_widgets = [w for w in self.visible_widgets if w != "web_view"]
+        # Check if we can use the web view widget (not on windows or linux), and remove them from the workspace
+        if not self.app.can_use_web_view:
+            self.visible_widgets = [w_id for w_id in self.visible_widgets if self.get_widget_by_id(w_id).tag != "web_view"]
+            self.workspace_selected_index = min(self.workspace_selected_index, len(self.visible_widgets) - 1)   # Clamp selected idx
             
         # Load our folders into dataclass objects
         self.folders = {
@@ -130,7 +130,7 @@ class Story:
             print(f"Error saving story data: {e}")
 
     # Get widget object by its unique ID.
-    def get_widget_by_id(self, id: str) -> ft.Control:
+    def get_widget_by_id(self, id: str) -> dataclass | None:
         return self.widgets.get(id, None)
 
     # Sets the active widget ID for the story
@@ -264,6 +264,11 @@ class Story:
         # Check widget is valid
         widget = self.get_widget_by_id(widget_id)
         if not widget:
+            return
+
+        # Don't allow web view widgets on platforms that don't support them
+        if not self.app.can_use_web_view and widget.tag == "web_view":
+            ft.context.page.show_dialog(shad.Toast("Web view is not supported on Windows or Linux", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
         # Opens the doc in the cloud, they never touch the workspace

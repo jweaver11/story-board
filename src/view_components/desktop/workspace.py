@@ -148,7 +148,12 @@ def Workspace(story: Story, visible: bool=True):
         
     # Build at tab bar with tabs for each widget
     active_widget = workspace_widgets[story.workspace_selected_index] if workspace_widgets and len(workspace_widgets) > story.workspace_selected_index else None
-    tab_bar = WorkspaceTabBar(active_widget, workspace_widgets, story.hide_widget, key=f"{story.id}:workspace_tab_bar")
+    tab_bar = WorkspaceTabBar(
+        active_widget, 
+        workspace_widgets, 
+        story.hide_widget, 
+        key=f"{story.id}:workspace_tab_bar"
+    )
 
     widget_views = ft.use_memo(
         lambda: [get_widget_view(widget, story) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_view()],
