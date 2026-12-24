@@ -18,7 +18,7 @@ from contexts.contexts import SettingsContext
 
 
 @ft.component
-def NewItemPopover(new_item_clicked: callable, settings):
+def NewItemPopover(new_item_clicked: callable, settings, app):
 
     def new_items() -> list[shad.MenuItem]:
         ''' Return the shad.menuitems for new items context menu '''
@@ -41,6 +41,14 @@ def NewItemPopover(new_item_clicked: callable, settings):
                 content=str(widget_name).replace('_', ' ').title(),
                 data=widget_name, 
                 on_click=new_item_clicked_wrapper,
+                trailing=ft.Icon(   # Show disabled tooltip for web views on Windows or Linux
+                    ft.Icons.ERROR_OUTLINE_OUTLINED, 
+                    ft.Colors.OUTLINE, 
+                    16, 
+                    tooltip=Tooltip("Web View is not supported on Windows or Linux")
+                ) if widget_name == "web_view" and not app.can_use_web_view else None,
+                # Web view doesnt work on windows or linux
+                disabled=widget_name == "web_view" and not app.can_use_web_view,
             )
             for widget_name, widget_data in settings.widgets.items() if 'sections' not in widget_data
         ] + [
@@ -118,7 +126,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         # Add our remaining built in options: rename, color change, delete
         return [
             context_menu_text(f"{folder.name}"),
-            NewItemPopover(new_item_clicked, settings),
+            NewItemPopover(new_item_clicked, settings, story.app),
             ColorPopover(folder),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)), 
 

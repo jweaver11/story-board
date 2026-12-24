@@ -204,12 +204,13 @@ def AppView() -> list[ft.Control]:
     
     # Load our stories into the app dict, and configure the page
     def _initialize():
+        app.is_mobile = ft.context.page.platform.is_mobile()
+        app.is_mac = ft.context.page.platform.is_apple() and ft.context.page.platform.is_desktop()
+        app.can_use_web_view = app.is_mobile or app.is_mac
         load_stories(app)  # Load all stories based on the current settings
         configure_page(app, settings, ft.context.page)  # Will load last route based on settings
         app.is_cloud_authed()   # Check if we're authed or not
-        app.is_mobile = ft.context.page.platform.is_mobile()
-        app.is_mac = ft.context.page.platform.is_apple() and ft.context.page.platform.is_desktop()
-        app.can_use_web_view = (app.is_mobile or app.is_mac)
+        
         app.ignore_settings_change = False  # Now we can ignore settings changes
         
     # Load our stories and configure the page on initialization

@@ -61,6 +61,7 @@ def load_stories(app):
                         story_data = json.load(f)
 
                         if not story_data:
+                            print("No story data")
                             break
 
                     # Our story title is the same as the folder

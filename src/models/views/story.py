@@ -130,7 +130,7 @@ class Story:
             print(f"Error saving story data: {e}")
 
     # Get widget object by its unique ID.
-    def get_widget_by_id(self, id: str) -> dataclass | None:
+    def get_widget_by_id(self, id: str) -> dataclass:
         return self.widgets.get(id, None)
 
     # Sets the active widget ID for the story
