@@ -20,7 +20,7 @@ from dataclasses import dataclass, field, fields, asdict, InitVar
 from contexts.contexts import AppContext, SettingsContext
 from utils.delete_file import delete_file
 from utils.check_unique import get_filename
-from utils.sanitize import sanitize
+from utils.google_drive import run_cloud_action
 
 # Folders that sit inside the story
 @ft.observable
@@ -223,7 +223,7 @@ class Story:
         # Delete google docs in cloud first
         if widget.tag == "google_doc":
 
-            success, error = await self.run_google_doc_cloud_action(widget, "delete")
+            success, error = await self.run_google_doc_cloud_action(widget, "delete", widget.title)
             if not success:
                 ft.context.page.show_dialog(shad.Toast(f"Error deleting {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
@@ -271,13 +271,15 @@ class Story:
             ft.context.page.show_dialog(shad.Toast("Web view is not supported on Windows or Linux", variant=shad.ToastVariant.DESTRUCTIVE))
             return
 
-        # Opens the doc in the cloud, they never touch the workspace
-        if widget.__getattribute__('tag') == 'google_doc':
+        # Check if we're a web view widget (google doc is also a web view)
+        if widget.tag == 'google_doc' or widget.tag == 'web_view':
 
-            result, error = await self.run_google_doc_cloud_action(widget, "show")
-            if not result:
-                ft.context.page.show_dialog(shad.Toast(f"Error opening {widget.title} in the cloud: {error}"))
-            return  # Docs never touch workspace no matter what
+            # If we cant open normally, try open in a browser
+            if not self.app.can_use_web_view:
+                result, error = await self.run_google_doc_cloud_action(widget, "show", widget.title)  # Op
+                if not result:
+                    ft.context.page.show_dialog(shad.Toast(f"Error opening {widget.title} in the cloud: {error}"))
+                return  # Docs never touch workspace no matter what
 
         # Add the new widget id to the list and focus it
         # Reassign (not mutate) so the observable Story notifies and re-renders
@@ -331,7 +333,7 @@ class Story:
         # Google docs special
         if widget.tag == "google_doc":
             
-            result, error = await self.run_google_doc_cloud_action(widget, 'move', new_directory=new_directory)
+            result, error = await self.run_google_doc_cloud_action(widget, 'move', title=widget.title, new_directory=new_directory)
             if not result:
                 ft.context.page.show_dialog(shad.Toast(f"Error moving {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
@@ -599,8 +601,6 @@ class Story:
         from models.widgets.plot_chart import PlotChart
         from models.widgets.kanban import Kanban
         from models.widgets.web_view import WebView
-        from models.widgets.google_doc import GoogleDoc
-        from models.widgets.web_view import WebView
 
         match tag:
             case "manuscript":
@@ -631,9 +631,7 @@ class Story:
                 return Kanban
             case "web_view":
                 return WebView
-            case "google_doc":
-                return GoogleDoc
-            case "web_view":
+            case "web_view" | "google_doc":
                 return WebView
             case _:     # All custom made template widgets could be named anything, so we treat them as templates
                 return Template
@@ -664,29 +662,37 @@ class Story:
             **kwargs
         )
 
+        # Check widget good
         if not widget:
             return None
 
-        # For google doc, make sure creates in cloud before proceeding. 
-        if widget.tag == 'google_doc':
-            
-            success, error = await self.run_google_doc_cloud_action(widget, 'create')
+        # Special handling for Google Docs and Web Views
+        if widget.tag == 'google_doc' or widget.tag == 'web_view':
 
-            # Handle errors
-            if not success:
-                ft.context.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return None
+            # Google docs need to be created in cloud first, if they fail we don't proceed with local save
+            if widget.tag == 'google_doc':
 
-            # Save and add to widgets like normal
+                # Run create in cloud
+                success, error = await self.run_google_doc_cloud_action(widget, 'create', widget.title, widget.directory_path)
+
+                # If it couldnt create in cloud, return and dont proceed with local save
+                if not success:
+                    ft.context.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
+                    return None
+
+            # We created, so save it locally
             await widget.save_file()
             self.widgets[widget.id] = widget
 
-            # Notify the user that the Google Doc was created successfully in the cloud and open it
-            
-            await self.run_google_doc_cloud_action(widget, 'show')    # Show the widget in the cloud
+            # Show the web view/doc normally if we can, otherwise open it in the cloud
+            # This should never be reached on windows or linux for web view, but this will handle it
+            if self.app.can_use_web_view:
+                await self.show_widget(widget_id=widget.id)
+            else:
+                await self.run_google_doc_cloud_action(widget, 'show')    # Show the widget in the cloud
             return widget
 
-        # Save our widget to our widgets list
+        # All other widgets
         if await widget.save_file():
             self.widgets[widget.id] = widget       
             if update:
@@ -745,16 +751,15 @@ class Story:
         await widget.save_file()
         return True
 
-    async def run_google_doc_cloud_action(self, widget, action: str, title: str="Invalid Name", new_directory: str="") -> (bool | str):
+    async def run_google_doc_cloud_action(self, widget, action: str, title: str="", new_directory: str="") -> (bool | str):
         ''' Runs a cloud action for this Google Doc widget, returning a bool of the cloud actions success '''
-        from models.widgets.google_doc import GoogleDoc
 
-        return await GoogleDoc.run_cloud_action(
-            widget,
-            action,
+        return await run_cloud_action(
+            widget=widget,
+            action=action,
+            story=self,
             title=title,
             new_directory=new_directory,
-            story=self,
         )
         
 

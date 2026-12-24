@@ -30,6 +30,11 @@ import keyring.errors
 from contexts.constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
 from models.data.templates import TEMPLATE_DEFAULTS, get_template
 from utils.sanitize import sanitize
+from google.auth.exceptions import RefreshError, TransportError
+from googleapiclient.errors import HttpError
+import httplib2
+import webbrowser
+import asyncio
 
 if sys.platform == "win32":
     from win32ctypes.pywin32.pywintypes import error as NativeStorageError
@@ -73,6 +78,88 @@ class SecureStorageError(RuntimeError):
 
 _key_lock = threading.Lock()
 _credentials_lock = threading.RLock()
+
+async def run_cloud_action(
+    widget,
+    action: str,
+    story,
+    title: str = "",
+    new_directory: str = "",
+    
+) -> tuple[bool, str]:
+    '''Run a Google Drive action for this observable widget model.'''
+
+    app = story.app
+
+    # All non-show actions require Google Drive authentication
+    if action != "show" and not app.is_cloud_authed():
+        return (False, "Not connected to Google Drive.")
+
+    # Grab the directory path of the story
+    story_dir = story.get_directory_path() if story is not None else ""
+
+    try:
+        match action:
+
+            # Creates the google doc in the drive
+            case "create":
+                if not story_dir:
+                    raise ValueError("The story has no directory path.")
+                
+                document = await asyncio.to_thread(
+                    create_doc,
+                    story_dir,
+                    title,
+                    widget.directory_path,
+                )
+                link = document.get("webViewLink") or (
+                    f"https://drive.google.com/file/d/{document['id']}/view"
+                )
+                widget.drive_file_id("drive_file_id", document["id"])
+                widget.url("link", link)
+
+            # Renames the google doc in the drive
+            case "rename":
+                await asyncio.to_thread(
+                    rename_doc,
+                    widget.drive_file_id,
+                    title,
+                )
+
+            # Deletes the google doc in the drive
+            case "delete":
+                await asyncio.to_thread(
+                    delete_doc,
+                    widget.drive_file_id,
+                )
+
+            # Opens the browser to the google doc
+            case "show":
+                return (webbrowser.open(widget.drive_file_id if widget.drive_file_id else widget.url))
+
+            # Moves the google doc to a new directory in the drive
+            case "move":
+                if not story_dir:
+                    raise ValueError("The story has no directory path.")
+                await asyncio.to_thread(
+                    move_doc,
+                    story_dir,
+                    widget.drive_file_id,
+                    new_directory,
+                )
+            case _:
+                return (False, "Invalid action")
+    except (
+        OSError,
+        ValueError,
+        SecureStorageError,
+        RefreshError,
+        TransportError,
+        HttpError,
+        httplib2.HttpLib2Error,
+    ) as error:
+        return (False, describe_error(error))
+    return (True, "")
 
 
 def _keyring():

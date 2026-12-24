@@ -15,8 +15,6 @@ class WebView(Widget):
 
     url: str = "https://www.google.com"     # Current url in the web view
     drive_file_id: str = ""     # If we're a google doc, this stores the file ID, and we ALWAYS open it instead
-
-# TODO: Remove web views from visible widgets on launch on windows and linux. Probly story.post_init
     
 
 # The view for the webview in the workspace. This is NEVER called on windows or linux, so no need to handle checks
