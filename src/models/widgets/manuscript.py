@@ -27,11 +27,11 @@ MANUSCRIPT_PADDING = 40
 class Manuscript(Widget):
     tag: str = "manuscript"
     icon: str = "manuscript"
-    manuscript_data: list = None
+    text_data: list = None
 
     async def export(self, file_type: str="docx"):
-        manuscript_data = self.manuscript_data or []
-        paragraphs = self._parse_manuscript_ops(manuscript_data)
+        text_data = self.text_data or []
+        paragraphs = self._parse_manuscript_ops(text_data)
 
         if file_type == "docx":
             return self._export_docx(paragraphs)
@@ -226,22 +226,16 @@ def ManuscriptView(manuscript: Manuscript, story: Story) -> WidgetView:
     # Get the word count of the manuscript
     def get_word_count() -> str:
         wc = 0
-        for block in manuscript.manuscript_data or []:
+        for block in manuscript.text_data or []:
             if "insert" in block:
                 if isinstance(block["insert"], str):
                     wc += len(block["insert"].split())
         set_word_count(f"Word Count: {wc}")
 
-
-    
-
     # Saves the ref of our quill editor without flooding the ui with updates
-    async def save_manuscript_data(e=None):
-        quill_data_ref.current = await quill_ref.current.save()
+    async def save_text_data(e=None):
+        manuscript.text_data = await quill_ref.current.save()
 
-    # Sets whatever our most up to date data is to the manuscript object
-    def set_manuscript_data():
-            manuscript.manuscript_data = quill_data_ref.current
 
     # Hides the word count popover and updates the word count
     def hide_word_count(_=None):
@@ -250,14 +244,12 @@ def ManuscriptView(manuscript: Manuscript, story: Story) -> WidgetView:
 
     # State
     quill_ref = ft.use_ref(ft.Ref(FletQuillEditor()))   # Ref for the editor to save
-    quill_data_ref = ft.use_ref(manuscript.manuscript_data) # Ref to store the current manuscript data without flooding the UI with updates
+    quill_data_ref = ft.use_ref(manuscript.text_data) # Ref to store the current manuscript data without flooding the UI with updates
     show_word_count, set_show_word_count = ft.use_state(False)  # State for whether the word count popover is visible
     word_count, set_word_count = ft.use_state(f"Word Count: 0") # State for storing the current word count
 
     # Get word cound on launch and set manuscript data
-    ft.use_effect(lambda: get_word_count())
-    ft.on_unmounted(set_manuscript_data)
-    
+    ft.use_effect(lambda: get_word_count())    
 
     # Word count button
     word_count_button = shad.Popover(
@@ -267,17 +259,16 @@ def ManuscriptView(manuscript: Manuscript, story: Story) -> WidgetView:
         on_dismiss=hide_word_count
     )
         
-    
     # Grab our flet quill elements
     quill_toolbar = FletQuillToolbar(
-        controller_id=manuscript.id,
+        controller_id=f"manuscript-{manuscript.id}-controller",
         expand=True,
         toolbar_buttons=[ft.GestureDetector(word_count_button, on_enter=get_word_count, on_tap=lambda: set_show_word_count(not show_word_count))]
     )  
    
     quill_editor = FletQuillEditor(    # Editor
-        controller_id=manuscript.id,
-        text_data=manuscript.manuscript_data,   # Pass in data
+        controller_id=f"manuscript-{manuscript.id}-controller",
+        text_data=quill_data_ref.current,   # Pass in data
         placeholder_text=f"Start your {str(manuscript.title).lower()} here...",
         expand=True, min_height=MANUSCRIPT_HEIGHT,
         ref=quill_ref
@@ -285,7 +276,7 @@ def ManuscriptView(manuscript: Manuscript, story: Story) -> WidgetView:
 
     
     editor_container = ft.Container(
-        ft.KeyboardListener(quill_editor, on_key_down=save_manuscript_data),
+        ft.KeyboardListener(quill_editor, on_key_down=save_text_data),
         expand=True,
         border_radius=4, 
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGHEST, 
