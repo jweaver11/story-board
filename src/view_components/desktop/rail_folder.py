@@ -42,7 +42,7 @@ def NewItemPopover(new_item_clicked: callable, settings):
                 data=widget_name, 
                 on_click=new_item_clicked_wrapper,
             )
-            for widget_name, widget_data in settings.widgets.items() if not widget_data.get('sections')
+            for widget_name, widget_data in settings.widgets.items() if 'sections' not in widget_data
         ] + [
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             context_menu_text("Templates")  # Templates label
@@ -53,7 +53,7 @@ def NewItemPopover(new_item_clicked: callable, settings):
                 data=widget_name, 
                 on_click=new_item_clicked_wrapper,
             )
-            for widget_name, widget_data in settings.widgets.items() if widget_data.get('sections')
+            for widget_name, widget_data in settings.widgets.items() if 'sections' in widget_data
         ] + [   # Coming Soon section
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             context_menu_text("Coming Soon"),

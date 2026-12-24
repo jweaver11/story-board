@@ -66,8 +66,8 @@ class Template(Widget):
     # Load our sections into live objects for their components to use
     def __post_init__(self):
         self.sections = [
-            Section(**section_data)
-            for section_data in self.sections
+            section if isinstance(section, Section) else Section(**section)
+            for section in self.sections
         ]
 
     

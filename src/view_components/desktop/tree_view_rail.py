@@ -140,7 +140,7 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
                 # Web view doesnt work on windows or mac
                 disabled=widget_name == "web_view" and (app.is_windows or app.is_linux),
             )
-            for widget_name, widget_data in settings.widgets.items() if not widget_data.get('sections')
+            for widget_name, widget_data in settings.widgets.items() if 'sections' not in widget_data
         ] + [
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             context_menu_text("Templates")  # Templates label
@@ -151,7 +151,7 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
                 data=widget_name, 
                 on_click=new_item_clicked,
             )
-            for widget_name, widget_data in settings.widgets.items() if widget_data.get('sections')
+            for widget_name, widget_data in settings.widgets.items() if 'sections' in widget_data
         ] + [   # Coming Soon section
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             context_menu_text("Coming Soon"),

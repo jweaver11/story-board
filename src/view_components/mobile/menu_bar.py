@@ -67,7 +67,7 @@ def NewItemButton(story: Story=None):
                 data=widget_name, 
                 on_click=show_new_item_dlg,
             )
-            for widget_name, widget_data in settings.widgets.items() if not widget_data.get('sections')
+            for widget_name, widget_data in settings.widgets.items() if 'sections' not in widget_data
         ] + [
             ft.PopupMenuItem(),
             popup_menu_text("Templates")  # Templates label
@@ -78,7 +78,7 @@ def NewItemButton(story: Story=None):
                 data=widget_name, 
                 on_click=show_new_item_dlg,
             )
-            for widget_name, widget_data in settings.widgets.items() if widget_data.get('sections')
+            for widget_name, widget_data in settings.widgets.items() if 'sections' in widget_data
         ] + [   # Coming Soon section
             ft.PopupMenuItem(),
             popup_menu_text("Coming Soon"),

@@ -81,7 +81,7 @@ class Settings:
         self.widgets.setdefault(tag, {}).get('sections', {}).update(values)
         self.notify()
 
-    def set_template(self, tag: str, template: dict):
+    def set_template(self, tag: str, template: list):
         self.widgets[tag]['sections'] = template
         self.notify()
 
@@ -578,8 +578,8 @@ def WidgetView(app, settings: Settings, story: Story=None) -> ft.Container:
 @ft.component
 def TemplateView(app, settings: Settings, story=None):
     page = ft.context.page
-    types = [widget_name for widget_name, widget_data in settings.widgets.items() if widget_data.get('sections')]
-    icons = [widget_data.get('icon') for widget_data in settings.widgets.values() if widget_data.get('sections')]
+    types = [widget_name for widget_name, widget_data in settings.widgets.items() if 'sections' in widget_data]
+    icons = [widget_data.get('icon') for widget_data in settings.widgets.values() if 'sections' in widget_data]
     type_index, set_type_index = ft.use_state(0)
     section_index, set_section_index = ft.use_state(0)
     adding_section, set_adding_section = ft.use_state(False)
@@ -588,8 +588,8 @@ def TemplateView(app, settings: Settings, story=None):
     field_input_ref = ft.use_ref(lambda: ft.Ref[ft.TextField]())
     header_ref = ft.use_ref(lambda: ft.Ref[ft.Row]())
     widget_type = types[type_index]
-    template = settings.widgets.get(widget_type, {}).get('sections', {})
-    section_names = list(template)
+    template = settings.widgets.get(widget_type, {}).get('sections', [])
+    section_names = [section['name'] for section in template]
     selected_index = min(section_index, max(len(section_names) - 1, 0))
 
     async def focus_new_input():
@@ -611,10 +611,10 @@ def TemplateView(app, settings: Settings, story=None):
 
     def add_section(e):
         name = sanitize(e.control.value or "")
-        if not name or name in template:
+        if not name or name in section_names:
             error("Section name is empty or already exists.")
             return
-        save({**template, name: {}})
+        save([*template, {'name': name, 'fields': {}}])
         set_section_index(len(section_names))
         set_adding_section(False)
         set_adding_field(None)
@@ -631,13 +631,16 @@ def TemplateView(app, settings: Settings, story=None):
         set_adding_section(False)
         set_adding_field(name)
 
-    def rename_section(name):
+    def rename_section(index, name):
         def confirm(e=None):
             new_name = sanitize(title.value or "")
-            if not new_name or (new_name != name and new_name in template):
+            if not new_name or (new_name != name and new_name in section_names):
                 error("Section name is empty or already exists.")
                 return
-            save({new_name if key == name else key: value for key, value in template.items()})
+            save([
+                {**section, 'name': new_name} if section_index == index else section
+                for section_index, section in enumerate(template)
+            ])
             page.pop_dialog()
 
         title = shad.Input(value=name, autofocus=True, on_submit=confirm)
@@ -652,17 +655,19 @@ def TemplateView(app, settings: Settings, story=None):
     def move_section(index, offset):
         new_index = index + offset
         if 0 <= new_index < len(section_names):
-            items = list(template.items())
+            items = list(template)
             items[index], items[new_index] = items[new_index], items[index]
-            save(dict(items))
+            save(items)
             set_section_index(new_index)
 
-    def delete_section(name):
+    def delete_section(index):
         if len(template) <= 2:
             return
-        deleted_index = section_names.index(name)
-        save({key: value for key, value in template.items() if key != name})
-        set_section_index(min(selected_index - (deleted_index < selected_index), len(template) - 2))
+        save([section for section_index, section in enumerate(template) if section_index != index])
+        set_section_index(min(
+            selected_index - (index < selected_index),
+            len(template) - 2,
+        ))
 
     def section_tab(index, name):
         return shad.ContextMenu(
@@ -671,38 +676,45 @@ def TemplateView(app, settings: Settings, story=None):
                 on_tap=lambda e: select_section(index),
             ),
             items=[
-                shad.MenuItem("Rename", ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY, 20), on_click=lambda: rename_section(name)),
+                shad.MenuItem("Rename", ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY, 20), on_click=lambda: rename_section(index, name)),
                 shad.MenuItem("Move Left", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20, rotate=math.pi),
                               on_click=lambda: move_section(index, -1), disabled=index == 0),
                 shad.MenuItem("Move Right", ft.Icon(ft.Icons.ARROW_RIGHT_ALT_OUTLINED, ft.Colors.PRIMARY, 20),
                               on_click=lambda: move_section(index, 1), disabled=index == len(section_names) - 1),
                 shad.Separator(ft.Margin.symmetric(vertical=4)),
                 shad.MenuItem("Delete Section", ft.Icon(ft.Icons.DELETE_OUTLINE, ft.Colors.ERROR, 20),
-                              on_click=lambda: delete_section(name), disabled=len(section_names) <= 2),
+                              on_click=lambda: delete_section(index), disabled=len(section_names) <= 2),
             ],
         )
 
-    def section_view(name):
-        section = template[name]
+    def section_view(index, section):
+        name = section['name']
+        fields = section['fields']
+
+        def save_section(updated_fields):
+            save([
+                {**item, 'fields': updated_fields} if item_index == index else item
+                for item_index, item in enumerate(template)
+            ])
 
         def save_field(field, value):
-            save({**template, name: {**section, field: value}})
+            save_section({**fields, field: value})
 
         def delete_field(field):
-            save({**template, name: {key: value for key, value in section.items() if key != field}})
+            save_section({key: value for key, value in fields.items() if key != field})
 
         def add_field(e):
             field = sanitize(e.control.value or "")
-            if not field or field in section:
+            if not field or field in fields:
                 error("Field name is empty or already exists.")
                 return
             save_field(field, "")
             set_adding_field(None)
 
         def reorder(e):
-            items = list(section.items())
+            items = list(fields.items())
             items.insert(e.new_index, items.pop(e.old_index))
-            save({**template, name: dict(items)})
+            save_section(dict(items))
 
         return ft.ReorderableListView(
             expand=True, scroll=ft.ScrollMode.AUTO, on_reorder=reorder,
@@ -715,7 +727,7 @@ def TemplateView(app, settings: Settings, story=None):
                     multiline=False, hint_text="Set default value here...",
                     margin=ft.Margin.symmetric(vertical=3),
                 )
-                for field, value in section.items()
+                for field, value in fields.items()
             ],
             footer=ft.Row([
                 ft.TextButton(
@@ -797,7 +809,10 @@ def TemplateView(app, settings: Settings, story=None):
             content=ft.Column([
                 section_header,
                 ft.TabBarView(
-                    controls=[section_view(name) for name in section_names],
+                    controls=[
+                        section_view(index, section)
+                        for index, section in enumerate(template)
+                    ],
                     expand=True,
                 ),
             ], expand=True, spacing=0),
@@ -1292,7 +1307,10 @@ def NewTemplateBody(settings: Settings, set_show_dlg: callable):
     template_data = ft.use_ref({
         'color': "primary",
         'icon': "template",
-        'sections': {'Basic Info': {}, 'Notes': {}}  # We dont touch this here, but set it anyway so we are a blank template
+        'sections': [
+            {'name': 'Basic Info', 'fields': {}},
+            {'name': 'Notes', 'fields': {}},
+        ]
     })
 
     # Action buttons to simulate dialog actions, since we need the dialog template_data ref from this component, 
