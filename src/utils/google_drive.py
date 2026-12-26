@@ -88,7 +88,7 @@ def widget_open_url(widget) -> str:
     return widget.url
 
 
-async def run_cloud_action(
+async def run_google_doc_action(
     widget,
     action: str,
     story,
@@ -97,12 +97,6 @@ async def run_cloud_action(
     
 ) -> tuple[bool, str]:
     '''Run a Google Drive action for this observable widget model.'''
-
-    app = story.app
-
-    # All non-show actions require Google Drive authentication
-    if action != "show" and not app.is_cloud_authed():
-        return (False, "Not connected to Google Drive.")
 
     # Grab the directory path of the story
     story_dir = story.get_directory_path() if story is not None else ""
@@ -141,11 +135,6 @@ async def run_cloud_action(
                     delete_doc,
                     widget.drive_file_id,
                 )
-
-            # Opens the browser to the google doc
-            case "show":
-                if not await asyncio.to_thread(webbrowser.open, widget_open_url(widget)):
-                    return (False, "Could not open the browser.")
 
             # Moves the google doc to a new directory in the drive
             case "move":

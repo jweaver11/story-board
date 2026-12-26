@@ -10,7 +10,7 @@ authors = [
 dependencies = [
   "flet-quill @ git+https://github.com/jweaver11/Flet-Quill",
   "flet-color-pickers",
-  "flet>=1.1.0",
+  "flet>=1.2.0",
   "flet-webview",
   "flet-shadcn-ui",
   "flet-charts",
@@ -76,3 +76,7 @@ flet = {extras = ["all"], version = "1.1.0"}
 [tool.flet.macos]
 icon_background = "#1c1c1c"
 target_arch = ["arm64"]
+
+[tool.flet.splash]
+color = "#121212"       # shown when the device is in light mode
+dark_color = "#121212"  # shown when the device is in dark mode

@@ -41,14 +41,6 @@ def NewItemPopover(new_item_clicked: callable, settings, app):
                 content=str(widget_name).replace('_', ' ').title(),
                 data=widget_name, 
                 on_click=new_item_clicked_wrapper,
-                trailing=ft.Icon(   # Show disabled tooltip for web views on Windows or Linux
-                    ft.Icons.ERROR_OUTLINE_OUTLINED, 
-                    ft.Colors.OUTLINE, 
-                    16, 
-                    tooltip=Tooltip("Web View is not supported on Windows or Linux")
-                ) if widget_name == "web_view" and not app.can_use_web_view else None,
-                # Web view doesnt work on windows or linux
-                disabled=widget_name == "web_view" and not app.can_use_web_view,
             )
             for widget_name, widget_data in settings.widgets.items() if 'sections' not in widget_data
         ] + [
