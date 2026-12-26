@@ -217,8 +217,17 @@ class Story:
 
         # Delete google docs in cloud first. If we fail, stop the delete
         if widget.tag == "google_doc":
+            ft.context.page.show_dialog(
+                shad.Dialog(
+                    "Deleting Google Doc in your Google Drive...",
+                    content=ft.ProgressRing(),
+                    variant=shad.DialogVariant.ALERT,
+                    modal=True
+                )
+            )
 
             success, error = await self.run_google_doc_cloud_action(widget, "delete", widget.title)
+            ft.context.page.pop_dialog()  # Close the progress dialog
             if not success:
                 ft.context.page.show_dialog(shad.Toast(f"Error deleting {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
@@ -330,7 +339,16 @@ class Story:
 
         # Move google docs first
         if widget.tag == "google_doc":
+            ft.context.page.show_dialog(
+                shad.Dialog(
+                    "Moving Google Doc in your Google Drive...",
+                    content=ft.ProgressRing(),
+                    variant=shad.DialogVariant.ALERT,
+                    modal=True
+                )
+            )
             result, error = await self.run_google_doc_cloud_action(widget, 'move', title=widget.title, new_directory=new_directory)
+            ft.context.page.pop_dialog()  # Close the progress dialog before showing error
             if not result:
                 ft.context.page.show_dialog(shad.Toast(f"Error moving {widget.title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
@@ -697,11 +715,22 @@ class Story:
                 ft.context.page.show_dialog(shad.Toast("A file with that name already exists.", variant=shad.ToastVariant.DESTRUCTIVE))
                 return None
 
+            ft.context.page.show_dialog(
+                shad.Dialog(
+                    "Creating Google Doc in your Google Drive...",
+                    content=ft.ProgressRing(),
+                    variant=shad.DialogVariant.ALERT,
+                    modal=True
+                )
+            )
+
             # Run create in cloud
             success, error = await self.run_google_doc_cloud_action(widget, 'create', widget.title, widget.directory_path)
+            ft.context.page.pop_dialog()
 
             # If it couldnt create in cloud, return and dont proceed with local save
             if not success:
+                
                 ft.context.page.show_dialog(shad.Toast(f"Error creating Google Doc {title} in the cloud: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return None
 
@@ -760,7 +789,16 @@ class Story:
             return False
 
         if widget.tag == "google_doc":
+            ft.context.page.show_dialog(
+                shad.Dialog(
+                    "Renaming Google Doc in your Google Drive...",
+                    content=ft.ProgressRing(),
+                    variant=shad.DialogVariant.ALERT,
+                    modal=True
+                )
+            )
             result, error = await self.run_google_doc_cloud_action(widget, 'rename', title=new_title)
+            ft.context.page.pop_dialog()
             if not result:
                 ft.context.page.show_dialog(shad.Toast(f"Error renaming Google Doc: {error}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return False
