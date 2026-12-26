@@ -588,21 +588,39 @@ def _content_path(story_dir: str, content_dir: str | None) -> str:
     return content
 
 
-def _relocate_docs(service, children: dict, files: dict, remote_dirs: dict) -> None:
+def _relocate_docs(service, children: dict, files: dict, remote_dirs: dict) -> list[tuple[str, list[str]]]:
     ''' Keeps each Google Doc in the cloud folder matching its widget JSON, so folder renames/moves (and legacy docs/ folders) are healed '''
+    moved = []
     for rel, path in files.items():
         try:
             with open(path, encoding="utf-8") as f:
                 widget = json.load(f)
-            doc_id = widget.get("drive_file_id") if isinstance(widget, dict) and widget.get("tag") == "google_doc" else None
-            if not isinstance(doc_id, str) or not doc_id:
+            if not isinstance(widget, dict) or widget.get("tag") != "google_doc":
                 continue
+            doc_id = widget.get("drive_file_id")
+            if not isinstance(doc_id, str) or not doc_id:
+                raise ValueError(f"The Google Doc widget {rel} has no Drive file ID.")
             folder_id = remote_dirs[os.path.dirname(rel)]
-            for old in _move_file(service, doc_id, folder_id):
+            old_parents = _move_file(service, doc_id, folder_id)
+            if old_parents:
+                moved.append((doc_id, old_parents))
+            for old in old_parents:
                 children[old] = [i for i in children.get(old, []) if i["id"] != doc_id]
-        except Exception as error:
-            # A doc that can't move yet must not fail the whole push; the next push retries
-            print(f"Could not relocate Google Doc for {rel}: {error}")
+        except Exception:
+            _restore_doc_parents(service, moved)
+            raise
+    return moved
+
+
+def _restore_doc_parents(service, moved: list[tuple[str, list[str]]]) -> None:
+    for file_id, parents in reversed(moved):
+        current = service.files().get(fileId=file_id, fields="parents").execute().get("parents", [])
+        service.files().update(
+            fileId=file_id,
+            addParents=",".join(parents),
+            removeParents=",".join(current),
+            fields="id",
+        ).execute()
 
 
 def _push_content(service, children: dict, folder_id: str, files: dict, dirs: set) -> int:
@@ -631,6 +649,7 @@ def _push_content(service, children: dict, folder_id: str, files: dict, dirs: se
         if rel not in remote_dirs:
             parent, name = os.path.split(rel)
             remote_dirs[rel] = _create_folder(service, name, remote_dirs[parent])
+    moved_docs = _relocate_docs(service, children, files, remote_dirs)
     uploaded = []
     try:
         for rel, path in files.items():
@@ -643,10 +662,10 @@ def _push_content(service, children: dict, folder_id: str, files: dict, dirs: se
     except Exception:
         for item_id in uploaded:
             _trash(service, item_id)
+        _restore_doc_parents(service, moved_docs)
         raise
     for item_id in old_json:
         _trash(service, item_id)
-    _relocate_docs(service, children, files, remote_dirs)
     # Remove obsolete folders only when they contain no preserved files.
     for rel in sorted((p for p in remote_dirs if p and p not in dirs),
                       key=lambda p: p.count(os.sep), reverse=True):
@@ -718,7 +737,10 @@ def _check_doc_title(title) -> None:
 
 def _move_file(service, file_id: str, folder_id: str) -> list[str]:
     ''' Makes folder_id the file's only parent. Returns the parents it was removed from '''
-    parents = service.files().get(fileId=file_id, fields="parents").execute().get("parents", [])
+    document = service.files().get(fileId=file_id, fields="mimeType, parents, trashed").execute()
+    if document.get("mimeType") != GOOGLE_DOC_MIME or document.get("trashed"):
+        raise ValueError("The referenced file is not an active Google Doc.")
+    parents = document.get("parents", [])
     old = [p for p in parents if p != folder_id]
     if old or folder_id not in parents:
         service.files().update(
@@ -785,6 +807,18 @@ def _collect_remote(service, children: dict, folder_id: str, rel: str, files: di
                 raise ValueError(f"Duplicate cloud content path: {item_rel}")
             data = service.files().get_media(fileId=item["id"]).execute()
             files[item_rel] = json.loads(data.decode("utf-8"))
+
+
+def _validate_remote_docs(service, files: dict) -> None:
+    for rel, data in files.items():
+        if not isinstance(data, dict) or data.get("tag") != "google_doc":
+            continue
+        doc_id = data.get("drive_file_id")
+        if not isinstance(doc_id, str) or not doc_id:
+            raise ValueError(f"The Google Doc widget {rel} has no Drive file ID.")
+        document = service.files().get(fileId=doc_id, fields="mimeType, trashed").execute()
+        if document.get("mimeType") != GOOGLE_DOC_MIME or document.get("trashed"):
+            raise ValueError(f"The Google Doc referenced by {rel} is not active in Google Drive.")
 
 
 def _rebase_story_metadata(data: dict, story_dir: str, content_dir: str) -> None:
@@ -930,6 +964,7 @@ def pull_story(story_dir: str, content_dir: str | None = None, *,
     children: dict = {}
     _list_content_tree(service, content_items[0]["id"], children)
     _collect_remote(service, children, content_items[0]["id"], "", files, dirs)
+    _validate_remote_docs(service, files)
     return _write_story_files(story_dir, _content_path(story_dir, content_dir),
                               metadata_items[0]["name"], metadata, files, dirs)
 
