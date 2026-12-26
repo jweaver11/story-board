@@ -64,13 +64,17 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
         ]
 
     async def rename_clicked(e=None):
+        set_title(widget.title)
         set_renaming(True)
-        await edit_title_tf.focus()
+        await edit_title_tf_ref.current.focus()
 
     async def rename(e=None):
-        set_renaming(True)
-        if not await rename_widget(widget.id, edit_title_tf_ref.current.value):
+        new_title = e.control.value if e else edit_title_tf_ref.current.value
+        if await rename_widget(widget.id, new_title):
+            set_renaming(False)
+        else:
             set_title(widget.title)
+            set_renaming(True)
 
     # State variables
     highlighting, set_highlighting = ft.use_state(False)    # If we're highlighting this rail file
@@ -106,6 +110,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
         on_change=lambda e: set_title(e.control.value),
         on_blur=stop_renaming,
         on_submit=rename,
+        key=f"rail_file_title_{widget.id}",
         bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         dense=True, capitalization=ft.TextCapitalization.SENTENCES,

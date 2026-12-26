@@ -88,7 +88,16 @@ def load_directory_controls(
                 print(f"Folder not found in story: {full_path}")
                 continue
 
-            folder_view = RailFolder(folder, full_path, story, folder.color, load_directory_controls, settings, sort_method)
+            folder_view = RailFolder(
+                folder,
+                full_path,
+                story,
+                folder.color,
+                load_directory_controls,
+                settings,
+                sort_method,
+                key=f"rail_folder_{full_path}",
+            )
             sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
             folder_view.data = sort_data
             if in_base_directory == False:
@@ -125,7 +134,13 @@ def load_directory_controls(
             if widget:
 
                 # Create the file item
-                file = RailFile(widget, story.show_widget, story.rename_widget, story.delete_widget)       
+                file = RailFile(
+                    widget,
+                    story.show_widget,
+                    story.rename_widget,
+                    story.delete_widget,
+                    key=f"rail_file_{widget.id}",
+                )
 
                 sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
                 file.data = sort_data

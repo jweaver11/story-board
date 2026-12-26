@@ -163,6 +163,7 @@ def WebViewView(web_view: WebView, story: Story):
         ),
         padding=0,
         bgcolor=ft.Colors.SURFACE,
+        key=f"web_view_{web_view.id}"
     )
 
 

@@ -52,7 +52,7 @@ def get_widget_view(widget: Widget, story: Story):
         case 'plot_chart':
             return PlotChartView(widget, story)
         case 'web_view' | 'google_doc':
-            return WebViewView(widget, story)
+            return WebViewView(widget, story, key=f"web_view_component_{widget.id}")
         case _:
             return TemplateView(widget, story)
       
@@ -103,7 +103,10 @@ def Tab(widget: Widget, hide_widget: callable) -> ft.Tab:
 def WorkspaceTabBar(active_widget: Widget | None, workspace_widgets: list[Widget], hide_widget: callable):
 
     tab_controls = ft.use_memo(
-        lambda: [Tab(widget, hide_widget) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_tab_ctrl()],
+        lambda: [
+            Tab(widget, hide_widget, key=f"workspace_tab_{widget.id}")
+            for widget in workspace_widgets
+        ] if workspace_widgets else [create_placeholder_tab_ctrl()],
         [tuple(id(widget) for widget in workspace_widgets)]
     )
 
@@ -157,7 +160,7 @@ def Workspace(story: Story, visible: bool=True):
 
     widget_views = ft.use_memo(
         lambda: [get_widget_view(widget, story) for widget in workspace_widgets] if workspace_widgets else [create_placeholder_view()],
-        dependencies=[story.visible_widgets, widget_identities, story.workspace_selected_index]
+        dependencies=[story.visible_widgets, widget_identities]
     )
 
     # Build our tab view that holds each widget
