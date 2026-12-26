@@ -120,7 +120,8 @@ def WebViewView(web_view: WebView, story: Story):
         on_blur=lambda: set_selection(None),
         selection=selection,
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
-        dense=True
+        dense=True,
+        
     )
 
     # Progress loading bar when loading pages
@@ -129,6 +130,7 @@ def WebViewView(web_view: WebView, story: Story):
     # Control bar above the web view
     control_bar = ft.Row(
         spacing=0,
+        visible=web_view.tag != "google_doc",       # Hide for google docs
         controls=[
             back_button,
             forward_button,
