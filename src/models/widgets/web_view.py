@@ -7,6 +7,7 @@ import flet_webview as fwv
 from dataclasses import dataclass
 from utils.google_drive import widget_open_url
 
+
 @ft.observable
 @dataclass
 class WebView(Widget):
@@ -22,21 +23,34 @@ class WebView(Widget):
 @ft.component
 def WebViewView(web_view: WebView, story: Story):
 
+    def normalize_web_url(value: str) -> str:
+        url = value.strip()
+        if url and not url.lower().startswith(("http://", "https://")):
+            return f"https://{url}"
+        return url
+
+
+    
+
+    def handle_focus(e: ft.Event[ft.TextField]):
+        set_selection(ft.TextSelection(base_offset=0, extent_offset=len(e.control.value)))
+
+
     # Go to last visited page in the web view
     async def go_back():
-        if await wv.can_go_back():
-            await wv.go_back()
+        if await wv_ref.current.can_go_back():
+            await wv_ref.current.go_back()
             await update_state()
 
     # Go to next page in the web view
     async def go_forward():
-        if await wv.can_go_forward():
-            await wv.go_forward()
+        if await wv_ref.current.can_go_forward():
+            await wv_ref.current.go_forward()
             await update_state()
 
     # Refresh the current page in the web view
     async def refresh(e=None):
-        await wv.reload()
+        await wv_ref.current.reload()
 
     async def page_loaded(e=None):
         set_is_loading(False)
@@ -66,14 +80,16 @@ def WebViewView(web_view: WebView, story: Story):
             new_url = e.control.value
         else:
             new_url = e.control.data
-        if new_url:
-            await wv.load_request(new_url)
-            set_url(new_url)
-            web_view.url = new_url
-        await update_state()
+        new_url = normalize_web_url(new_url or "")
+        if not new_url:
+            return
+        set_url(new_url)
+        await wv_ref.current.load_request(new_url)
+        
+        web_view.url = new_url
 
     async def go_home(e=None):
-        await wv.load_request(widget_open_url(web_view) if web_view.tag == "google_doc" else "https://www.google.com")
+        await wv_ref.current.load_request(widget_open_url(web_view) if web_view.tag == "google_doc" else "https://www.google.com")
 
 
     # State
@@ -82,6 +98,10 @@ def WebViewView(web_view: WebView, story: Story):
     can_go_back, set_can_go_back = ft.use_state(False)
     can_go_forward, set_can_go_forward = ft.use_state(False)
     wv_ref = ft.use_ref(ft.Ref(fwv.WebView()))
+    progress, set_progress = ft.use_state(0)
+
+    selection, set_selection = ft.use_state(None)
+    
 
     # Control buttons for the web view
     back_button = ControlButton(ft.Icons.ARROW_BACK_OUTLINED, ft.Colors.PRIMARY if can_go_back else ft.Colors.OUTLINE, on_click=go_back, disabled=not can_go_back)
@@ -96,12 +116,15 @@ def WebViewView(web_view: WebView, story: Story):
         value=url, 
         expand=True,
         on_submit=go_to_url,
+        on_focus=handle_focus,
+        on_blur=lambda: set_selection(None),
+        selection=selection,
         border=ft.OutlineInputBorder(side=ft.BorderSide(color=ft.Colors.TRANSPARENT), border_radius=4),
         dense=True
     )
 
     # Progress loading bar when loading pages
-    loading_bar = ft.ProgressBar(visible=is_loading)
+    loading_bar = ft.ProgressBar(visible=is_loading, value=progress)
 
     # Control bar above the web view
     control_bar = ft.Row(
@@ -123,6 +146,7 @@ def WebViewView(web_view: WebView, story: Story):
         on_page_started=lambda: set_is_loading(True),
         on_page_ended=page_loaded,
         on_url_change=update_state,
+        on_progress=lambda e: set_progress(e.data),
         #on_web_resource_error=lambda e: print(f"Web resource error: {e}"),
     )
 
