@@ -70,10 +70,15 @@ CLIENT_SECRET_PATH = os.path.join(APP_DATA_PATH, CLIENT_SECRET_FILE_NAME)
 
 # Never uploaded, downloaded, or deleted
 EXCLUDED_FILES = {TOKEN_FILE_NAME, CLIENT_SECRET_FILE_NAME}
+GOOGLE_DOC_ACTION_TIMEOUT_SECONDS = 20
 
 
 class SecureStorageError(RuntimeError):
     ''' Google credentials could not be protected or recovered. '''
+
+
+class GoogleDocActionTimeoutError(TimeoutError):
+    ''' A Google Doc action exceeded its UI time limit. '''
 
 
 _key_lock = threading.Lock()
@@ -86,6 +91,21 @@ def widget_open_url(widget) -> str:
             raise ValueError("The document file ID is missing.")
         return f"https://docs.google.com/document/d/{widget.drive_file_id}/edit"
     return widget.url
+
+
+async def _run_google_doc_operation(function, *args):
+    task = asyncio.create_task(asyncio.to_thread(function, *args))
+    done, _ = await asyncio.wait(
+        (task,),
+        timeout=GOOGLE_DOC_ACTION_TIMEOUT_SECONDS,
+    )
+    if task not in done:
+        task.cancel()
+        await asyncio.gather(task, return_exceptions=True)
+        raise GoogleDocActionTimeoutError(
+            f"The Google Drive action did not finish within {GOOGLE_DOC_ACTION_TIMEOUT_SECONDS} seconds."
+        )
+    return task.result()
 
 
 async def run_google_doc_action(
@@ -109,7 +129,7 @@ async def run_google_doc_action(
                 if not story_dir:
                     raise ValueError("The story has no directory path.")
                 
-                document = await asyncio.to_thread(
+                document = await _run_google_doc_operation(
                     create_doc,
                     story_dir,
                     title,
@@ -123,7 +143,7 @@ async def run_google_doc_action(
 
             # Renames the google doc in the drive
             case "rename":
-                await asyncio.to_thread(
+                await _run_google_doc_operation(
                     rename_doc,
                     widget.drive_file_id,
                     title,
@@ -131,7 +151,7 @@ async def run_google_doc_action(
 
             # Deletes the google doc in the drive
             case "delete":
-                await asyncio.to_thread(
+                await _run_google_doc_operation(
                     delete_doc,
                     widget.drive_file_id,
                 )
@@ -140,7 +160,7 @@ async def run_google_doc_action(
             case "move":
                 if not story_dir:
                     raise ValueError("The story has no directory path.")
-                await asyncio.to_thread(
+                await _run_google_doc_operation(
                     move_doc,
                     story_dir,
                     widget.drive_file_id,
@@ -148,6 +168,8 @@ async def run_google_doc_action(
                 )
             case _:
                 return (False, "Invalid action")
+    except GoogleDocActionTimeoutError as error:
+        return (False, str(error))
     except (
         OSError,
         ValueError,

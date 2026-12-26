@@ -469,9 +469,52 @@ class Story:
                 return os.path.join(new_path, os.path.relpath(path, old_path))
             return None
 
+        moved_widgets = [
+            (widget, relocated_path(widget.directory_path))
+            for widget in self.widgets.values()
+            if widget.directory_path and relocated_path(widget.directory_path) is not None
+        ]
+
+        moved_cloud_docs = []
+
+        async def rollback_cloud_moves() -> list[str]:
+            failures = []
+            for widget, original_directory in reversed(moved_cloud_docs):
+                success, error = await self.run_google_doc_cloud_action(
+                    widget,
+                    "move",
+                    new_directory=original_directory,
+                )
+                if not success:
+                    failures.append(f"{widget.title}: {error}")
+            return failures
+
+        for widget, updated_path in moved_widgets:
+            if widget.tag != "google_doc":
+                continue
+            original_directory = widget.directory_path
+            success, error = await self.run_google_doc_cloud_action(
+                widget,
+                "move",
+                new_directory=updated_path,
+            )
+            if not success:
+                rollback_errors = await rollback_cloud_moves()
+                message = f"Could not move Google Doc {widget.title} in Google Drive: {error}"
+                if rollback_errors:
+                    message += f" Cloud moves could not be undone: {'; '.join(rollback_errors)}"
+                raise OSError(message)
+            moved_cloud_docs.append((widget, original_directory))
+
         try:
             shutil.move(old_path, new_path)
-        except shutil.Error as exc:
+        except (OSError, shutil.Error) as exc:
+            rollback_errors = await rollback_cloud_moves()
+            if rollback_errors:
+                raise OSError(
+                    f"Could not move folder: {exc}. Cloud moves could not be undone: "
+                    f"{'; '.join(rollback_errors)}"
+                ) from exc
             raise OSError(f"Could not move folder: {exc}") from exc
 
         self.folders = {
@@ -479,16 +522,11 @@ class Story:
             for path, folder in self.folders.items()
         }
 
-        moved_widgets = []
-        for widget in self.widgets.values():
-            widget_path = widget.directory_path
-            updated_path = relocated_path(widget_path) if widget_path else None
-            if updated_path is not None:
-                widget.directory_path = updated_path
-                moved_widgets.append(widget)
+        for widget, updated_path in moved_widgets:
+            widget.directory_path = updated_path
 
         failed_widgets = []
-        for widget in moved_widgets:
+        for widget, _ in moved_widgets:
             if await widget.save_file() is False:
                 failed_widgets.append(widget.title)
         await self.save_file()
