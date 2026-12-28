@@ -915,7 +915,7 @@ def StoryView(story: Story) -> ft.View:
                     Workspace(story),
                 ], spacing=0, expand=True)
             ),
-        ] if ft.context.page.platform.is_desktop() else [ # Flipped for testing
+        ] if not ft.context.page.platform.is_desktop() else [ # Flipped for testing
             ft.SafeArea(
                 expand=True,
                 content=ft.Column(

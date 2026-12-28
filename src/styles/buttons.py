@@ -14,6 +14,7 @@ class PopupMenuButton(ft.PopupMenuButton):
             ft.AnimationCurve.DECELERATE, 
             ft.AnimationCurve.DECELERATE
         )
+        
 
 class PopupMenuItem(ft.PopupMenuItem):
     def __init__(self, *args, **kwargs):

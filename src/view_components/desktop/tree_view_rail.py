@@ -111,7 +111,7 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
             kwargs = settings.widgets.get(tag, {})
             await story.create_widget(title, tag, **kwargs)
 
-    async def change_sort_method(e: ft.Event[ft.MenuItemButton]):
+    def change_sort_method(e: ft.Event[ft.MenuItemButton]):
         sort_method = e.control.data
         settings.__setattr__('rail_sort_method', sort_method)
 
@@ -350,7 +350,8 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
         margin=ft.Margin.only(left=6, bottom=6),
         ignore_interactions=is_resizing,
         content=ft.Column(
-            expand=True, spacing=0,
+            expand=True, 
+            spacing=0,
             controls=[
                 header, 
                 ft.Divider(thickness=2, leading_indent=8),
