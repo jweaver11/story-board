@@ -7,6 +7,8 @@ from contexts.contexts import SettingsContext
 from styles.text_styles import context_menu_text
 from styles.buttons import PopupMenuItem
 import math
+from utils.load_directory import load_directory_controls
+import flet_shadcn_ui as shad
 
 def TreeViewDrawer(story):
     return ft.NavigationDrawer(
@@ -18,13 +20,33 @@ def TreeViewDrawer(story):
 @ft.component
 def FileBrowser(story):
 
-    print("FileBrowser")
+    # Called when a widget is dragged and dropped into this directory
+    async def accept_drag(e: ft.DragTargetEvent):
+        ''' Accepts a rail file or folder to move into the base content directory '''
+
+        draggable = e.page.get_control(e.src_id)
+        identifier = draggable.data
+        set_highlighting_rail(False)
+
+        # Moving widgets
+        if identifier in story.widgets:
+            await story.move_widget(identifier, story.get_content_directory_path())
+            return
+
+        # Otherwise it must be a folder
+        if identifier in story.folders:
+            try:
+                await story.move_folder(identifier, story.get_content_directory_path())
+            except (OSError, ValueError) as ex:
+                ft.context.page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
 
     def change_sort_method(e: ft.Event[ft.MenuItemButton]):
         sort_method = e.control.data
         settings.__setattr__('rail_sort_method', sort_method)
 
+    # Contexts and state
     settings = ft.use_context(SettingsContext)
+    highlighting_rail, set_highlighting_rail = ft.use_state(False)
 
     # Button for adding new items
     new_items_button = PopupMenuButton(
@@ -87,6 +109,41 @@ def FileBrowser(story):
         ]
     )
 
+    rail_item_ctrls = ft.use_memo(
+        lambda: load_directory_controls(
+            sort_method=settings.rail_sort_method,
+            story=story,
+            directory=story.get_content_directory_path(),
+            in_base_directory=True,
+            settings=settings,
+            is_mobile=True,
+        ),
+        dependencies=[settings.rail_sort_method, story.widgets, story.folders]
+    )
+
+    directory_view = ft.ListView(
+        scroll=ft.ScrollMode.HIDDEN,
+        spacing=0, 
+        expand=True,
+        controls=rail_item_ctrls
+    )
+
+
+    # Container for highlighting the rail when we would accept a dragged widget 
+    highlight_container = ft.Container(
+        border_radius=6, 
+        expand=True,
+        bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting_rail else None,
+        content=ft.DragTarget(      # Accept the dragged widgets
+            content=directory_view,     # Our content is the content we built above
+            group="widgets", 
+            on_will_accept=lambda: set_highlighting_rail(True), 
+            on_leave=lambda: set_highlighting_rail(False),
+            on_accept=accept_drag,
+            expand=True
+        ),
+    )
+
     # Load directory controls here
     return ft.Column(
         expand=True,
@@ -94,6 +151,7 @@ def FileBrowser(story):
         spacing=0,
         controls=[
             header,
-            ft.Divider(thickness=2)
+            ft.Divider(thickness=2),
+            highlight_container
         ]
     )

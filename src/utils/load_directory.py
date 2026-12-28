@@ -10,6 +10,7 @@ import json
 from models.views.story import Story, Folder
 from view_components.desktop.rail_folder import RailFolder
 from view_components.desktop.rail_file import RailFile
+from view_components.mobile.rail_file import MobileRailFile
 import math
 
 
@@ -45,7 +46,8 @@ def load_directory_controls(
     story: Story,                                         # Story reference for any story related data
     directory: str,                                       # The directory to load data from
     settings,                                     # Settings reference for any settings related data
-    in_base_directory: bool=False                           # Optional column to add to if this is the top most call with no parent expansion tile
+    in_base_directory: bool=False,                           # Optional column to add to if this is the top most call with no parent expansion tile
+    is_mobile: bool=False,
 ) -> list[ft.Control]:
     
     def _canon_path(p: str) -> str:
@@ -88,28 +90,34 @@ def load_directory_controls(
                 print(f"Folder not found in story: {full_path}")
                 continue
 
-            folder_view = RailFolder(
-                folder,
-                full_path,
-                story,
-                folder.color,
-                load_directory_controls,
-                settings,
-                sort_method,
-                key=f"rail_folder_{full_path}",
-            )
-            sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
-            folder_view.data = sort_data
-            if in_base_directory == False:
-                folder_view = ft.Row(
-                    data=sort_data,   # Set data for sorting
-                    spacing=0, 
-                    vertical_alignment=ft.CrossAxisAlignment.START,
-                    controls=[
-                        ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                        folder_view
-                    ]
+            if not is_mobile:
+
+                folder_view = RailFolder(
+                    folder,
+                    full_path,
+                    story,
+                    folder.color,
+                    load_directory_controls,
+                    settings,
+                    sort_method,
+                    key=f"rail_folder_{full_path}",
                 )
+                sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
+                folder_view.data = sort_data
+                if in_base_directory == False:
+                    folder_view = ft.Row(
+                        data=sort_data,   # Set data for sorting
+                        spacing=0, 
+                        vertical_alignment=ft.CrossAxisAlignment.START,
+                        controls=[
+                            ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
+                            folder_view
+                        ]
+                    )
+
+            else:
+                sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
+                folder_view = ft.Text(folder.name, data=sort_data)
 
             directory_ctrls.append(folder_view)
 
@@ -133,28 +141,40 @@ def load_directory_controls(
             
             if widget:
 
-                # Create the file item
-                file = RailFile(
-                    widget,
-                    story.show_widget,
-                    story.rename_widget,
-                    story.delete_widget,
-                    key=f"rail_file_{widget.id}",
-                )
+                if not is_mobile:
 
-                sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
-                file.data = sort_data
-
-                if in_base_directory == False:
-                    file.expand = True
-                    file = ft.Row(
-                        spacing=0,
-                        data=sort_data,
-                        controls=[
-                            ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                            file
-                        ], 
+                    # Create the file item
+                    file = RailFile(
+                        widget,
+                        story.show_widget,
+                        story.rename_widget,
+                        story.delete_widget,
+                        key=f"rail_file_{widget.id}",
                     )
+
+                    sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
+                    file.data = sort_data
+
+                    if in_base_directory == False:
+                        file.expand = True
+                        file = ft.Row(
+                            spacing=0,
+                            data=sort_data,
+                            controls=[
+                                ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
+                                file
+                            ], 
+                        )
+                else:
+                    file = MobileRailFile(
+                        widget,
+                        story.show_widget,
+                        story.rename_widget,
+                        story.delete_widget,
+                        key=f"rail_file_{widget.id}",
+                    )
+                    sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
+                    file.data = sort_data
 
                 file_ctrls.append(file)
 

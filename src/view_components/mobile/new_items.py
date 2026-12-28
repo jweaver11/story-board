@@ -23,8 +23,7 @@ def new_items(story, settings) -> list[ft.Control]:
                 await story.create_widget(title, new_item_type, **kwargs)
 
         new_item_type: str = e.control.data
-        new_item_tf = ft.CupertinoTextField(autofocus=True, on_submit=submit_item, autocorrect=False)
-        print("New widget type:", new_item_type)
+        new_item_tf = ft.CupertinoTextField(autofocus=True, on_submit=submit_item, autocorrect=False, capitalize=ft.TextCapitalization.SENTENCES)
 
         ft.context.page.show_dialog(
             ft.CupertinoAlertDialog(

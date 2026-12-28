@@ -74,7 +74,6 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
             set_renaming(False)
         else:
             set_title(widget.title)
-            #set_renaming(True)
 
     # State variables
     highlighting, set_highlighting = ft.use_state(False)    # If we're highlighting this rail file
