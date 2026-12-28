@@ -2,7 +2,7 @@
 
 import flet as ft
 from styles.buttons import PopupMenuButton
-from view_components.mobile.new_items import new_items
+from view_components.mobile.mobile_new_items import mobile_new_items
 from contexts.contexts import SettingsContext
 from styles.text_styles import context_menu_text
 from styles.buttons import PopupMenuItem
@@ -53,7 +53,7 @@ def FileBrowser(story):
         icon=ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED,
         icon_color=ft.Colors.PRIMARY,
         margin=ft.Margin(top=10),
-        items=new_items(story, settings)
+        items=mobile_new_items(story, settings)
     )
 
     # Sort button for the rail
@@ -147,11 +147,11 @@ def FileBrowser(story):
     # Load directory controls here
     return ft.Column(
         expand=True,
-        scroll=ft.ScrollMode.ALWAYS,
         spacing=0,
         controls=[
             header,
             ft.Divider(thickness=2),
-            highlight_container
+            highlight_container,
+            
         ]
     )

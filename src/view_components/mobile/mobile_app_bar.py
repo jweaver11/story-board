@@ -8,7 +8,7 @@ from styles.buttons import PopupMenuButton, PopupMenuItem
 from styles.icons import all_icons
 from styles.text_styles import popup_menu_text
 from utils.dialogs import new_story_dlg, open_story_dlg, rename_story_dlg, delete_story_dlg
-from view_components.mobile.new_items import new_items
+from view_components.mobile.mobile_new_items import mobile_new_items
 
 @ft.component
 def NewItemButton(story: Story=None):
@@ -22,7 +22,7 @@ def NewItemButton(story: Story=None):
     return PopupMenuButton(
         content=ft.Container(content=ft.Icon(ft.Icons.ADD, ft.Colors.ON_SURFACE), bgcolor=ft.Colors.PRIMARY_CONTAINER, shape=ft.BoxShape.CIRCLE, padding=8),
         disabled=story is None,
-        items=new_items(story, settings)
+        items=mobile_new_items(story, settings)
     )
 
 # Will activate cupertino bottom sheet

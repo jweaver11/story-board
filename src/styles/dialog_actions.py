@@ -3,10 +3,14 @@ from styles.colors import colors
 from dataclasses import dataclass
 from flet_color_pickers import BlockPicker
 
+
+# Cupertino dialog action for picking new colors for dataclasses
 def color_action(obj: dataclass, set_color: callable=None):
 
+    # Opens the color picker in a dialog
     def open_color_picker(e=None):
 
+        # Saves the selected color and closes the dialog
         def save_and_close(e=None):
             nonlocal color_ref
             if not set_color:
@@ -15,6 +19,7 @@ def color_action(obj: dataclass, set_color: callable=None):
                 set_color(color_ref)   # Run the provided set_color callback if available
             ft.context.page.pop_dialog()
 
+        # Changes the color reference when the color picker value changes
         def change_color(e: ft.ControlEvent):
             nonlocal color_ref
             color_ref = e.data
@@ -33,9 +38,14 @@ def color_action(obj: dataclass, set_color: callable=None):
             )
         )
 
-
+    # Returns a Cupertino context menu action for picking a color
     return ft.CupertinoContextMenuAction(
         "Color", 
         on_click=open_color_picker,
         trailing_icon=ft.Icons.COLOR_LENS_OUTLINED
     )
+
+
+# Cupertino dialog action for adding new items from folders or widgets
+def new_items_action():
+    return

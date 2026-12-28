@@ -137,7 +137,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             shad.MenuItem(
                 leading=ft.Icon(ft.Icons.DELETE_OUTLINE_ROUNDED, ft.Colors.ERROR, size=20), 
                 content="Delete", 
-                on_click=_delete_clicked,
+                on_click=delete_clicked,
             ),
         ]
         
@@ -234,10 +234,10 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
        
     
     # Called when the delete button is clicked in the menu options
-    async def _delete_clicked(e):
+    async def delete_clicked(e):
         ''' Deletes this file from the story '''
 
-        async def _delete_confirmed(e=None):
+        async def delete_confirmed(e=None):
             ''' Deletes the folder after confirmation '''
 
             try:
@@ -253,7 +253,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             description="Google Docs in this folder and its subfolders will be moved to the Google Drive trash.",
             actions=[
                 shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                shad.Button(f"Delete {folder.name}", on_click=_delete_confirmed, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
+                shad.Button(f"Delete {folder.name}", on_click=delete_confirmed, variant=shad.ButtonVariant.DESTRUCTIVE, size=shad.ButtonSize.SM),
             ]
         )
         ft.context.page.show_dialog(dlg)
@@ -282,7 +282,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         set_show_notes(not show_notes)
         folder.__setattr__('notes', notes_tf_ref.current.value)
         yield
-        await notes_tf_ref.current.focus()
+        await notes_tf_ref.current.focus() 
 
     adding_new_item, set_adding_new_item = ft.use_state(False)
     new_item_tag, set_new_item_tag = ft.use_state("")
@@ -335,7 +335,6 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         open=show_notes,
         on_dismiss=toggle_notes,
         width=0,
-        #margin=ft.Margin(left=6),
     )
 
     sub_folder_controls = ft.use_memo(

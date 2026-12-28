@@ -10,8 +10,8 @@ import json
 from models.views.story import Story, Folder
 from view_components.desktop.rail_folder import RailFolder
 from view_components.desktop.rail_file import RailFile
-from view_components.mobile.rail_file import MobileRailFile
-import math
+from view_components.mobile.mobile_rail_file import MobileRailFile
+from view_components.mobile.mobile_rail_folder import MobileRailFolder
 
 
 def sort_entries(sort_method: str, entrys: list) -> list:
@@ -104,20 +104,32 @@ def load_directory_controls(
                 )
                 sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
                 folder_view.data = sort_data
-                if in_base_directory == False:
-                    folder_view = ft.Row(
-                        data=sort_data,   # Set data for sorting
-                        spacing=0, 
-                        vertical_alignment=ft.CrossAxisAlignment.START,
-                        controls=[
-                            ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                            folder_view
-                        ]
-                    )
+                
 
             else:
+                folder_view = MobileRailFolder(
+                    folder,
+                    full_path,
+                    story,
+                    folder.color,
+                    load_directory_controls,
+                    settings,
+                    sort_method,
+                    key=f"mobile_rail_folder_{full_path}",
+                )
                 sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
-                folder_view = ft.Text(folder.name, data=sort_data)
+                folder_view.data = sort_data
+
+            if in_base_directory == False:
+                folder_view = ft.Row(
+                    data=sort_data,   # Set data for sorting
+                    spacing=0, 
+                    vertical_alignment=ft.CrossAxisAlignment.START,
+                    controls=[
+                        ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
+                        folder_view
+                    ]
+                )
 
             directory_ctrls.append(folder_view)
 
@@ -155,16 +167,7 @@ def load_directory_controls(
                     sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
                     file.data = sort_data
 
-                    if in_base_directory == False:
-                        file.expand = True
-                        file = ft.Row(
-                            spacing=0,
-                            data=sort_data,
-                            controls=[
-                                ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                                file
-                            ], 
-                        )
+                    
                 else:
                     file = MobileRailFile(
                         widget,
@@ -175,6 +178,17 @@ def load_directory_controls(
                     )
                     sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
                     file.data = sort_data
+
+                if in_base_directory == False:
+                    file.expand = True
+                    file = ft.Row(
+                        spacing=0,
+                        data=sort_data,
+                        controls=[
+                            ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
+                            file
+                        ], 
+                    )
 
                 file_ctrls.append(file)
 

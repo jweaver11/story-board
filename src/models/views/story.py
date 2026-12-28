@@ -885,9 +885,9 @@ def StoryView(story: Story) -> ft.View:
     from view_components.desktop.menu_bar import MenuBar
     from view_components.desktop.tree_view_rail import TreeViewRail
     from view_components.desktop.workspace import Workspace
-    from view_components.mobile.menu_bar import MobileMenuBar
-    from view_components.mobile.workspace import MobileWorkspace
-    from view_components.mobile.file_browser import TreeViewDrawer
+    from view_components.mobile.mobile_app_bar import MobileMenuBar
+    from view_components.mobile.mobile_workspace import MobileWorkspace
+    from view_components.mobile.mobile_file_browser import TreeViewDrawer
 
     app = ft.use_context(AppContext)
 

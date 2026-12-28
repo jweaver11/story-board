@@ -3,7 +3,7 @@ from styles.buttons import PopupMenuItem
 from styles.text_styles import popup_menu_text
 from styles.icons import all_icons
 
-def new_items(story, settings) -> list[ft.Control]:
+def mobile_new_items(story, settings) -> list[ft.Control]:
 
     def show_new_item_dlg(e: ft.Event[ft.Control]):
     
@@ -23,7 +23,7 @@ def new_items(story, settings) -> list[ft.Control]:
                 await story.create_widget(title, new_item_type, **kwargs)
 
         new_item_type: str = e.control.data
-        new_item_tf = ft.CupertinoTextField(autofocus=True, on_submit=submit_item, autocorrect=False, capitalize=ft.TextCapitalization.SENTENCES)
+        new_item_tf = ft.CupertinoTextField(autofocus=True, on_submit=submit_item, autocorrect=False, capitalization=ft.TextCapitalization.SENTENCES)
 
         ft.context.page.show_dialog(
             ft.CupertinoAlertDialog(

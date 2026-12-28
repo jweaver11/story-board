@@ -4,7 +4,7 @@ from styles.colors import dark_gradient
 import flet_shadcn_ui as shad
 from contexts.contexts import AppContext, SettingsContext
 from utils.check_unique import check_story_unique
-from view_components.mobile.menu_bar import MobileMenuBar
+from view_components.mobile.mobile_app_bar import MobileMenuBar
 from utils.dialogs import new_story_dlg, open_story_dlg
 
 
