@@ -26,6 +26,7 @@ dependencies = [
 # org name in reverse domain name notation, e.g. "com.mycompany".
 # Combined with project.name to build bundle ID for iOS and Android apps
 org = "org.storyboardstudio"
+product = "StoryBoard Studio"
 
 [tool.flet.android.manifest_application]
 usesCleartextTraffic = "true"
