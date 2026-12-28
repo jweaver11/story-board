@@ -1199,6 +1199,10 @@ def UpcomingFeaturesView(app, settings: Settings, story: Story=None):
 def ChangeLogView(app, settings: Settings, story: Story=None):
 
     md = '''
+# Version 0.3.0
+- Added Web View widget
+- Google Docs now never open in a new tab, and can be edited directly within StoryBoard
+
 # Version 0.2.0
 - Initial alpha release of StoryBoard
 '''
