@@ -76,6 +76,7 @@ flet = {extras = ["all"], version = "1.1.0"}
 [tool.flet.macos]
 icon_background = "#1c1c1c"
 target_arch = ["arm64"]
+artifact = "StoryBoard Studio"
 
 [tool.flet.splash]
 color = "#121212"       # shown when the device is in light mode
