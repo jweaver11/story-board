@@ -7,7 +7,7 @@ import os
 from styles.dialog_actions import color_action
 
 @ft.component
-def MobileRailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str, load_directory_controls: callable, settings, sort_method: str="alphabetical"):
+def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settings, sort_method: str="alphabetical"):
 
     # Called when right clicking over our expansion tile
     def menu_items() -> list[ft.Control]:
@@ -47,15 +47,15 @@ def MobileRailFolder(folder: Folder, folder_path: str, story: Story, folder_colo
                 ft.context.page.show_dialog(shad.Toast("Folder name cannot be empty or invalid", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
 
-            new_path = os.path.join(os.path.dirname(os.path.normpath(folder_path)), new_name)
-            if os.path.normpath(folder_path) == os.path.normpath(new_path):
+            new_path = os.path.join(os.path.dirname(os.path.normpath(folder.id)), new_name)
+            if os.path.normpath(folder.id) == os.path.normpath(new_path):
                 ft.context.page.pop_dialog()
                 return
-            if os.path.normcase(os.path.normpath(folder_path)) != os.path.normcase(os.path.normpath(new_path)) and os.path.lexists(new_path):
+            if os.path.normcase(os.path.normpath(folder.id)) != os.path.normcase(os.path.normpath(new_path)) and os.path.lexists(new_path):
                 ft.context.page.show_dialog(shad.Toast("Folder already exists", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
             try:
-                await story.rename_folder(folder_path, new_path)
+                await story.rename_folder(folder.id, new_path)
             except OSError as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Could not rename folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
@@ -78,7 +78,7 @@ def MobileRailFolder(folder: Folder, folder_path: str, story: Story, folder_colo
         async def delete_confirmed(_=None):
             ft.context.page.pop_dialog()
             try:
-                await story.delete_folder(folder_path)
+                await story.delete_folder(folder.id)
             except OSError as e:
                 ft.context.page.show_dialog(shad.Toast(f"Could not delete folder: {e}", variant=shad.ToastVariant.DESTRUCTIVE))
 
@@ -101,13 +101,13 @@ def MobileRailFolder(folder: Folder, folder_path: str, story: Story, folder_colo
 
         # Moving widgets
         if identifier in story.widgets:
-            await story.move_widget(identifier, folder_path)
+            await story.move_widget(identifier, folder.id)
             return
 
         # Otherwise it must be a folder
         if identifier in story.folders:
             try:
-                await story.move_folder(identifier, folder_path)
+                await story.move_folder(identifier, folder.id)
             except (OSError, ValueError) as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
     
@@ -141,14 +141,15 @@ def MobileRailFolder(folder: Folder, folder_path: str, story: Story, folder_colo
     
 
     sub_folder_controls = ft.use_memo(
-        lambda: load_directory_controls(
-            story=story,
-            directory=folder_path,
+        lambda: load_folder_ctrls(
             sort_method=sort_method,
+            story=story,
+            folder=folder,
             settings=settings,
+            should_indent=True,
             is_mobile=True
         ),
-        dependencies=[story.folders, story.widgets, sort_method, folder_path]
+        dependencies=[folder.children, sort_method]
     )
     
     # The expansiontile that will hold everything
@@ -211,7 +212,7 @@ def MobileRailFolder(folder: Folder, folder_path: str, story: Story, folder_colo
     draggable = ft.Draggable(
         group="widgets",
         content=drag_target,
-        data=folder_path,  # Store reference to this RailFolder for identification
+        data=folder.id,  # Store reference to this RailFolder for identification
         expand=True,
         content_feedback=ft.Row([
             ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, expand=True), 

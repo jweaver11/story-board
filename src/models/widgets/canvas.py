@@ -170,7 +170,7 @@ class Canvas(Widget):
                     return
                 self.needs_file_write = True    # Mark our widget as dirty so we save to file
                 layer['needs_file_write'] = False  # Mark the layer as no longer needing a file write
-        await super().save_file()   
+        await super().save()   
 
     async def save_file(self):
         # Go through our layer data
@@ -184,7 +184,7 @@ class Canvas(Widget):
                     print(f"Error saving layer {layer.get('name', '')}: {e}")
                     return False
                 self.needs_file_write = True    # Mark our widget as dirty if we saved anything
-        return await super().save_file()
+        return await super().save()
 
 
     async def hide_widget(self, e=None):

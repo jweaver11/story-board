@@ -6,8 +6,8 @@ And gives us the correct rail on startup based on selected workspace
 
 import flet as ft
 from contexts.contexts import AppContext, SettingsContext, StoryContext
-from models.views.story import Story
-from utils.load_directory import load_directory_controls
+from models.views.story import Story, Folder
+from utils.load_tree_view_ctrls import load_folder_ctrls
 from utils.new_canvas import new_canvas_alert_dlg
 import os
 import flet_shadcn_ui as shad
@@ -22,7 +22,7 @@ RAIL_RESIZER_WIDTH = 8
 
 # Class is created in main on program startup
 @ft.component
-def TreeViewRail(visible: bool=True, rail_width: int=None):
+def TreeViewRail(base_folder: Folder, visible: bool=True, rail_width: int=None):
 
     #print("TreeViewRail")
 
@@ -42,13 +42,13 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
 
         # Moving widgets
         if identifier in story.widgets:
-            await story.move_widget(identifier, story.get_content_directory_path())
+            await story.move_widget(identifier, 'base')
             return
 
         # Otherwise it must be a folder
         if identifier in story.folders:
             try:
-                await story.move_folder(identifier, story.get_content_directory_path())
+                story.move_folder(identifier, 'base')
             except (OSError, ValueError) as ex:
                 page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
 
@@ -106,7 +106,7 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
         tag = new_item_tf.data
             
         if tag == "folder":
-            await story.create_folder(name=title, color=settings.default_folder_color)
+            story.create_folder(name=title, color=settings.default_folder_color)
         else:
             kwargs = settings.widgets.get(tag, {})
             await story.create_widget(title, tag, **kwargs)
@@ -267,14 +267,15 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
     )
 
     rail_item_ctrls = ft.use_memo(
-        lambda: load_directory_controls(
+        lambda: load_folder_ctrls(
             sort_method=settings.rail_sort_method,
             story=story,
-            directory=story.get_content_directory_path(),
-            in_base_directory=True,
+            folder=base_folder,
             settings=settings,
+            should_indent=False,
+            is_mobile=False
         ),
-        dependencies=[settings.rail_sort_method, story.widgets, story.folders]
+        dependencies=[base_folder.children, settings.rail_sort_method]
     )
 
     directory_view = ft.ListView(

@@ -88,7 +88,7 @@ class Settings:
         #print("page route set to: ", self.page_route)
 
     # Called whenever there are changes in our data
-    async def save_file(self):
+    async def save(self):
         ''' Saves our current data to the json file '''
 
         try:

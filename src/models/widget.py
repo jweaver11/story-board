@@ -9,19 +9,10 @@ import flet as ft
 from models.views.story import Story
 import os
 import json
-from styles.colors import dark_gradient
-from styles.colors import colors
-import flet.canvas as cv
-import asyncio
 import uuid
-from styles.text_fields import TextField, SidebarTitleTextField
+from styles.text_fields import  SidebarTitleTextField
 import time
-import flet_shadcn_ui as shad
-from utils.sanitize import sanitize
-from dataclasses import dataclass, field, fields, asdict, is_dataclass
-from utils.delete_file import delete_file
-from contexts.contexts import StoryContext, SettingsContext
-from utils.check_unique import get_filename
+from dataclasses import dataclass, field, fields, is_dataclass
 from styles.sidebar_components import TiesSearchBar, Notes
 
 @ft.observable
@@ -29,7 +20,7 @@ from styles.sidebar_components import TiesSearchBar, Notes
 class Widget:
 
     title: str
-    directory_path: str
+    directory_path: str # The passed in widget dir path that never changes
     tag: str
 
     id: str = field(default_factory=lambda: str(uuid.uuid4()))
@@ -38,7 +29,6 @@ class Widget:
     description: str = ""
     color: str = "primary"                  
     sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data
-    ties: list[str] = field(default_factory=list)   # A list of widget id's that tie to this widget
     notes: str = ""
     images: list[str] = field(default_factory=lambda: ["", "", "", "", ""])     # images of this widget. Only template uses it, but Connection Maps view them as well
     created_at: float = field(default_factory=lambda: time.time())
@@ -56,12 +46,9 @@ class Widget:
 
 
     # Writes our current data to the correct json file if we are dirty
-    async def save_file(self) -> bool:
+    async def save(self) -> bool:
         if self.dirty:
             print("Saving widget to file: ", self.title)
-
-            file_path = self.get_file_path()
-
             try:
                 os.makedirs(self.directory_path, exist_ok=True)     # Make sure directory exists still
                 # Convert our data to dict
@@ -71,6 +58,7 @@ class Widget:
                 }
                 
                 # Save our json data to the file
+                file_path = self.get_file_path()
                 with open(file_path, "w", encoding='utf-8') as f:   
                     def _to_json(o):    # Converts sub dataclasses to dict
                         if is_dataclass(o):
@@ -86,31 +74,12 @@ class Widget:
         return True
 
     def get_file_path(self) -> str:
-        return os.path.join(self.directory_path, get_filename(self.title, self.tag))
-
-        
-    def is_name_free(self, title: str, directory: str) -> bool:
-        ''' True if no other widget with our tag and this safe title lives in the directory (same filename). Shows a toast if not '''
-        from utils.check_unique import check_widget_unique
-        story = ft.use_context(StoryContext)
-        if check_widget_unique(story, title, self.id, self.tag, directory):
-            return True
-        tag = str(self.tag).replace('_', ' ')
-        ft.context.page.show_dialog(shad.Toast(f"A {tag} named '{title}' already exists in that folder", variant=shad.ToastVariant.DESTRUCTIVE))
-        return False
+        return os.path.join(self.directory_path, f"{self.id}.json")
     
     # Sets the first image that we use as a thumbnail as the passed in str
     def set_thumnail(self, img: str):
         self.images[0] = img
         self.notify()
-
-    def add_tie(self, widget_id: str):
-        if widget_id not in self.ties:
-            self.ties.append(widget_id)
-
-    def remove_tie(self, widget_id: str):
-        if widget_id in self.ties:
-            self.ties.remove(widget_id)
 
 @ft.component
 def ToggleSidebarButton(widget: Widget):

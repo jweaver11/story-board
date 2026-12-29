@@ -53,13 +53,20 @@ SETTINGS_FILE_NAME = "settings.json"
 STORIES_FOLDER_NAME = "stories"
 WARNING_FILE_NAME = "WARNING.txt"
 WARNING_TEXT = (
-    "DO NOT RENAME, MOVE, OR DELETE ANY FILES OR FOLDERS IN THIS 'StoryBoard' FOLDER.\n\n"
-    "You can still open and edit any google docs from within this folder, but avoid renaming, moving, or deleting them directly.\n\n"
-    "Everything in here belongs to the StoryBoard app and is found by its exact names and locations. "
-    "Changing anything directly in Google Drive can break syncing, hide your stories, or cause lost work.\n\n"
-    "To rename, move, or delete a story, a widget, a folder, or a Google Doc, use the StoryBoard app. "
-    "It updates your local copy and this cloud copy together.\n\n"
-    "This file is recreated automatically if it is removed.\n\n"
+    "Welcome to the StoryBoard Google Drive folder.\n\n"
+    "Your Story files all exist in the 'stories' folder, followed by a sub folder for each story title.\n\n"
+    "Your widgets are all inside the corresponding 'widgets' folder within each story's folder.\n\n"
+    "Any associated Google Docs are inside the 'docs' folder within each story's folder.\n\n"
+
+    "Dos and Do Nots:\n\n"
+    " - DO NOT rename, move, or delete any files or folders in this 'StoryBoard' folder. It may cause StoryBoard to no longer see that data correctly, and cause corruption.\n\n"
+    " ---------------------------------------------------------\n"
+    " - Do open and edit your Docs at anytime - even from outside the StoryBoard app - just remember DO NOT move, rename, or delete them from outside the StoryBoard app.\n\n"
+
+    "\n\n ---------------------------------------------------------\n\n"
+    "StoryBoard does not want your data.\n\n"
+    "StoryBoard ONLY reads and writes to folders and files inside the StoryBoard folder. If its not inside the StoryBoard folder, StoryBoard can't see it.\n\n"
+    "This data is only ever written and stored on your device, or in your drive, so it never touches an external database or program.\n\n"
 )
 
 TOKEN_FILE_NAME = "google_token.json"
@@ -156,16 +163,6 @@ async def run_google_doc_action(
                     widget.drive_file_id,
                 )
 
-            # Moves the google doc to a new directory in the drive
-            case "move":
-                if not story_dir:
-                    raise ValueError("The story has no directory path.")
-                await _run_google_doc_operation(
-                    move_doc,
-                    story_dir,
-                    widget.drive_file_id,
-                    new_directory,
-                )
             case _:
                 return (False, "Invalid action")
     except GoogleDocActionTimeoutError as error:
@@ -971,12 +968,12 @@ def pull_story(story_dir: str, content_dir: str | None = None, *,
 
 async def _push_active_story(story) -> int:
     for widget in story.widgets.values():
-        if not await widget.save_file():
+        if not await widget.save():
             raise OSError(f"Could not save widget: {widget.title}")
-    await story.save_file()
+    await story.save()
     metadata_name = story.get_filename()
     story_dir = story.get_directory_path()
-    content_dir = story.get_content_directory_path()
+    content_dir = story.get_widgets_directory_path()
     with open(_story_metadata(story_dir, metadata_name), encoding="utf-8") as f:
         saved_data = json.load(f)
         expected = {f.name: getattr(story, f.name) for f in fields(story) if f.name != "widgets"}
@@ -1067,7 +1064,7 @@ async def _load_cloud_story(app, story_id: str, *, expected_id: str | None = Non
                                                else s.data.get('directory_path'))) == story_id), None)
     modern = existing is not None and not hasattr(existing, "data")
     story_dir = (existing.get_directory_path() if modern else existing.data.get('directory_path')) if existing else os.path.join(STORIES_DIRECTORY_PATH, story_id)
-    content_dir = (existing.get_content_directory_path() if modern else existing.data.get('content_directory_path')) if existing else None
+    content_dir = (existing.get_widgets_directory_path() if modern else existing.data.get('content_directory_path')) if existing else None
     if expected_id is None:
         await asyncio.to_thread(pull_story, story_dir, content_dir)
     else:
