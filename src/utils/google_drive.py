@@ -50,11 +50,11 @@ FOLDER_MIME = "application/vnd.google-apps.folder"
 GOOGLE_DOC_MIME = "application/vnd.google-apps.document"
 JSON_MIME = "application/json"
 SETTINGS_FILE_NAME = "settings.json"
-STORIES_FOLDER_NAME = "stories"
+STORIES_FOLDER_NAME = "Stories"
 WARNING_FILE_NAME = "WARNING.txt"
 WARNING_TEXT = (
     "Welcome to the StoryBoard Google Drive folder.\n\n"
-    "Your Story files all exist in the 'stories' folder, followed by a sub folder for each story title.\n\n"
+    "Your Story files all exist in the 'Stories' folder, followed by a sub folder for each story title.\n\n"
     "Your widgets are all inside the corresponding 'widgets' folder within each story's folder.\n\n"
     "Any associated Google Docs are inside the 'docs' folder within each story's folder.\n\n"
 
@@ -120,8 +120,6 @@ async def run_google_doc_action(
     action: str,
     story,
     title: str = "",
-    new_directory: str = "",
-    
 ) -> tuple[bool, str]:
     '''Run a Google Drive action for this observable widget model.'''
 
@@ -746,33 +744,23 @@ def _move_file(service, file_id: str, folder_id: str) -> list[str]:
     return old
 
 
-def create_doc(story_dir: str, title: str, directory: str | None = None) -> dict:
+def create_doc(story_dir: str, title: str) -> dict:
     ''' Creates a blank Google Doc next to the widget's JSON (same folder, mirrored in the cloud) '''
     if not isinstance(story_dir, str) or not story_dir.strip():
         raise ValueError("The story has no directory path.")
-    _check_doc_title(title)
 
     service = _service()
-    folder_id = _ensure_path(service, story_dir, directory or os.path.join(story_dir, "content"))
+    folder_id = _ensure_path(service, story_dir, os.path.join(story_dir, "docs"))
     return service.files().create(
         body={"name": title, "parents": [folder_id], "mimeType": GOOGLE_DOC_MIME},
         fields="id, webViewLink",
     ).execute()
 
 
-def move_doc(story_dir: str, file_id: str, new_directory: str) -> None:
-    ''' Moves a Google Doc to the cloud folder mirroring new_directory '''
-    if not isinstance(file_id, str) or not file_id.strip():
-        raise ValueError("The document file ID is missing.")
-    service = _service()
-    _move_file(service, file_id, _ensure_path(service, story_dir, new_directory))
-
-
 def rename_doc(file_id: str, title: str) -> None:
     ''' Renames a Google Doc in the cloud. '''
     if not isinstance(file_id, str) or not file_id.strip():
         raise ValueError("The document file ID is missing.")
-    _check_doc_title(title)
 
     service = _service()
     service.files().update(fileId=file_id, body={"name": title}).execute()
