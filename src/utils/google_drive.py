@@ -7,15 +7,13 @@ import io
 import asyncio
 import hashlib
 import json
-import ntpath
 import os
-import posixpath
 import socket
 import sys
 import tempfile
 import threading
 from datetime import datetime, timezone
-from dataclasses import asdict, fields, is_dataclass
+from dataclasses import fields, is_dataclass
 import flet as ft
 import flet_shadcn_ui as shad
 import httplib2
@@ -30,11 +28,6 @@ import keyring.errors
 from contexts.constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
 from models.data.templates import TEMPLATE_DEFAULTS, get_template
 from utils.sanitize import sanitize
-from google.auth.exceptions import RefreshError, TransportError
-from googleapiclient.errors import HttpError
-import httplib2
-import webbrowser
-import asyncio
 
 if sys.platform == "win32":
     from win32ctypes.pywin32.pywintypes import error as NativeStorageError
@@ -123,28 +116,22 @@ async def run_google_doc_action(
 ) -> tuple[bool, str]:
     '''Run a Google Drive action for this observable widget model.'''
 
-    # Grab the directory path of the story
-    story_dir = story.get_directory_path() if story is not None else ""
-
     try:
         match action:
 
             # Creates the google doc in the drive
             case "create":
-                if not story_dir:
-                    raise ValueError("The story has no directory path.")
-                
                 document = await _run_google_doc_operation(
                     create_doc,
-                    story_dir,
+                    story,
                     title,
-                    widget.directory_path,
                 )
                 link = document.get("webViewLink") or (
                     f"https://drive.google.com/file/d/{document['id']}/view"
                 )
                 widget.drive_file_id = document["id"]
                 widget.url = link
+                await story.save()
 
             # Renames the google doc in the drive
             case "rename":
@@ -400,23 +387,6 @@ def _service():
     return build("drive", "v3", credentials=creds, cache_discovery=False)
 
 
-def _list_all(service) -> dict[str, list[dict]]:
-    ''' Every non-trashed item this app can see, grouped by parent folder id '''
-    children: dict[str, list[dict]] = {}
-    token = None
-    while True:
-        res = service.files().list(
-            q="trashed = false", fields="nextPageToken, files(id, name, mimeType, parents, webViewLink)",
-            pageSize=1000, pageToken=token,
-        ).execute()
-        for item in res.get("files", []):
-            for parent in item.get("parents", []):
-                children.setdefault(parent, []).append(item)
-        token = res.get("nextPageToken")
-        if not token:
-            return children
-
-
 def _list_children(service, folder_id: str) -> list[dict]:
     items = []
     token = None
@@ -430,13 +400,6 @@ def _list_children(service, folder_id: str) -> list[dict]:
         token = result.get("nextPageToken")
         if not token:
             return items
-
-
-def _list_content_tree(service, folder_id: str, children: dict) -> None:
-    children[folder_id] = _list_children(service, folder_id)
-    for item in children[folder_id]:
-        if item["mimeType"] == FOLDER_MIME:
-            _list_content_tree(service, item["id"], children)
 
 
 def _find_root(service) -> str | None:
@@ -511,216 +474,171 @@ def _upload_settings(service, children: dict, root_id: str, settings_data: dict)
 def push_settings(settings_data: dict) -> int:
     ''' Uploads all settings except 'page'. Returns the number of files uploaded '''
     service = _service()
-    children = _list_all(service)
     root_id = _find_root(service) or _create_folder(service, DRIVE_FOLDER_NAME, None)
     _ensure_warning(service, root_id)
+    children = {root_id: _list_children(service, root_id)}
     _upload_settings(service, children, root_id, settings_data)
     return 1
 
 
-def _raise_walk_error(error: OSError) -> None:
-    raise error
+def _story_metadata(story_dir: str) -> str:
+    path = os.path.join(story_dir, "metadata.json")
+    if not os.path.isfile(path):
+        raise FileNotFoundError(f"The story metadata file was not found: {path}")
+    return path
 
 
-def _local_content(content_dir: str, validate_json: bool = True) -> tuple[dict, set]:
-    if not os.path.isdir(content_dir) or os.path.islink(content_dir):
-        raise FileNotFoundError(f"Story content folder not found or is a link: {content_dir}")
-    files, dirs = {}, set()
-    for root, subdirs, names in os.walk(content_dir, followlinks=False, onerror=_raise_walk_error):
-        if any(os.path.islink(os.path.join(root, name)) for name in subdirs + names):
-            raise ValueError("Story content cannot contain symbolic links.")
-        rel = os.path.relpath(root, content_dir)
-        if rel != ".":
-            dirs.add(rel)
-        for name in names:
-            if name.lower().endswith(".json") and name not in EXCLUDED_FILES:
-                path = os.path.join(root, name)
-                if validate_json:
-                    with open(path, encoding="utf-8") as f:
-                        json.load(f)
-                files[os.path.relpath(path, content_dir)] = path
-    return files, dirs
+def _local_widgets(story_dir: str) -> dict[str, str]:
+    widgets_dir = os.path.join(story_dir, "widgets")
+    if not os.path.isdir(widgets_dir):
+        os.makedirs(widgets_dir)
+    files = {}
+    for entry in os.scandir(widgets_dir):
+        if entry.is_symlink():
+            raise ValueError("Story widgets cannot contain symbolic links.")
+        if entry.is_file() and entry.name.lower().endswith(".json"):
+            with open(entry.path, encoding="utf-8") as widget_file:
+                data = json.load(widget_file)
+            if not isinstance(data, dict) or not data.get("tag"):
+                raise ValueError(f"Invalid widget file: {entry.name}")
+            files[entry.name] = entry.path
+    return files
 
 
-def _pick_metadata(items: list, folder_name: str):
-    ''' Chooses the story metadata among a folder's JSON files: metadata.json, else <folder>.json, else the single story_*.json '''
-    named = [i for i in items if _is_json_file(i)]
-    current = [i for i in named if i["name"] == "metadata.json"]
-    if current:
-        return current[0] if len(current) == 1 else None
-    exact = [i for i in named if i["name"] == f"{folder_name}.json"]
-    if exact:
-        return exact[0] if len(exact) == 1 else None
-    legacy = [i for i in named if i["name"].startswith("story_")]
-    return legacy[0] if len(legacy) == 1 else None
+def _story_ids(service) -> tuple[str, str]:
+    root_id = _find_root(service) or _create_folder(service, DRIVE_FOLDER_NAME, None)
+    _ensure_warning(service, root_id)
+    root_items = _list_children(service, root_id)
+    children = {root_id: root_items}
+    return root_id, _ensure_folder(service, children, root_id, STORIES_FOLDER_NAME)
 
 
-def _story_metadata(story_dir: str, preferred: str | None = None) -> str:
-    if preferred:
-        path = os.path.join(story_dir, preferred)
-        if os.path.isfile(path):
-            return path
-        raise FileNotFoundError(f"The story's metadata file was not found: {path}")
-    matches = []
-    for entry in os.scandir(story_dir):
-        if entry.is_file(follow_symlinks=False) and entry.name.lower().endswith(".json"):
-            with open(entry.path, encoding="utf-8") as f:
-                data = json.load(f)
-            if isinstance(data, dict) and data.get("tag") == "story":
-                matches.append(entry.path)
-    if len(matches) != 1:
-        raise ValueError(f"Expected one story metadata JSON in {story_dir}, found {len(matches)}.")
-    return matches[0]
-
-
-def _content_path(story_dir: str, content_dir: str | None) -> str:
-    content = os.path.abspath(content_dir or os.path.join(story_dir, "content"))
-    docs = os.path.realpath(os.path.join(story_dir, "docs"))
-    resolved = os.path.realpath(content)
-    if (os.path.splitdrive(resolved)[0].lower() == os.path.splitdrive(docs)[0].lower()
-            and os.path.commonpath([resolved, docs]) in (resolved, docs)):
-        raise ValueError("The story content folder must not overlap the docs folder.")
-    return content
-
-
-def _relocate_docs(service, children: dict, files: dict, remote_dirs: dict) -> list[tuple[str, list[str]]]:
-    ''' Keeps each Google Doc in the cloud folder matching its widget JSON, so folder renames/moves (and legacy docs/ folders) are healed '''
-    moved = []
-    for rel, path in files.items():
-        try:
-            with open(path, encoding="utf-8") as f:
-                widget = json.load(f)
-            if not isinstance(widget, dict) or widget.get("tag") != "google_doc":
-                continue
-            doc_id = widget.get("drive_file_id")
-            if not isinstance(doc_id, str) or not doc_id:
-                raise ValueError(f"The Google Doc widget {rel} has no Drive file ID.")
-            folder_id = remote_dirs[os.path.dirname(rel)]
-            old_parents = _move_file(service, doc_id, folder_id)
-            if old_parents:
-                moved.append((doc_id, old_parents))
-            for old in old_parents:
-                children[old] = [i for i in children.get(old, []) if i["id"] != doc_id]
-        except Exception:
-            _restore_doc_parents(service, moved)
-            raise
-    return moved
-
-
-def _restore_doc_parents(service, moved: list[tuple[str, list[str]]]) -> None:
-    for file_id, parents in reversed(moved):
-        current = service.files().get(fileId=file_id, fields="parents").execute().get("parents", [])
-        service.files().update(
-            fileId=file_id,
-            addParents=",".join(parents),
-            removeParents=",".join(current),
-            fields="id",
+def _story_folder(
+    service,
+    stories_id: str,
+    name: str,
+    drive_file_id: str | None = None,
+) -> str:
+    if drive_file_id:
+        item = service.files().get(
+            fileId=drive_file_id,
+            fields="id, name, mimeType, parents, trashed",
         ).execute()
-
-
-def _push_content(service, children: dict, folder_id: str, files: dict, dirs: set) -> int:
-    remote_dirs = {"": folder_id}
-    old_json = []
-
-    def collect(parent_id, rel):
-        seen = set()
-        for item in children.get(parent_id, []):
-            name = item["name"]
-            if item["mimeType"] == FOLDER_MIME:
-                if name in seen:
-                    raise ValueError(f"Duplicate cloud content folder: {name}")
-                seen.add(name)
-                sub = os.path.join(rel, name) if rel else name
-                remote_dirs[sub] = item["id"]
-                collect(item["id"], sub)
-            elif _is_json_file(item) and name not in EXCLUDED_FILES:
-                old_json.append(item["id"])
-
-    collect(folder_id, "")
-    conflicts = set(files) & set(remote_dirs)
-    if conflicts:
-        raise FileExistsError(f"A cloud folder conflicts with the JSON file {next(iter(conflicts))}")
-    for rel in sorted(dirs, key=lambda p: p.count(os.sep)):
-        if rel not in remote_dirs:
-            parent, name = os.path.split(rel)
-            remote_dirs[rel] = _create_folder(service, name, remote_dirs[parent])
-    moved_docs = _relocate_docs(service, children, files, remote_dirs)
-    uploaded = []
-    try:
-        for rel, path in files.items():
-            parent, name = os.path.split(rel)
-            result = service.files().create(
-                body={"name": name, "parents": [remote_dirs[parent]]},
-                media_body=MediaFileUpload(path, resumable=False), fields="id",
+        if (
+            item.get("mimeType") != FOLDER_MIME
+            or item.get("trashed")
+            or stories_id not in item.get("parents", [])
+        ):
+            raise ValueError("The story's Google Drive folder is missing or invalid.")
+        if item.get("name") != name:
+            service.files().update(
+                fileId=drive_file_id,
+                body={"name": name},
+                fields="id",
             ).execute()
-            uploaded.append(result["id"])
-    except Exception:
-        for item_id in uploaded:
-            _trash(service, item_id)
-        _restore_doc_parents(service, moved_docs)
-        raise
-    for item_id in old_json:
-        _trash(service, item_id)
-    # Remove obsolete folders only when they contain no preserved files.
-    for rel in sorted((p for p in remote_dirs if p and p not in dirs),
-                      key=lambda p: p.count(os.sep), reverse=True):
-        folder = remote_dirs[rel]
-        if all(i["id"] in old_json or
-               (i["mimeType"] == FOLDER_MIME and i["id"] not in remote_dirs.values())
-               for i in children.get(folder, [])):
-            _trash(service, folder)
-            del remote_dirs[rel]
-    return len(files)
+        return drive_file_id
+    children = {stories_id: _list_children(service, stories_id)}
+    return _ensure_folder(service, children, stories_id, name)
 
 
-def _push_metadata(service, children: dict, story_id: str, metadata: str) -> None:
-    name = os.path.basename(metadata)
-    matches = [i for i in children.get(story_id, []) if i["name"] == name and _is_json_file(i)]
-    media = MediaFileUpload(metadata, resumable=False)
+def _push_metadata(service, story_id: str, metadata: str, existing: list[dict]) -> None:
+    matches = [
+        item for item in existing
+        if item["name"] == "metadata.json" and _is_json_file(item)
+    ]
+    media = MediaFileUpload(metadata, resumable=False, mimetype=JSON_MIME)
     if matches:
         service.files().update(fileId=matches[0]["id"], media_body=media).execute()
         for duplicate in matches[1:]:
             _trash(service, duplicate["id"])
     else:
-        service.files().create(body={"name": name, "parents": [story_id]}, media_body=media, fields="id").execute()
+        service.files().create(
+            body={"name": "metadata.json", "parents": [story_id]},
+            media_body=media,
+            fields="id",
+        ).execute()
 
 
-def push_story(story_dir: str, content_dir: str | None = None, metadata_name: str | None = None) -> int:
-    ''' Mirrors story metadata and content JSON to the cloud, preserving other files. '''
-    metadata = _story_metadata(story_dir, metadata_name)
-    files, dirs = _local_content(_content_path(story_dir, content_dir))
+def _push_widgets(
+    service,
+    widgets_id: str,
+    files: dict[str, str],
+) -> tuple[list[str], list[str]]:
+    remote = _list_children(service, widgets_id)
+    old_json = [item["id"] for item in remote if _is_json_file(item)]
+    uploaded = []
+    try:
+        for name, path in files.items():
+            result = service.files().create(
+                body={"name": name, "parents": [widgets_id]},
+                media_body=MediaFileUpload(path, resumable=False, mimetype=JSON_MIME),
+                fields="id",
+            ).execute()
+            uploaded.append(result["id"])
+    except Exception:
+        for item_id in uploaded:
+            _trash(service, item_id)
+        raise
+    return uploaded, old_json
+
+
+def _push_story(
+    story_dir: str,
+    content_dir: str | None = None,
+    metadata_name: str | None = None,
+    drive_file_id: str | None = None,
+) -> tuple[int, str]:
+    '''Pushes metadata and flat widget JSON, excluding the docs folder.'''
+    del metadata_name
+    if content_dir and os.path.normcase(os.path.abspath(content_dir)) != os.path.normcase(
+        os.path.abspath(os.path.join(story_dir, "widgets"))
+    ):
+        raise ValueError("Story widgets must be stored in the widgets folder.")
+    metadata_path = _story_metadata(story_dir)
+    with open(metadata_path, encoding="utf-8") as metadata_file:
+        metadata = json.load(metadata_file)
+    if not isinstance(metadata, dict) or metadata.get("tag") != "story":
+        raise ValueError("Invalid story metadata.")
+    files = _local_widgets(story_dir)
     service = _service()
-    root_id = _find_root(service) or _create_folder(service, DRIVE_FOLDER_NAME, None)
-    _ensure_warning(service, root_id)
-    children = {root_id: _list_children(service, root_id)}
-    stories_id = _ensure_folder(service, children, root_id, STORIES_FOLDER_NAME)
-    children[stories_id] = _list_children(service, stories_id)
-    story_id = _ensure_folder(service, children, stories_id, os.path.basename(os.path.normpath(story_dir)))
-    children[story_id] = _list_children(service, story_id)
-    content_id = _ensure_folder(service, children, story_id, "content")
-    _list_content_tree(service, content_id, children)
-    count = _push_content(service, children, content_id, files, dirs)
-    _push_metadata(service, children, story_id, metadata)
-    return count + 1
+    _, stories_id = _story_ids(service)
+    folder_name = sanitize(metadata.get("title", "")) or os.path.basename(
+        os.path.normpath(story_dir)
+    )
+    story_id = _story_folder(service, stories_id, folder_name, drive_file_id)
+    story_items = _list_children(service, story_id)
+    children = {story_id: story_items}
+    widgets_id = _ensure_folder(service, children, story_id, "widgets")
+    _ensure_folder(service, children, story_id, "docs")
+    metadata["drive_file_id"] = story_id
+    with open(metadata_path, "w", encoding="utf-8") as metadata_file:
+        json.dump(metadata, metadata_file, indent=4)
+    uploaded, old_widget_ids = _push_widgets(service, widgets_id, files)
+    try:
+        _push_metadata(service, story_id, metadata_path, story_items)
+    except Exception:
+        for item_id in uploaded:
+            _trash(service, item_id)
+        raise
+    for item_id in old_widget_ids:
+        _trash(service, item_id)
+    return len(files) + 1, story_id
 
 
-def _child_folder(service, parent_id: str, name: str) -> str:
-    matches = [i for i in _list_children(service, parent_id) if i["name"] == name and i["mimeType"] == FOLDER_MIME]
-    if len(matches) > 1:
-        raise ValueError(f"Duplicate cloud folder: {name}")
-    return matches[0]["id"] if matches else _create_folder(service, name, parent_id)
-
-
-def _ensure_path(service, story_dir: str, directory: str) -> str:
-    ''' Id of the cloud folder mirroring a local directory inside the story, creating any missing folders '''
-    relative = os.path.relpath(directory, story_dir)
-    parts = [] if relative == "." else relative.split(os.sep)
-    if os.path.isabs(relative) or ".." in parts:
-        raise ValueError("The folder must be inside the story folder.")
-    folder_id = _find_root(service) or _create_folder(service, DRIVE_FOLDER_NAME, None)
-    for name in [STORIES_FOLDER_NAME, os.path.basename(os.path.normpath(story_dir)), *parts]:
-        folder_id = _child_folder(service, folder_id, name)
-    return folder_id
+def push_story(
+    story_dir: str,
+    content_dir: str | None = None,
+    metadata_name: str | None = None,
+    drive_file_id: str | None = None,
+) -> int:
+    '''Pushes metadata and widget JSON to the story's stable Drive folder.'''
+    count, _ = _push_story(
+        story_dir,
+        content_dir,
+        metadata_name,
+        drive_file_id,
+    )
+    return count
 
 
 def _check_doc_title(title) -> None:
@@ -730,29 +648,23 @@ def _check_doc_title(title) -> None:
         raise ValueError("The document title cannot be a path or contain slashes.")
 
 
-def _move_file(service, file_id: str, folder_id: str) -> list[str]:
-    ''' Makes folder_id the file's only parent. Returns the parents it was removed from '''
-    document = service.files().get(fileId=file_id, fields="mimeType, parents, trashed").execute()
-    if document.get("mimeType") != GOOGLE_DOC_MIME or document.get("trashed"):
-        raise ValueError("The referenced file is not an active Google Doc.")
-    parents = document.get("parents", [])
-    old = [p for p in parents if p != folder_id]
-    if old or folder_id not in parents:
-        service.files().update(
-            fileId=file_id, addParents=folder_id, removeParents=",".join(old), fields="id",
-        ).execute()
-    return old
-
-
-def create_doc(story_dir: str, title: str) -> dict:
-    ''' Creates a blank Google Doc next to the widget's JSON (same folder, mirrored in the cloud) '''
-    if not isinstance(story_dir, str) or not story_dir.strip():
-        raise ValueError("The story has no directory path.")
-
+def create_doc(story, title: str) -> dict:
+    '''Creates a Google Doc in the story's docs folder.'''
+    _check_doc_title(title)
     service = _service()
-    folder_id = _ensure_path(service, story_dir, os.path.join(story_dir, "docs"))
+    _, stories_id = _story_ids(service)
+    folder_id = _story_folder(
+        service,
+        stories_id,
+        sanitize(story.title),
+        story.drive_file_id,
+    )
+    story.drive_file_id = folder_id
+    children = {folder_id: _list_children(service, folder_id)}
+    _ensure_folder(service, children, folder_id, "widgets")
+    docs_id = _ensure_folder(service, children, folder_id, "docs")
     return service.files().create(
-        body={"name": title, "parents": [folder_id], "mimeType": GOOGLE_DOC_MIME},
+        body={"name": title, "parents": [docs_id], "mimeType": GOOGLE_DOC_MIME},
         fields="id, webViewLink",
     ).execute()
 
@@ -761,6 +673,7 @@ def rename_doc(file_id: str, title: str) -> None:
     ''' Renames a Google Doc in the cloud. '''
     if not isinstance(file_id, str) or not file_id.strip():
         raise ValueError("The document file ID is missing.")
+    _check_doc_title(title)
 
     service = _service()
     service.files().update(fileId=file_id, body={"name": title}).execute()
@@ -775,120 +688,44 @@ def delete_doc(file_id: str) -> None:
     _trash(service, file_id)
 
 
-def _collect_remote(service, children: dict, folder_id: str, rel: str, files: dict, dirs: set) -> None:
-    for item in children.get(folder_id, []):
-        if item["mimeType"] != FOLDER_MIME and (not _is_json_file(item) or item["name"] in EXCLUDED_FILES):
+def _collect_remote_widgets(service, widgets_id: str) -> dict[str, dict]:
+    files = {}
+    names = set()
+    for item in _list_children(service, widgets_id):
+        if item["mimeType"] == FOLDER_MIME or not _is_json_file(item):
             continue
-        if item["name"] in ("", ".", "..") or "/" in item["name"] or "\\" in item["name"]:
-            raise ValueError(f"Invalid cloud item name: {item['name']!r}")
-        item_rel = os.path.join(rel, item["name"]) if rel else item["name"]
-        if item["mimeType"] == FOLDER_MIME:
-            if item_rel in dirs or item_rel in files:
-                raise ValueError(f"Duplicate cloud content path: {item_rel}")
-            dirs.add(item_rel)
-            _collect_remote(service, children, item["id"], item_rel, files, dirs)
-        elif _is_json_file(item):
-            if item_rel in files or item_rel in dirs:
-                raise ValueError(f"Duplicate cloud content path: {item_rel}")
-            data = service.files().get_media(fileId=item["id"]).execute()
-            files[item_rel] = json.loads(data.decode("utf-8"))
+        name = item["name"]
+        if name in names:
+            raise ValueError(f"Duplicate cloud widget file: {name}")
+        names.add(name)
+        data = service.files().get_media(fileId=item["id"]).execute()
+        widget = json.loads(data.decode("utf-8"))
+        if not isinstance(widget, dict) or not widget.get("tag"):
+            raise ValueError(f"Invalid cloud widget file: {name}")
+        files[name] = widget
+    return files
 
 
-def _validate_remote_docs(service, files: dict) -> None:
-    for rel, data in files.items():
-        if not isinstance(data, dict) or data.get("tag") != "google_doc":
-            continue
-        doc_id = data.get("drive_file_id")
-        if not isinstance(doc_id, str) or not doc_id:
-            raise ValueError(f"The Google Doc widget {rel} has no Drive file ID.")
-        document = service.files().get(fileId=doc_id, fields="mimeType, trashed").execute()
-        if document.get("mimeType") != GOOGLE_DOC_MIME or document.get("trashed"):
-            raise ValueError(f"The Google Doc referenced by {rel} is not active in Google Drive.")
-
-
-def _rebase_story_metadata(data: dict, story_dir: str, content_dir: str) -> None:
-    old_content = data.get("content_directory_path")
-    legacy_paths = "directory_path" in data or "content_directory_path" in data
-    if not old_content and isinstance(data.get("folders"), dict):
-        for folder_path in data["folders"]:
-            paths = ntpath if ntpath.splitdrive(folder_path)[0] or "\\" in folder_path else posixpath
-            parts = paths.normpath(folder_path).split(paths.sep)
-            for index in range(len(parts) - 1):
-                if parts[index] == sanitize(data.get("title", "")) and parts[index + 1] == "content":
-                    old_content = paths.sep.join(parts[:index + 2])
-                    break
-            if old_content:
-                break
-        if data["folders"] and not old_content:
-            raise ValueError("Cannot determine the cloud story's original content path.")
-    if isinstance(old_content, str):
-        paths = ntpath if ntpath.splitdrive(old_content)[0] or "\\" in old_content else posixpath
-        folders = data.get("folders")
-        if isinstance(folders, dict):
-            rebased = {}
-            for path, value in folders.items():
-                relative = None
-                if paths.isabs(path) and paths.splitdrive(path)[0].lower() == paths.splitdrive(old_content)[0].lower():
-                    relative = paths.relpath(path, old_content)
-                if relative is not None and relative != ".." and not relative.startswith(".." + paths.sep):
-                    path = os.path.join(content_dir, *relative.split(paths.sep))
-                rebased[path] = value
-            data["folders"] = rebased
-    if legacy_paths:
-        data["directory_path"] = story_dir
-        data["content_directory_path"] = content_dir
-
-
-def _write_story_files(story_dir: str, content_dir: str, metadata_name: str,
-                       metadata: dict, files: dict, dirs: set) -> int:
-    content_dir = os.path.abspath(content_dir)
-    if os.path.lexists(content_dir):
-        _local_content(content_dir, validate_json=False)
-    _rebase_story_metadata(metadata, story_dir, content_dir)
-    metadata_folders = metadata.get("folders")
-    if isinstance(metadata_folders, dict):
-        for folder_path in metadata_folders:
-            if not isinstance(folder_path, str) or not os.path.isabs(folder_path):
-                continue
-            normalized_folder = os.path.normcase(os.path.abspath(folder_path))
-            normalized_content = os.path.normcase(content_dir)
-            try:
-                inside_content = os.path.commonpath(
-                    [normalized_content, normalized_folder]
-                ) == normalized_content
-            except ValueError:
-                inside_content = False
-            if inside_content:
-                relative = os.path.relpath(folder_path, content_dir)
-                if relative != ".":
-                    dirs.add(relative)
-    for rel in dirs | set(files):
-        path = os.path.join(content_dir, rel)
-        if os.path.lexists(path) and ((rel in dirs and not os.path.isdir(path)) or
-                                      (rel in files and not os.path.isfile(path))):
-            raise FileExistsError(f"Local content conflicts with cloud path: {path}")
-    for rel, data in files.items():
-        if isinstance(data, dict) and data.get("tag"):
-            data["directory_path"] = os.path.join(content_dir, os.path.dirname(rel))
-    os.makedirs(content_dir, exist_ok=True)
-    for root, subdirs, names in os.walk(content_dir, topdown=False, onerror=_raise_walk_error):
-        for name in names:
-            if name.lower().endswith(".json") and name not in EXCLUDED_FILES:
-                os.remove(os.path.join(root, name))
-        for name in subdirs:
-            path = os.path.join(root, name)
-            if not os.listdir(path):
-                os.rmdir(path)
-    for rel in dirs:
-        os.makedirs(os.path.join(content_dir, rel), exist_ok=True)
-    for rel, data in files.items():
-        path = os.path.join(content_dir, rel)
-        os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w", encoding="utf-8") as f:
-            json.dump(data, f, indent=4)
+def _write_story_files(
+    story_dir: str,
+    metadata: dict,
+    files: dict[str, dict],
+) -> int:
+    widgets_dir = os.path.join(story_dir, "widgets")
+    os.makedirs(widgets_dir, exist_ok=True)
+    local_names = {
+        entry.name for entry in os.scandir(widgets_dir)
+        if entry.is_file(follow_symlinks=False) and entry.name.lower().endswith(".json")
+    }
+    for name in local_names - files.keys():
+        os.remove(os.path.join(widgets_dir, name))
+    for name, widget in files.items():
+        widget["directory_path"] = widgets_dir
+        with open(os.path.join(widgets_dir, name), "w", encoding="utf-8") as widget_file:
+            json.dump(widget, widget_file, indent=4)
     os.makedirs(story_dir, exist_ok=True)
-    with open(os.path.join(story_dir, metadata_name), "w", encoding="utf-8") as f:
-        json.dump(metadata, f, indent=4)
+    with open(os.path.join(story_dir, "metadata.json"), "w", encoding="utf-8") as metadata_file:
+        json.dump(metadata, metadata_file, indent=4)
     return len(files) + 1
 
 
@@ -905,53 +742,110 @@ def pull_settings() -> dict:
     service = _service()
     root_id = _find_root(service)
     _ensure_warning(service, root_id)
-    settings_data = _get_settings(service, _list_all(service), root_id) if root_id else None
+    settings_data = (
+        _get_settings(service, {root_id: _list_children(service, root_id)}, root_id)
+        if root_id
+        else None
+    )
     if settings_data is None:
         raise FileNotFoundError("No settings were found in your Google Drive. Push your settings first.")
     return settings_data
 
 
-def pull_story(story_dir: str, content_dir: str | None = None, *,
-               expected_id: str | None = None) -> int:
-    ''' Replaces local content JSON and story metadata, preserving other files. '''
+def _pull_story(
+    story_dir: str,
+    content_dir: str | None = None,
+    *,
+    expected_id: str | None = None,
+    drive_file_id: str | None = None,
+) -> tuple[int, dict, str]:
+    del content_dir
     service = _service()
     root_id = _find_root(service)
+    if root_id is None:
+        raise FileNotFoundError("The StoryBoard Google Drive folder was not found.")
     _ensure_warning(service, root_id)
+    stories = [
+        item for item in _list_children(service, root_id)
+        if item["name"] == STORIES_FOLDER_NAME and item["mimeType"] == FOLDER_MIME
+    ]
+    if len(stories) != 1:
+        raise ValueError("The cloud Stories folder is missing or duplicated.")
+    stories_id = stories[0]["id"]
     story_name = os.path.basename(os.path.normpath(story_dir))
-    roots = _list_children(service, root_id) if root_id else []
-    stories = [i for i in roots if i["name"] == STORIES_FOLDER_NAME and i["mimeType"] == FOLDER_MIME]
-    if len(stories) > 1:
-        raise ValueError("Duplicate cloud stories folders.")
-    story_folders = _list_children(service, stories[0]["id"]) if stories else []
-    matches = [i for i in story_folders if i["name"] == story_name and i["mimeType"] == FOLDER_MIME]
-    if not matches:
-        raise FileNotFoundError("This story was not found in your Google Drive. Push it first.")
-    if len(matches) > 1:
-        raise ValueError("Duplicate cloud story folders.")
+    if drive_file_id:
+        story_id = _story_folder_id(service, stories_id, drive_file_id)
+    else:
+        matches = [
+            item for item in _list_children(service, stories_id)
+            if item["name"] == story_name and item["mimeType"] == FOLDER_MIME
+        ]
+        if len(matches) != 1:
+            raise FileNotFoundError("This story was not found in your Google Drive. Push it first.")
+        story_id = matches[0]["id"]
 
-    story_items = _list_children(service, matches[0]["id"])
-    picked = _pick_metadata(story_items, story_name)
-    metadata_items = [picked] if picked else []
-    content_items = [i for i in story_items
-                     if i["name"] == "content" and i["mimeType"] == FOLDER_MIME]
-    if len(metadata_items) != 1 or len(content_items) != 1:
-        raise ValueError("The cloud story must have one metadata file and one content folder.")
-    metadata = json.loads(service.files().get_media(fileId=metadata_items[0]["id"]).execute().decode("utf-8"))
+    story_items = _list_children(service, story_id)
+    metadata_items = [
+        item for item in story_items
+        if item["name"] == "metadata.json" and _is_json_file(item)
+    ]
+    widget_folders = [
+        item for item in story_items
+        if item["name"] == "widgets" and item["mimeType"] == FOLDER_MIME
+    ]
+    if len(metadata_items) != 1 or len(widget_folders) != 1:
+        raise ValueError("The cloud story must have one metadata file and one widgets folder.")
+    metadata = json.loads(
+        service.files().get_media(fileId=metadata_items[0]["id"]).execute().decode("utf-8")
+    )
     if not isinstance(metadata, dict) or metadata.get("tag") != "story":
         raise ValueError("Invalid cloud story metadata.")
-    if expected_id is not None and (
-        metadata.get("id") != expected_id
-        or os.path.normcase(sanitize(metadata.get("title", ""))) != os.path.normcase(story_name)
+    if expected_id is not None and metadata.get("id") != expected_id:
+        raise ValueError("The cloud story's identity does not match the open story.")
+    metadata["drive_file_id"] = story_id
+    files = _collect_remote_widgets(service, widget_folders[0]["id"])
+    folder_name = sanitize(metadata.get("title", ""))
+    if not folder_name:
+        raise ValueError("The cloud story metadata has no valid title.")
+    target_dir = os.path.join(os.path.dirname(os.path.abspath(story_dir)), folder_name)
+    if os.path.normcase(target_dir) != os.path.normcase(os.path.abspath(story_dir)):
+        if os.path.exists(target_dir):
+            raise FileExistsError(f"A local story already exists at: {target_dir}")
+        if os.path.exists(story_dir):
+            os.replace(story_dir, target_dir)
+    count = _write_story_files(target_dir, metadata, files)
+    return count, metadata, target_dir
+
+
+def _story_folder_id(service, stories_id: str, drive_file_id: str) -> str:
+    item = service.files().get(
+        fileId=drive_file_id,
+        fields="id, mimeType, parents, trashed",
+    ).execute()
+    if (
+        item.get("mimeType") != FOLDER_MIME
+        or item.get("trashed")
+        or stories_id not in item.get("parents", [])
     ):
-        raise ValueError("The cloud story's identity or title does not match the open story.")
-    files: dict = {}
-    dirs: set[str] = set()
-    children: dict = {}
-    _list_content_tree(service, content_items[0]["id"], children)
-    _collect_remote(service, children, content_items[0]["id"], "", files, dirs)
-    _validate_remote_docs(service, files)
-    return _write_story_files(story_dir, _content_path(story_dir, content_dir),
-                              metadata_items[0]["name"], metadata, files, dirs)
+        raise FileNotFoundError("The cloud story folder was not found.")
+    return drive_file_id
+
+
+def pull_story(
+    story_dir: str,
+    content_dir: str | None = None,
+    *,
+    expected_id: str | None = None,
+    drive_file_id: str | None = None,
+) -> int:
+    '''Replaces local story metadata and widgets, ignoring the docs folder.'''
+    count, _, _ = _pull_story(
+        story_dir,
+        content_dir,
+        expected_id=expected_id,
+        drive_file_id=drive_file_id,
+    )
+    return count
 
 
 async def _push_active_story(story) -> int:
@@ -959,17 +853,17 @@ async def _push_active_story(story) -> int:
         if not await widget.save():
             raise OSError(f"Could not save widget: {widget.title}")
     await story.save()
-    metadata_name = story.get_filename()
     story_dir = story.get_directory_path()
-    content_dir = story.get_widgets_directory_path()
-    with open(_story_metadata(story_dir, metadata_name), encoding="utf-8") as f:
-        saved_data = json.load(f)
-        expected = {f.name: getattr(story, f.name) for f in fields(story) if f.name != "widgets"}
-        expected["folders"] = {path: asdict(folder) for path, folder in story.folders.items()}
-        expected["app"] = None
-        if saved_data != json.loads(json.dumps(expected)):
-            raise OSError("Could not save story metadata before pushing.")
-    return await asyncio.to_thread(push_story, story_dir, content_dir, metadata_name)
+    count, drive_file_id = await asyncio.to_thread(
+        _push_story,
+        story_dir,
+        story.get_widgets_directory_path(),
+        None,
+        story.drive_file_id,
+    )
+    story.drive_file_id = drive_file_id
+    await story.save()
+    return count
 
 
 async def _sync_active_story(app, story_id: str, *, pull: bool):
@@ -1006,7 +900,7 @@ async def _sync_active_story(app, story_id: str, *, pull: bool):
             message = "Pulled story from Google Drive"
         else:
             result = await _push_active_story(story)
-            message = f"Pushed story to Google Drive ({result} files)"
+            message = f"Pushed story to Google Drive"
     except Exception as ex:
         if callable(getattr(page, "pop_dialog", None)):
             page.pop_dialog()
@@ -1036,53 +930,64 @@ async def pull_story_cloud(app, story_id: str):
     return await _sync_active_story(app, story_id, pull=True)
 
 
-async def import_story_cloud(app, story_id: str):
+async def import_story_cloud(app, story_id: str, drive_file_id: str | None = None):
     ''' Pulls only the story with this id from Google Drive, replacing the local copy, and registers it. Raises on failure '''
-    story = await _load_cloud_story(app, story_id)
+    story = await _load_cloud_story(
+        app,
+        story_id,
+        drive_file_id=drive_file_id,
+    )
     app.stories[story.id] = story
     return story
 
 
-async def _load_cloud_story(app, story_id: str, *, expected_id: str | None = None):
-    if not story_id or story_id in (".", "..") or "/" in story_id or "\\" in story_id:
+async def _load_cloud_story(
+    app,
+    story_id: str,
+    *,
+    expected_id: str | None = None,
+    drive_file_id: str | None = None,
+):
+    if not story_id:
         raise ValueError("Invalid story ID.")
     existing = app.stories.get(story_id) or next(
-        (s for s in app.stories.values()
-         if os.path.basename(os.path.normpath(s.get_directory_path() if not hasattr(s, "data")
-                                               else s.data.get('directory_path'))) == story_id), None)
-    modern = existing is not None and not hasattr(existing, "data")
-    story_dir = (existing.get_directory_path() if modern else existing.data.get('directory_path')) if existing else os.path.join(STORIES_DIRECTORY_PATH, story_id)
-    content_dir = (existing.get_widgets_directory_path() if modern else existing.data.get('content_directory_path')) if existing else None
-    if expected_id is None:
-        await asyncio.to_thread(pull_story, story_dir, content_dir)
-    else:
-        await asyncio.to_thread(pull_story, story_dir, content_dir, expected_id=expected_id)
-
-    local_items = [{"name": n, "mimeType": JSON_MIME} for n in os.listdir(story_dir)]
-    picked = _pick_metadata(local_items, os.path.basename(os.path.normpath(story_dir)))
-    with open(_story_metadata(story_dir, picked["name"] if picked else None), "r", encoding='utf-8') as f:
-        data = json.load(f)
-
-    # Paths saved on another device are not valid here
-    data['id'] = data.get('id', story_id)
-    data['directory_path'] = story_dir
-    data['content_directory_path'] = content_dir or os.path.join(story_dir, "content")
-
+        (
+            story for story in app.stories.values()
+            if getattr(story, "drive_file_id", None) == story_id
+        ),
+        None,
+    )
+    drive_file_id = drive_file_id or (
+        getattr(existing, "drive_file_id", None)
+        if existing is not None
+        else None
+    )
+    story_dir = (
+        existing.get_directory_path()
+        if existing is not None
+        else os.path.join(STORIES_DIRECTORY_PATH, story_id)
+    )
+    _, data, _ = await asyncio.to_thread(
+        _pull_story,
+        story_dir,
+        None,
+        expected_id=expected_id,
+        drive_file_id=drive_file_id,
+    )
     from models.views.story import Story
     if is_dataclass(Story):
-        data = {key: value for key, value in data.items() if key in {f.name for f in fields(Story)}}
+        allowed = {field.name for field in fields(Story)}
+        data = {key: value for key, value in data.items() if key in allowed}
         data["app"] = app
         story = Story(**data)
     else:
         story = Story(data.get('title', story_id), data)
+    story.drive_file_id = data["drive_file_id"]
     return story
 
 
 def list_cloud_stories() -> list[dict]:
-    '''
-    Returns [{'id', 'title'}] for cloud stories, reading only their root metadata.
-    Prefers <folder>.json and falls back to the legacy <folder>_metadata.json.
-    '''
+    '''Lists cloud stories from metadata without scanning widgets or docs.'''
     service = _service()
     root_id = _find_root(service)
     _ensure_warning(service, root_id)
@@ -1094,81 +999,68 @@ def list_cloud_stories() -> list[dict]:
     if stories_id is None:
         return []
 
-    folders = []
-    token = None
-    while True:
-        res = service.files().list(
-            q=f"'{stories_id}' in parents and mimeType = '{FOLDER_MIME}' and trashed = false",
-            fields="nextPageToken, files(id, name)", pageSize=1000, pageToken=token).execute()
-        folders.extend(res.get("files", []))
-        token = res.get("nextPageToken")
-        if not token:
-            break
+    folders = [
+        item for item in _list_children(service, stories_id)
+        if item["mimeType"] == FOLDER_MIME
+    ]
 
     stories = []
     for folder in folders:
-        name = folder["name"]
-        if "'" in name:
-            continue
-        files = service.files().list(
-            q=f"'{folder['id']}' in parents and mimeType != '{FOLDER_MIME}' and trashed = false and name contains '.json'",
-            fields="files(id, name, mimeType)", pageSize=100).execute().get("files", [])
-        picked = _pick_metadata(files, name)
-        if picked is None:
+        metadata_files = [
+            item for item in _list_children(service, folder["id"])
+            if item["name"] == "metadata.json" and _is_json_file(item)
+        ]
+        if len(metadata_files) != 1:
             continue
         try:
-            data = json.loads(service.files().get_media(fileId=picked["id"]).execute().decode("utf-8"))
+            data = json.loads(
+                service.files().get_media(fileId=metadata_files[0]["id"]).execute().decode("utf-8")
+            )
         except (ValueError, UnicodeDecodeError):
             continue
-        stories.append({"id": name, "title": data.get("title") or name})
+        if not isinstance(data, dict) or not data.get("id"):
+            continue
+        stories.append({
+            "id": data["id"],
+            "title": data.get("title") or folder["name"],
+            "drive_file_id": folder["id"],
+        })
     return stories
 
 
-def _find_story_folder(service, story_id: str) -> str | None:
-    ''' Id of this story's folder in the cloud, or None. Uses targeted queries instead of listing everything '''
-    root_id = _find_root(service)
-    if root_id is None:
-        return None
-    def first(parent: str, name: str) -> str | None:
-        escaped = name.replace("\\", "\\\\").replace("'", "\\'")
-        q = f"'{parent}' in parents and name = '{escaped}' and mimeType = '{FOLDER_MIME}' and trashed = false"
-        files = service.files().list(q=q, fields="files(id)", pageSize=1).execute().get("files", [])
-        return files[0]["id"] if files else None
-    stories_id = first(root_id, STORIES_FOLDER_NAME)
-    return first(stories_id, story_id) if stories_id else None
-
-
-def rename_story_folder(old_name: str, new_name: str) -> bool:
-    ''' Renames a story's cloud folder in place (keeps its content and docs). False if it isn't in the cloud '''
-    if old_name == new_name:
+def rename_story_folder(drive_file_id: str, new_name: str) -> bool:
+    '''Renames a story folder by its stable Drive file ID.'''
+    if not drive_file_id:
         return False
     service = _service()
-    folder_id = _find_story_folder(service, old_name)
-    if folder_id is None:
+    item = service.files().get(
+        fileId=drive_file_id,
+        fields="name, mimeType, trashed",
+    ).execute()
+    if item.get("mimeType") != FOLDER_MIME or item.get("trashed"):
         return False
-    if _find_story_folder(service, new_name) is not None and old_name.lower() != new_name.lower():
-        raise FileExistsError(f"A story named '{new_name}' already exists in your Google Drive.")
-    service.files().update(fileId=folder_id, body={"name": new_name}, fields="id").execute()
+    if item.get("name") == new_name:
+        return False
+    service.files().update(
+        fileId=drive_file_id,
+        body={"name": new_name},
+        fields="id",
+    ).execute()
     return True
 
 
-def push_story_if_in_cloud(story_dir: str) -> bool:
-    ''' Updates metadata after a rename, without overwriting cloud content. '''
-    service = _service()
-    folder_id = _find_story_folder(service, os.path.basename(os.path.normpath(story_dir)))
-    if folder_id is None:
+def delete_story(drive_file_id: str) -> bool:
+    '''Trashes a story folder by its stable Drive file ID.'''
+    if not drive_file_id:
         return False
-    _push_metadata(service, {folder_id: _list_children(service, folder_id)}, folder_id, _story_metadata(story_dir))
-    return True
-
-
-def delete_story(story_id: str) -> bool:
-    ''' Trashes the story's cloud folder if it exists. Returns True if something was deleted '''
     service = _service()
-    folder_id = _find_story_folder(service, story_id)
-    if folder_id is None:
+    item = service.files().get(
+        fileId=drive_file_id,
+        fields="mimeType, trashed",
+    ).execute()
+    if item.get("mimeType") != FOLDER_MIME or item.get("trashed"):
         return False
-    _trash(service, folder_id)
+    _trash(service, drive_file_id)
     return True
 
 
