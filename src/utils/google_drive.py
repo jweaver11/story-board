@@ -53,13 +53,20 @@ SETTINGS_FILE_NAME = "settings.json"
 STORIES_FOLDER_NAME = "stories"
 WARNING_FILE_NAME = "WARNING.txt"
 WARNING_TEXT = (
-    "DO NOT RENAME, MOVE, OR DELETE ANY FILES OR FOLDERS IN THIS 'StoryBoard' FOLDER.\n\n"
-    "You can still open and edit any google docs from within this folder, but avoid renaming, moving, or deleting them directly.\n\n"
-    "Everything in here belongs to the StoryBoard app and is found by its exact names and locations. "
-    "Changing anything directly in Google Drive can break syncing, hide your stories, or cause lost work.\n\n"
-    "To rename, move, or delete a story, a widget, a folder, or a Google Doc, use the StoryBoard app. "
-    "It updates your local copy and this cloud copy together.\n\n"
-    "This file is recreated automatically if it is removed.\n\n"
+    "Welcome to the StoryBoard Google Drive folder.\n\n"
+    "Your Story files all exist in the 'stories' folder, followed by a sub folder for each story title.\n\n"
+    "Your widgets are all inside the corresponding 'widgets' folder within each story's folder.\n\n"
+    "Any associated Google Docs are inside the 'docs' folder within each story's folder.\n\n"
+
+    "Dos and Do Nots:\n\n"
+    " - DO NOT rename, move, or delete any files or folders in this 'StoryBoard' folder. It may cause StoryBoard to no longer see that data correctly, and cause corruption.\n\n"
+    " ---------------------------------------------------------\n"
+    " - Do open and edit your Docs at anytime - even from outside the StoryBoard app - just remember DO NOT move, rename, or delete them from outside the StoryBoard app.\n\n"
+
+    "\n\n ---------------------------------------------------------\n\n"
+    "StoryBoard does not want your data.\n\n"
+    "StoryBoard ONLY reads and writes to folders and files inside the StoryBoard folder. If its not inside the StoryBoard folder, StoryBoard can't see it.\n\n"
+    "This data is only ever written and stored on your device, or in your drive, so it never touches an external database or program.\n\n"
 )
 
 TOKEN_FILE_NAME = "google_token.json"
