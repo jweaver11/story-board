@@ -112,11 +112,6 @@ class Story:
     def set_active_widget_id(self, widget_id: str):
         self.active_widget_id = widget_id
 
-    # Rename the story
-    async def rename(self, new_title: str):
-        return
-        #await self.title = new_ti
-
     # Called whenever there are changes in our data that need to be saved
     async def save(self):
         ''' Saves the data of our story to its JSON File, and all its folders as well '''
@@ -184,15 +179,15 @@ class Story:
                 self.create_folder(name="Scenes")
                 self.create_folder(name="Worlds")
                 self.create_folder(name="Planning")
-                self.create_folder(name="Characters")
-                self.create_folder(name="Main", parent_folder_id=self.folders.keys()[-1])
-                self.create_folder(name="Supporting", parent_folder_id=self.folders.keys()[-2])
-                self.create_folder(name="Background", parent_folder_id=self.folders.keys()[-3])
-                self.create_folder(name="Plot")
-                self.create_folder(name="Book 1", parent_folder_id=self.folders.keys()[-1])
-                self.create_folder(name="Chapter 1", parent_folder_id=self.folders.keys()[-1])
-                self.create_folder(name="Chapter 2", parent_folder_id=self.folders.keys()[-2])
-                self.create_folder(name="Chapter 3", parent_folder_id=self.folders.keys()[-3])
+                characters_folder: Folder = self.create_folder(name="Characters")
+                self.create_folder(name="Main", parent_folder_id=characters_folder.id)
+                self.create_folder(name="Supporting", parent_folder_id=characters_folder.id)
+                self.create_folder(name="Background", parent_folder_id=characters_folder.id)
+                plot_folder: Folder = self.create_folder(name="Plot")
+                book_1_folder: Folder = self.create_folder(name="Book 1", parent_folder_id=plot_folder.id)
+                self.create_folder(name="Chapter 1", parent_folder_id=book_1_folder.id)
+                self.create_folder(name="Chapter 2", parent_folder_id=book_1_folder.id)
+                self.create_folder(name="Chapter 3", parent_folder_id=book_1_folder.id)
                 await self.create_widget("Summary", "manuscript")
             case _:
                 await self.create_widget("Summary", "manuscript")
@@ -209,6 +204,7 @@ class Story:
         # Add the new folder as a child of the parent folder if the parent exists
         self.folders[parent_folder_id].children.append(new_folder.id)
         ft.context.page.run_task(self.save)
+        return new_folder
 
 
     async def delete_widget(self, widget_id: str):
@@ -542,7 +538,7 @@ class Story:
             )
 
             # Run create in cloud
-            success, error = await self.run_google_doc_cloud_action(widget, 'create', widget.title, widget.directory_path)
+            success, error = await self.run_google_doc_cloud_action(widget, 'create', widget.title)
             ft.context.page.pop_dialog()
 
             # If it couldnt create in cloud, return and dont proceed with local save and return early
@@ -598,7 +594,7 @@ class Story:
         widget.title = new_title
         return True
 
-    async def run_google_doc_cloud_action(self, widget, action: str, title: str="", new_directory: str="") -> tuple[bool, str]:
+    async def run_google_doc_cloud_action(self, widget, action: str, title: str="") -> tuple[bool, str]:
         ''' Runs a cloud action for this Google Doc widget, returning a bool of the cloud actions success '''
 
         return await run_google_doc_action(
@@ -606,7 +602,6 @@ class Story:
             action=action,
             story=self,
             title=title,
-            new_directory=new_directory,
         )
         
 

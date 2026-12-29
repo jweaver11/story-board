@@ -109,10 +109,13 @@ class App:
         # Rename the directory folder containing this story
         if os.path.normpath(old_dir) != os.path.normpath(new_dir):
             try:
-                # Also renames any subfolders, which will update our widgets
+                os.rename(old_dir, new_dir)
                 story.title = new_title
-                await story.rename_folder(old_dir, new_dir)
-                
+                widgets_dir = story.get_widgets_directory_path()
+                for widget in story.widgets.values():
+                    widget.directory_path = widgets_dir
+                await story.save_widgets()
+                await story.save()
             except OSError as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Story with new title already exists!", variant=shad.ToastVariant.DESTRUCTIVE))
                 story.title = old_title  # Revert the title on failure

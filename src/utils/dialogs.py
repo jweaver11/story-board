@@ -107,7 +107,9 @@ def open_story_dlg(page: ft.Page, app, set_show_open_dlg: callable, can_open: bo
             close_dialog()
             return
 
-        source, _, story_id = selected_story.current.partition(":")
+        source, story_id, drive_file_id = (
+            selected_story.current.split(":", 2) + ["", ""]
+        )[:3]
 
         # If cloud story
         if source == "cloud":
@@ -115,14 +117,18 @@ def open_story_dlg(page: ft.Page, app, set_show_open_dlg: callable, can_open: bo
                 ft.context.page.show_dialog(shad.Toast("A cloud sync is already in progress.", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
             active = app.get_active_story()
-            if active and os.path.basename(os.path.normpath(active.get_directory_path())) == story_id:
+            if active and getattr(active, "drive_file_id", None) == drive_file_id:
                 await google_drive.pull_story_cloud(app, active.id)
                 return
             app.cloud_syncing = True
             try:
                 ft.context.page.show_dialog(shad.Toast("Pulling changes from your google drive..."))
                 await app.save_current_story()
-                story = await google_drive.import_story_cloud(app, story_id)
+                story = await google_drive.import_story_cloud(
+                    app,
+                    story_id,
+                    drive_file_id,
+                )
             except Exception as ex:
                 ft.context.page.show_dialog(shad.Toast(google_drive.describe_error(ex), variant=shad.ToastVariant.DESTRUCTIVE))
                 return
@@ -213,12 +219,19 @@ def StoryList(app, set_can_open: callable, selected_story: ft.Ref) -> ft.Control
         controls.append(ft.Text("No stories found in the cloud.", color=ft.Colors.OUTLINE, size=12))
     elif ft.context.page.platform.is_desktop():
         controls.extend(
-            shad.Radio(value=f"cloud:{story['id']}", label=story['title'])
+            shad.Radio(
+                value=f"cloud:{story['id']}:{story['drive_file_id']}",
+                label=story['title'],
+            )
             for story in cloud_stories
         )
     else:
         controls.extend(
-            ft.Radio(value=f"cloud:{story['id']}", label=story['title'], adaptive=True)
+            ft.Radio(
+                value=f"cloud:{story['id']}:{story['drive_file_id']}",
+                label=story['title'],
+                adaptive=True,
+            )
             for story in cloud_stories
         )
 
@@ -260,7 +273,6 @@ def rename_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
 
     async def rename_story(e=None):
         page.pop_dialog()
-        old_name = os.path.basename(os.path.normpath(story.get_directory_path()))
         page.pop_dialog()
 
 
@@ -271,9 +283,20 @@ def rename_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
         # Keep the cloud copy in step: rename its folder if authed. Otherwise the old cloud folder is left alone and the next push uploads this as a new story
         if app.is_cloud_authed() == True:
             try:
-                new_name = os.path.basename(os.path.normpath(story.get_directory_path()))
-                await asyncio.to_thread(google_drive.rename_story_folder, old_name, new_name)
-                await asyncio.to_thread(google_drive.push_story_if_in_cloud, story.get_directory_path())
+                if story.drive_file_id:
+                    new_name = os.path.basename(os.path.normpath(story.get_directory_path()))
+                    await asyncio.to_thread(
+                        google_drive.rename_story_folder,
+                        story.drive_file_id,
+                        new_name,
+                    )
+                    await asyncio.to_thread(
+                        google_drive.push_story,
+                        story.get_directory_path(),
+                        story.get_widgets_directory_path(),
+                        None,
+                        story.drive_file_id,
+                    )
             except Exception as ex:
                 page.show_dialog(shad.Dialog(f"Renamed locally, but failed to update cloud copy: {ex}", variant=shad.DialogVariant.ALERT))
 
@@ -327,6 +350,7 @@ def delete_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
             page.pop_dialog()
 
             story_id = story.id
+            drive_file_id = story.drive_file_id
             delete_cloud = delete_from_cloud_switch.value and app.is_cloud_authed() == True
 
             # Local delete first, so the UI doesn't wait on the network
@@ -344,7 +368,7 @@ def delete_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
 
             async def delete_cloud_copy():
                 try:
-                    await asyncio.to_thread(google_drive.delete_story, story_id)
+                    await asyncio.to_thread(google_drive.delete_story, drive_file_id)
                     page.show_dialog(shad.Toast(f"{title} deleted successfully (also removed from Google Drive).", variant=shad.ToastVariant.DESTRUCTIVE))
                 except Exception as ex:
                     page.show_dialog(shad.Toast(f"{title} deleted locally, but the cloud copy could not be deleted: {google_drive.describe_error(ex)}", variant=shad.ToastVariant.DESTRUCTIVE))
@@ -356,11 +380,11 @@ def delete_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
         page.update()
 
     delete_from_cloud_switch = shad.Switch(
-        label="Delete from cloud as well",
+        label="Delete from cloud",
         value=app.is_cloud_authed() == True,
         visible=app.is_cloud_authed() == True,
     ) if page.platform.is_desktop() else ft.CupertinoSwitch(
-        label="Delete from cloud as well",
+        label="Delete from cloud",
         value=app.is_cloud_authed() == True,
         visible=app.is_cloud_authed() == True,
     )
