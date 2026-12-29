@@ -18,7 +18,7 @@ from contexts.contexts import SettingsContext
 
 
 @ft.component
-def NewItemPopover(new_item_clicked: callable, settings, app):
+def NewItemPopover(new_item_clicked: callable, settings, color: str="primary"):
 
     def new_items() -> list[shad.MenuItem]:
         ''' Return the shad.menuitems for new items context menu '''
@@ -84,7 +84,7 @@ def NewItemPopover(new_item_clicked: callable, settings, app):
 
     return shad.Popover(
         shad.MenuItem(
-            leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, ft.Colors.PRIMARY, size=20),
+            leading=ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED, color, size=20),
             content=ft.Row([ft.Text("New"), ft.Icon(ft.Icons.ARROW_RIGHT, ft.Colors.OUTLINE, size=16)], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
             on_click=lambda: set_new_items_open(not new_items_open),
             close_on_click=False,
@@ -114,7 +114,7 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         # Add our remaining built in options: rename, color change, delete
         return [
             context_menu_text(f"{folder.name}"),
-            NewItemPopover(new_item_clicked, settings, story.app),
+            NewItemPopover(new_item_clicked, settings, folder.color),
             ColorPopover(folder),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)), 
 
@@ -188,29 +188,9 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
 
     # Called when rename button is clicked
     async def rename_clicked(e=None):
-
-        def submit_rename(e=None):
-            ft.context.page.pop_dialog()
-            folder.__setattr__('name', text_field.value)
-
-        # Our text field that our functions use for renaming and referencing
-        text_field = shad.Input(
-            value=folder.name, 
-            autofocus=True, 
-            on_submit=submit_rename,
-            #on_change=_name_check, 
-        )
-
-        dlg = shad.Dialog(
-            title=f"Rename '{folder.name}'",
-            content=text_field,
-            actions=[
-                shad.Button("Cancel", on_click=lambda: ft.context.page.pop_dialog(), color=ft.Colors.ERROR, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-                shad.Button("Submit", on_click=submit_rename, color=ft.Colors.PRIMARY, variant=shad.ButtonVariant.OUTLINE, size=shad.ButtonSize.SM),
-            ],
-        )
-
-        ft.context.page.show_dialog(dlg)
+        set_renaming(True)
+        await asyncio.sleep(0.05)
+        await rename_tf_ref.current.focus()
        
     
     # Called when the delete button is clicked in the menu options
@@ -264,8 +244,10 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         yield
         await notes_tf_ref.current.focus() 
 
+    # State
     adding_new_item, set_adding_new_item = ft.use_state(False)
     new_item_tag, set_new_item_tag = ft.use_state("")
+    renaming, set_renaming = ft.use_state(False)
 
     new_item_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
 
@@ -276,6 +258,7 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         capitalization=ft.TextCapitalization.SENTENCES,     # Capitalize sentences for names
         bgcolor=ft.Colors.TRANSPARENT,
         visible=adding_new_item,                                      # Hidden by default
+        
         text_style=ft.TextStyle(
             size=14,
             color=ft.Colors.ON_SURFACE,
@@ -307,6 +290,34 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         resizable=False,
     )
 
+    def update_name_ref(e: ft.Event[ft.TextField]):
+        name_ref.current = e.control.value
+
+    def reset_name_state():
+        name_ref.current = folder.name
+        set_renaming(False)
+
+    rename_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
+    name_ref = ft.use_ref(folder.name)
+    rename_tf = ft.TextField(     
+        autofocus=True, dense=True,    
+        ref=rename_tf_ref,           
+        value=name_ref.current,  
+        capitalization=ft.TextCapitalization.SENTENCES,     # Capitalize sentences for names
+        bgcolor=ft.Colors.TRANSPARENT,
+        visible=renaming,                                      # Hidden by default
+        expand=True,
+        text_style=ft.TextStyle(
+            size=14,
+            color=ft.Colors.ON_SURFACE,
+            weight=ft.FontWeight.BOLD,
+        ),                         # Text style for consistency
+        on_blur=reset_name_state,                      # Called when clicking off the textfield and after submitting
+        on_submit=lambda: folder.__setattr__('name', rename_tf_ref.current.value),  # Called when enter is pressed and textfield is focused
+        on_change=update_name_ref,
+    )
+
+
     show_notes, set_show_notes = ft.use_state(False)
 
     notes_popover = shad.Popover(
@@ -333,8 +344,9 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT)),
         items=menu_items(),
         open_on_tap=True,
-        opacity=1 if show_cm else 0,
+        opacity=1 if show_cm else 0,    # psuedo hide when not hovering
         margin=ft.Margin(left=6),
+        visible=not renaming,   # Hide completely when renaming
     )
 
     # The expansiontile that will hold everything
@@ -348,7 +360,8 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
                     content=ft.Row(
                         [
                             ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, margin=ft.Margin(right=6)),  # icon
-                            ft.Text(value=folder.name, weight=ft.FontWeight.BOLD, text_align="left", expand=True, overflow=ft.TextOverflow.ELLIPSIS),
+                            ft.Text(value=folder.name, weight=ft.FontWeight.BOLD, text_align="left", visible=not renaming, expand=True, overflow=ft.TextOverflow.ELLIPSIS),
+                            rename_tf,
                             context_menu,
                             notes_popover,  # Shows the notes
                         ], 
