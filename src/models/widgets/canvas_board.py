@@ -85,7 +85,7 @@ class CanvasBoard(Widget):
                     return
                 self.needs_file_write = True    # Mark our widget as dirty if we saved anything
 
-        await super().save_file()   
+        await super().save()   
     
 
     # Called when we release the mouse to stop drawing a line

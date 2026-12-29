@@ -98,13 +98,9 @@ def NewItemPopover(new_item_clicked: callable, settings, app):
 
 # Expansion tile for all sub directories (folders) in a directory
 @ft.component
-def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str, load_directory_controls: callable, settings, sort_method: str="alphabetical"):
+def RailFolder(folder: Folder, story: Story, folder_color: str, load_directory_controls: callable, settings, sort_method: str="alphabetical"):
 
     #print("RailFolder")
-
-    # A queued render can run after this folder has moved to a new path.
-    if story.folders.get(folder_path) is not folder:
-        return ft.Container(visible=False)
 
     show_cm, set_show_cm = ft.use_state(False)
     hint_text, set_hint_text = ft.use_state("")
@@ -149,7 +145,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
 
         tag = str(e.control.data)
         if tag == "canvas":
-            ft.context.page.show_dialog(new_canvas_alert_dlg(ft.context.page, story, folder_path))
+            #ft.context.page.show_dialog(new_canvas_alert_dlg(ft.context.page, story, folder_path))
             return
         elif tag == "google_doc":
             if not story.app.is_cloud_authed():
@@ -183,9 +179,9 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         tag = new_item_tf.data
             
         if tag == "folder":
-            await story.create_folder(title, folder_path, color=folder_color)
+            await story.create_folder(title, folder.id, color=folder_color)
         else:
-            await story.create_widget(title, tag, folder_path)
+            await story.create_widget(title, tag, folder.id)
 
         
         
@@ -193,25 +189,9 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     # Called when rename button is clicked
     async def rename_clicked(e=None):
 
-        async def submit_rename(e=None):
-            new_name = sanitize(text_field.value or "")
-            if not new_name or new_name in (".", ".."):
-                ft.context.page.show_dialog(shad.Toast("Folder name cannot be empty or invalid", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
-
-            new_path = os.path.join(os.path.dirname(os.path.normpath(folder_path)), new_name)
-            if os.path.normpath(folder_path) == os.path.normpath(new_path):
-                ft.context.page.pop_dialog()
-                return
-            if os.path.normcase(os.path.normpath(folder_path)) != os.path.normcase(os.path.normpath(new_path)) and os.path.lexists(new_path):
-                ft.context.page.show_dialog(shad.Toast("Folder already exists", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
-            try:
-                await story.rename_folder(folder_path, new_path)
-            except OSError as ex:
-                ft.context.page.show_dialog(shad.Toast(f"Could not rename folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
+        def submit_rename(e=None):
             ft.context.page.pop_dialog()
+            folder.__setattr__('name', text_field.value)
 
         # Our text field that our functions use for renaming and referencing
         text_field = shad.Input(
@@ -241,7 +221,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
             ''' Deletes the folder after confirmation '''
 
             try:
-                await story.delete_folder(folder_path)
+                await story.delete_folder(folder.id)
             except OSError as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Could not delete folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
                 return
@@ -268,13 +248,13 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
 
         # Moving widgets
         if identifier in story.widgets:
-            await story.move_widget(identifier, folder_path)
+            await story.move_widget(identifier, folder.id)
             return
 
         # Otherwise it must be a folder
         if identifier in story.folders:
             try:
-                await story.move_folder(identifier, folder_path)
+                story.move_folder(identifier, folder.id)
             except (OSError, ValueError) as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
 
@@ -337,15 +317,17 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
         width=0,
     )
 
-    sub_folder_controls = ft.use_memo(
+    sub_folder_controls = [ft.use_memo(
         lambda: load_directory_controls(
-            story=story,
-            directory=folder_path,
             sort_method=sort_method,
+            story=story,
+            folder=folder,
             settings=settings,
+            should_indent=True,
+            is_mobile=False
         ),
-        dependencies=[story.folders, story.widgets, sort_method, folder_path]
-    )
+        dependencies=[folder.children, sort_method]
+    )]
 
     context_menu = shad.ContextMenu(   # CM for opening menu when right clicking title of expansion tile
         HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT)),
@@ -423,7 +405,7 @@ def RailFolder(folder: Folder, folder_path: str, story: Story, folder_color: str
     draggable = ft.Draggable(
         group="widgets",
         content=drag_target,
-        data=folder_path,  # Store reference to this RailFolder for identification
+        data=folder.id,  # Store reference to this RailFolder for identification
         expand=True,
         content_feedback=ft.TextButton(
             ft.Row([

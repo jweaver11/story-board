@@ -42,13 +42,13 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
 
         # Moving widgets
         if identifier in story.widgets:
-            await story.move_widget(identifier, story.get_content_directory_path())
+            await story.move_widget(identifier, 'base')
             return
 
         # Otherwise it must be a folder
         if identifier in story.folders:
             try:
-                await story.move_folder(identifier, story.get_content_directory_path())
+                story.move_folder(identifier, 'base')
             except (OSError, ValueError) as ex:
                 page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
 
@@ -270,11 +270,12 @@ def TreeViewRail(visible: bool=True, rail_width: int=None):
         lambda: load_directory_controls(
             sort_method=settings.rail_sort_method,
             story=story,
-            directory=story.get_content_directory_path(),
-            in_base_directory=True,
+            folder=story.get_folder_by_id('base'),
             settings=settings,
+            should_indent=False,
+            is_mobile=False
         ),
-        dependencies=[settings.rail_sort_method, story.widgets, story.folders]
+        dependencies=[story.get_folder_by_id('base').children, settings.rail_sort_method]
     )
 
     directory_view = ft.ListView(

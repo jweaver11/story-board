@@ -30,13 +30,13 @@ def FileBrowser(story):
 
         # Moving widgets
         if identifier in story.widgets:
-            await story.move_widget(identifier, story.get_content_directory_path())
+            await story.move_widget(identifier, story.get_widgets_directory_path())
             return
 
         # Otherwise it must be a folder
         if identifier in story.folders:
             try:
-                await story.move_folder(identifier, story.get_content_directory_path())
+                await story.move_folder(identifier, story.get_widgets_directory_path())
             except (OSError, ValueError) as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
 
@@ -113,12 +113,12 @@ def FileBrowser(story):
         lambda: load_directory_controls(
             sort_method=settings.rail_sort_method,
             story=story,
-            directory=story.get_content_directory_path(),
-            in_base_directory=True,
+            folder=story.folders['base'],
             settings=settings,
+            should_indent=False,
             is_mobile=True,
         ),
-        dependencies=[settings.rail_sort_method, story.widgets, story.folders]
+        dependencies=[story.get_folder_by_id('base').children, settings.rail_sort_method]
     )
 
     directory_view = ft.ListView(

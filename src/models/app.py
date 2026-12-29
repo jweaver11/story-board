@@ -71,7 +71,7 @@ class App:
         if story:
             print(f"Saving story: {story.title}")
             await story.save_widgets()
-            await story.save_file() # Save the story's file
+            await story.save() # Save the story's file
 
 
     def delete_story(self, story_id: str) -> str:
@@ -135,7 +135,7 @@ class App:
             template=template,
             initialize_template=True,
         )
-        ft.context.page.run_task(story.save_file)  # Save it to data
+        ft.context.page.run_task(story.save)  # Save it to data
         
         # Create a new story object and add it to our stories dict
         self.stories[story.id] = story

@@ -156,16 +156,6 @@ async def run_google_doc_action(
                     widget.drive_file_id,
                 )
 
-            # Moves the google doc to a new directory in the drive
-            case "move":
-                if not story_dir:
-                    raise ValueError("The story has no directory path.")
-                await _run_google_doc_operation(
-                    move_doc,
-                    story_dir,
-                    widget.drive_file_id,
-                    new_directory,
-                )
             case _:
                 return (False, "Invalid action")
     except GoogleDocActionTimeoutError as error:
@@ -971,12 +961,12 @@ def pull_story(story_dir: str, content_dir: str | None = None, *,
 
 async def _push_active_story(story) -> int:
     for widget in story.widgets.values():
-        if not await widget.save_file():
+        if not await widget.save():
             raise OSError(f"Could not save widget: {widget.title}")
-    await story.save_file()
+    await story.save()
     metadata_name = story.get_filename()
     story_dir = story.get_directory_path()
-    content_dir = story.get_content_directory_path()
+    content_dir = story.get_widgets_directory_path()
     with open(_story_metadata(story_dir, metadata_name), encoding="utf-8") as f:
         saved_data = json.load(f)
         expected = {f.name: getattr(story, f.name) for f in fields(story) if f.name != "widgets"}
@@ -1067,7 +1057,7 @@ async def _load_cloud_story(app, story_id: str, *, expected_id: str | None = Non
                                                else s.data.get('directory_path'))) == story_id), None)
     modern = existing is not None and not hasattr(existing, "data")
     story_dir = (existing.get_directory_path() if modern else existing.data.get('directory_path')) if existing else os.path.join(STORIES_DIRECTORY_PATH, story_id)
-    content_dir = (existing.get_content_directory_path() if modern else existing.data.get('content_directory_path')) if existing else None
+    content_dir = (existing.get_widgets_directory_path() if modern else existing.data.get('content_directory_path')) if existing else None
     if expected_id is None:
         await asyncio.to_thread(pull_story, story_dir, content_dir)
     else:
