@@ -98,9 +98,9 @@ def NewItemPopover(new_item_clicked: callable, settings, app):
 
 # Expansion tile for all sub directories (folders) in a directory
 @ft.component
-def RailFolder(folder: Folder, story: Story, folder_color: str, load_directory_controls: callable, settings, sort_method: str="alphabetical"):
+def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settings, sort_method: str="alphabetical"):
 
-    #print("RailFolder")
+    #print("RailFolder: ", folder.name)
 
     show_cm, set_show_cm = ft.use_state(False)
     hint_text, set_hint_text = ft.use_state("")
@@ -179,7 +179,7 @@ def RailFolder(folder: Folder, story: Story, folder_color: str, load_directory_c
         tag = new_item_tf.data
             
         if tag == "folder":
-            await story.create_folder(title, folder.id, color=folder_color)
+            story.create_folder(title, folder.id, color=folder.color)
         else:
             await story.create_widget(title, tag, folder.id)
 
@@ -317,8 +317,8 @@ def RailFolder(folder: Folder, story: Story, folder_color: str, load_directory_c
         width=0,
     )
 
-    sub_folder_controls = [ft.use_memo(
-        lambda: load_directory_controls(
+    sub_folder_controls = ft.use_memo(
+        lambda: load_folder_ctrls(
             sort_method=sort_method,
             story=story,
             folder=folder,
@@ -327,7 +327,7 @@ def RailFolder(folder: Folder, story: Story, folder_color: str, load_directory_c
             is_mobile=False
         ),
         dependencies=[folder.children, sort_method]
-    )]
+    )
 
     context_menu = shad.ContextMenu(   # CM for opening menu when right clicking title of expansion tile
         HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT)),
@@ -418,7 +418,6 @@ def RailFolder(folder: Folder, story: Story, folder_color: str, load_directory_c
                         color=ft.Colors.ON_SURFACE,
                         weight=ft.FontWeight.BOLD,
                     ), 
-                    
                 )
             ], expand=True)
         ),

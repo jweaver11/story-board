@@ -7,7 +7,7 @@ import os
 from styles.dialog_actions import color_action
 
 @ft.component
-def MobileRailFolder(folder: Folder, story: Story, folder_color: str, load_directory_controls: callable, settings, sort_method: str="alphabetical"):
+def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settings, sort_method: str="alphabetical"):
 
     # Called when right clicking over our expansion tile
     def menu_items() -> list[ft.Control]:
@@ -141,7 +141,7 @@ def MobileRailFolder(folder: Folder, story: Story, folder_color: str, load_direc
     
 
     sub_folder_controls = ft.use_memo(
-        lambda: load_directory_controls(
+        lambda: load_folder_ctrls(
             sort_method=sort_method,
             story=story,
             folder=folder,

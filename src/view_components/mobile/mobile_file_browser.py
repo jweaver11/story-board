@@ -7,7 +7,7 @@ from contexts.contexts import SettingsContext
 from styles.text_styles import context_menu_text
 from styles.buttons import PopupMenuItem
 import math
-from utils.load_directory import load_directory_controls
+from utils.load_tree_view_ctrls import load_folder_ctrls
 import flet_shadcn_ui as shad
 
 def TreeViewDrawer(story):
@@ -110,7 +110,7 @@ def FileBrowser(story):
     )
 
     rail_item_ctrls = ft.use_memo(
-        lambda: load_directory_controls(
+        lambda: load_folder_ctrls(
             sort_method=settings.rail_sort_method,
             story=story,
             folder=story.folders['base'],

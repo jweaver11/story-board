@@ -71,7 +71,7 @@ class Story:
 
         # Give us our initial content folder if none exists
         if not self.folders:
-            self.folders['base'] = Folder(name='base')
+            self.folders['base'] = Folder(name='base', id='base')
 
         # Create our template content if requested
         if initialize_template:
@@ -313,7 +313,7 @@ class Story:
                 break
 
         # Add to new parent folder
-        for folder in self.folders.values():
+        for folder in self.folders.values():  
             if folder.id == new_parent_folder_id:
                 folder.children.append(widget_id)
                 break
@@ -349,20 +349,27 @@ class Story:
 
     # Moves a folder to a new parent folder within the story
     def move_folder(self, folder_id: str, new_parent_folder_id: str):
+
+
+        if folder_id == new_parent_folder_id:
+            return
+
         folder = self.get_folder_by_id(folder_id)
         if folder is None:
-            return False
+            return 
 
         # Remove from old parent folder's children list
         for f in self.folders.values():
             if folder.id in f.children:
                 f.children.remove(folder.id)
+                f.notify()
                 break
 
         # Add to new parent folder's children list
         new_parent_folder = self.get_folder_by_id(new_parent_folder_id)
         if new_parent_folder is not None:
             new_parent_folder.children.append(folder.id)
+            f.notify()
         ft.context.page.run_task(self.save)
         
     def start_periodic_worker(self, page: ft.Page):
@@ -603,20 +610,19 @@ def StoryView(story: Story) -> ft.View:
     ft.on_mounted(lambda: story.start_periodic_worker(ft.context.page))
     ft.on_unmounted(story.on_view_unmount)
 
-
     return ft.View(
         route=ft.use_view_path(),
         disabled=app.cloud_syncing,
         padding=0,
         spacing=0,
-        drawer=TreeViewDrawer(story) if ft.context.page.platform.is_desktop() else None,   # Drawer on mobile (flipped for testing)
+        drawer=TreeViewDrawer(story) if not ft.context.page.platform.is_desktop() else None,   # Drawer on mobile (flipped for testing)
         controls=[
             MenuBar(),
             ft.Container(
                 bgcolor=ft.Colors.SURFACE,
                 expand=True,
                 content=ft.Row([
-                    TreeViewRail(),
+                    TreeViewRail(base_folder=story.get_folder_by_id('base')),
                     Workspace(story),
                 ], spacing=0, expand=True)
             ),

@@ -42,7 +42,7 @@ def sort_entries(sort_method: str, entrys: list) -> list:
 
     return sorted(entrys, key=sort_key, reverse=reverse)
 
-def load_directory_controls(
+def load_folder_ctrls(
     sort_method: str,   # Sort method we are using
     story: Story,    # Story reference for any story related data
     folder: Folder,  # The directory to load data from
@@ -50,6 +50,8 @@ def load_directory_controls(
     should_indent: bool=False,   # If we are not top most folder and should indent the controls
     is_mobile: bool=False,
 ) -> list[ft.Control]:
+
+    #print("Loading folder ctrls for folder: ", folder.name)
 
     # Init list for sub folders and widgets
     folders: list[Folder] = []
@@ -60,38 +62,45 @@ def load_directory_controls(
 
     # Go through this folders children and separate them into folders and widgets
     for child in folder.children:
-        sub_folder = story.get_folder_by_id(child)
-        if sub_folder:
-            folders.append(sub_folder)
+        child_folder = story.get_folder_by_id(child)
+        child_widget = story.get_widget_by_id(child)
+        
+        if child_folder:
+            folders.append(child_folder)
+        elif child_widget:
+            widgets.append(child_widget)
         else:
-            widgets.append(story.get_widget_by_id(child))
+            print("Unknown child type:", child)
+
+    
 
     # Go through our sub folders first
-    for f in folders:
+    for sub_folder in folders:
+        
+
         # Desktop
         if not is_mobile:
+            
             folder_view = RailFolder(
-                f,
+                sub_folder,
                 story,
-                f.color,
-                load_directory_controls,
+                load_folder_ctrls,
                 settings,
                 sort_method,
-                key=f"rail_folder_{f.id}",
+                key=f"rail_folder_{sub_folder.id}",
             )
-            sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
+            sort_data = {'color': sub_folder.color, 'created_at': sub_folder.created_at, 'title': sub_folder.name}
             folder_view.data = sort_data
             
         # Mobile
         else:
             folder_view = MobileRailFolder(
-                folder,
+                sub_folder,
                 story,
-                folder.color,
-                load_directory_controls,
+                load_folder_ctrls,
                 settings,
                 sort_method,
-                key=f"mobile_rail_folder_{f.id}",
+                key=f"mobile_rail_folder_{sub_folder.id}",
             )
             sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
             folder_view.data = sort_data
