@@ -1199,6 +1199,10 @@ def UpcomingFeaturesView(app, settings: Settings, story: Story=None):
 def ChangeLogView(app, settings: Settings, story: Story=None):
 
     md = '''
+# Version 0.4.0
+- Implimented custom folder and file structure, dramatically improving load time of the rail on desktop
+- Improved sync times for pushing and pulling story to the cloud
+
 # Version 0.3.0
 - Added Web View widget
 - Google Docs now never open in a new tab, and can be edited directly within StoryBoard
