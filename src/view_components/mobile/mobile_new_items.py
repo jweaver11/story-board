@@ -17,7 +17,7 @@ def mobile_new_items(story, settings) -> list[ft.Control]:
                 return
 
             if new_item_type == "folder":
-                await story.create_folder(name=title, color=settings.default_folder_color)
+                story.create_folder(name=title, color=settings.default_folder_color)
             else:
                 kwargs = settings.widgets.get(new_item_type, {})
                 await story.create_widget(title, new_item_type, **kwargs)

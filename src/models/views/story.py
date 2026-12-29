@@ -197,12 +197,16 @@ class Story:
     def create_folder(self, name: str, parent_folder_id: str='base', color: str="primary"):
         ''' Creates a new folderinside of our story structure for content organization '''
 
+        parent_folder = self.folders.get(parent_folder_id)
+        if parent_folder is None:
+            raise ValueError(f"Parent folder '{parent_folder_id}' does not exist.")
+
         # Create the new folder with its given name, and add it to our folders dict
         new_folder = Folder(name=name, color=color)
         self.folders[new_folder.id] = new_folder
 
-        # Add the new folder as a child of the parent folder if the parent exists
-        self.folders[parent_folder_id].children.append(new_folder.id)
+        # Add the new folder as a child of the parent folder
+        parent_folder.children.append(new_folder.id)
         ft.context.page.run_task(self.save)
         return new_folder
 
@@ -231,6 +235,7 @@ class Story:
         if await delete_file(widget.get_file_path()):
             # Remove from widgets dict and folders children
             self.widgets.pop(widget_id, None)
+            self.ties = [tie for tie in self.ties if widget_id not in tie]
             for folder in self.folders.values():
                 if widget_id in folder.children:
                     folder.children.remove(widget_id)
@@ -241,9 +246,15 @@ class Story:
                 self.visible_mobile_widget = None
             # Remove it from our workspace tabs on desktop
             if widget_id in self.visible_widgets:       
-                self.visible_widgets = [w for w in self.visible_widgets if w != widget_id]
-                if self.workspace_selected_index >= len(self.visible_widgets):  # Clamp selected index
-                    self.workspace_selected_index = max(0, len(self.visible_widgets) - 1)
+                removed_index = self.visible_widgets.index(widget_id)
+                remaining_widgets = [w for w in self.visible_widgets if w != widget_id]
+                if removed_index < self.workspace_selected_index:
+                    self.workspace_selected_index -= 1
+                self.workspace_selected_index = min(
+                    max(0, self.workspace_selected_index),
+                    max(0, len(remaining_widgets) - 1),
+                )
+                self.visible_widgets = remaining_widgets
 
             ft.context.page.show_dialog(shad.Toast(f"Deleted {widget.title}"))
 
@@ -318,21 +329,25 @@ class Story:
 
         # Grab the widget
         widget = self.get_widget_by_id(widget_id)
-        if not widget:
+        new_parent_folder = self.get_folder_by_id(new_parent_folder_id)
+        if not widget or not new_parent_folder:
+            return False
+
+        old_parent_folder = next(
+            (folder for folder in self.folders.values() if widget_id in folder.children),
+            None,
+        )
+        if old_parent_folder is new_parent_folder:
             return False
 
         # Remove from old parent folder
-        for folder in self.folders.values():
-            if widget_id in folder.children:
-                folder.children.remove(widget_id)
-                break
+        if old_parent_folder is not None:
+            old_parent_folder.children.remove(widget_id)
 
         # Add to new parent folder
-        for folder in self.folders.values():  
-            if folder.id == new_parent_folder_id:
-                folder.children.append(widget_id)
-                break
+        new_parent_folder.children.append(widget_id)
         await self.save()
+        return True
         
     # Called when deleting a folder from our story
     async def delete_folder(self, folder_id: str):
@@ -345,18 +360,21 @@ class Story:
                 return
 
             # Go through the children. if its a folder, recall this delete function recursively. Otherwise its a widget, so delete it
-            for child_id in folder.children:
+            for child_id in list(folder.children):
                 child = self.get_folder_by_id(child_id)
                 if child:
-                    delete_sub_folders(child.id)
-                    del self.folders[child.id]
+                    await delete_sub_folders(child.id)
                 else:
                     child = self.get_widget_by_id(child_id)
                     if child:
                         await self.delete_widget(child.id)
 
             # Finally remove the folder from the story's folder dictionary
-            del self.folders[folder.id] 
+            self.ties = [tie for tie in self.ties if folder.id not in tie]
+            for parent_folder in self.folders.values():
+                if folder.id in parent_folder.children:
+                    parent_folder.children.remove(folder.id)
+            self.folders.pop(folder.id, None)
 
         await delete_sub_folders(folder_id)
         await self.save()
@@ -364,28 +382,48 @@ class Story:
 
     # Moves a folder to a new parent folder within the story
     def move_folder(self, folder_id: str, new_parent_folder_id: str):
-
-
         if folder_id == new_parent_folder_id:
-            return
+            return False
 
         folder = self.get_folder_by_id(folder_id)
         if folder is None:
-            return 
+            return False
+
+        new_parent_folder = self.get_folder_by_id(new_parent_folder_id)
+        if new_parent_folder is None:
+            raise ValueError(f"Parent folder '{new_parent_folder_id}' does not exist.")
+
+        descendant_id = new_parent_folder_id
+        while descendant_id != 'base':
+            if descendant_id == folder_id:
+                raise ValueError("A folder cannot be moved into itself or one of its descendants.")
+            descendant = self.get_folder_by_id(descendant_id)
+            if descendant is None:
+                break
+            parent = next(
+                (candidate for candidate in self.folders.values() if descendant_id in candidate.children),
+                None,
+            )
+            if parent is None:
+                break
+            descendant_id = parent.id
 
         # Remove from old parent folder's children list
-        for f in self.folders.values():
-            if folder.id in f.children:
-                f.children.remove(folder.id)
-                f.notify()
-                break
+        old_parent_folder = next(
+            (candidate for candidate in self.folders.values() if folder.id in candidate.children),
+            None,
+        )
+        if old_parent_folder is new_parent_folder:
+            return False
+        if old_parent_folder is not None:
+            old_parent_folder.children.remove(folder.id)
+            old_parent_folder.notify()
 
         # Add to new parent folder's children list
-        new_parent_folder = self.get_folder_by_id(new_parent_folder_id)
-        if new_parent_folder is not None:
-            new_parent_folder.children.append(folder.id)
-            f.notify()
+        new_parent_folder.children.append(folder.id)
+        new_parent_folder.notify()
         ft.context.page.run_task(self.save)
+        return True
         
     def start_periodic_worker(self, page: ft.Page):
         self._periodic_worker_running = True
@@ -551,6 +589,7 @@ class Story:
             # Add it to the widgets dict, and to its parent folder's children list
             self.widgets[widget.id] = widget       
             self.folders[parent_folder_id].children.append(widget.id)
+            await self.save()
             
             # Mobile
             if self.app.is_mobile:
