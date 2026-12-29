@@ -29,7 +29,6 @@ class Widget:
     description: str = ""
     color: str = "primary"                  
     sidebar_visible: bool = True               # Whether to show the sidebar. Widgets that use it set to True in their own data
-    ties: list[str] = field(default_factory=list)   # A list of widget id's that tie to this widget
     notes: str = ""
     images: list[str] = field(default_factory=lambda: ["", "", "", "", ""])     # images of this widget. Only template uses it, but Connection Maps view them as well
     created_at: float = field(default_factory=lambda: time.time())
@@ -81,14 +80,6 @@ class Widget:
     def set_thumnail(self, img: str):
         self.images[0] = img
         self.notify()
-
-    def add_tie(self, widget_id: str):
-        if widget_id not in self.ties:
-            self.ties.append(widget_id)
-
-    def remove_tie(self, widget_id: str):
-        if widget_id in self.ties:
-            self.ties.remove(widget_id)
 
 @ft.component
 def ToggleSidebarButton(widget: Widget):

@@ -230,7 +230,7 @@ def LocationSidebarBody(location: Location, story: Story) -> ft.Column:
         ref=sidebar_column_ref,
         controls=[
             ft.Row([set_image_preview_button], alignment=ft.MainAxisAlignment.CENTER),
-            TiesSearchBar(location, story),
+            #TiesSearchBar(location, story),
             ft.Text(f"Notes", style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16), margin=ft.Margin.only(bottom=4, top=10)),
             Notes(location)
         ], 

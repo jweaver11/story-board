@@ -60,6 +60,9 @@ class Story:
     widgets: dict[str, dataclass] = field(default_factory=dict)
     folders: dict[str, Folder] = field(default_factory=dict)    # Folder structure is stored in story metadata
 
+    # Ties between widgets to widgets or widgets to folders within a story
+    ties: list[str, str] = field(default_factory=list)
+
     # Additional views (widgets) that are popped out in new windows (not in use rn)
     additional_views: list = field(default_factory=list)
 
@@ -145,6 +148,22 @@ class Story:
         # Handle errors
         except Exception as e:
             print(f"Error saving story data: {e}")
+
+    def add_tie(self, source_id: str, target_id: str):
+        ''' Adds a tie between two widgets or a widget and a folder within the story '''
+        # Check if the tie already exists (in either direction) to avoid duplicates 
+        for tie in self.ties:
+            if tie == (source_id, target_id) or tie == (target_id, source_id):
+                return
+        self.ties.append((source_id, target_id))
+        self.notify()
+
+    def remove_tie(self, source_id: str, target_id: str):
+        ''' Removes a tie between two widgets or a widget and a folder within the story '''
+        for tie in self.ties:
+            if tie[0] == source_id and tie[1] == target_id or tie[0] == target_id and tie[1] == source_id:
+                self.ties.remove(tie)
+        self.notify()
 
     # Creates our template content based on the selected template
     async def create_template_content(self):

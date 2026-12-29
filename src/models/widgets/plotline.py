@@ -194,7 +194,7 @@ def PlotPointSidebarBody(plot_point: PlotPoint, story: Story) -> ft.Column:
         spacing=0, 
         ref=sidebar_column_ref,
         controls=[
-            TiesSearchBar(plot_point, story),
+            #TiesSearchBar(plot_point, story),
             ft.Text(f"Notes", style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16), margin=ft.Margin.only(bottom=4, top=10)),
             Notes(plot_point)
         ], 
