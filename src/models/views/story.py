@@ -245,7 +245,7 @@ class Story:
             if self.visible_mobile_widget == widget_id:     
                 self.visible_mobile_widget = None
             # Remove it from our workspace tabs on desktop
-            if widget_id in self.visible_widgets:       
+            if widget_id in self.visible_widgets:
                 removed_index = self.visible_widgets.index(widget_id)
                 remaining_widgets = [w for w in self.visible_widgets if w != widget_id]
                 if removed_index < self.workspace_selected_index:
@@ -393,20 +393,17 @@ class Story:
         if new_parent_folder is None:
             raise ValueError(f"Parent folder '{new_parent_folder_id}' does not exist.")
 
-        descendant_id = new_parent_folder_id
-        while descendant_id != 'base':
-            if descendant_id == folder_id:
+        descendant_ids = [folder.id]
+        while descendant_ids:
+            descendant_id = descendant_ids.pop()
+            if descendant_id == new_parent_folder_id:
                 raise ValueError("A folder cannot be moved into itself or one of its descendants.")
             descendant = self.get_folder_by_id(descendant_id)
-            if descendant is None:
-                break
-            parent = next(
-                (candidate for candidate in self.folders.values() if descendant_id in candidate.children),
-                None,
-            )
-            if parent is None:
-                break
-            descendant_id = parent.id
+            if descendant is not None:
+                descendant_ids.extend(
+                    child_id for child_id in descendant.children
+                    if child_id in self.folders
+                )
 
         # Remove from old parent folder's children list
         old_parent_folder = next(
@@ -590,7 +587,7 @@ class Story:
             self.widgets[widget.id] = widget       
             self.folders[parent_folder_id].children.append(widget.id)
             await self.save()
-            
+
             # Mobile
             if self.app.is_mobile:
                 await self.show_widget(widget_id=widget.id)
