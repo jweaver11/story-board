@@ -58,7 +58,7 @@ def MenuBar():
             
         items=[      # The options shown inside of our button
             shad.MenuItem(
-                "New Story",
+                "Create Story",
                 ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_ROUNDED, ft.Colors.PRIMARY, size=20),
                 on_click=lambda: ft.context.page.show_dialog(new_story_dlg(ft.context.page, app)),
             ),

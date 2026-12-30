@@ -591,6 +591,7 @@ class Story:
             # Mobile
             if self.app.is_mobile:
                 await self.show_widget(widget_id=widget.id)
+                await ft.context.page.close_drawer()
                 return widget
 
             # Desktop

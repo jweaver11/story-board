@@ -14,6 +14,9 @@ from view_components.mobile.mobile_rail_file import MobileRailFile
 from view_components.mobile.mobile_rail_folder import MobileRailFolder
 from dataclasses import dataclass
 
+MOBILE_ITEM_HEIGHT = 40
+DESKTOP_ITEM_HEIGHT = 29
+
 
 def sort_entries(sort_method: str, entrys: list) -> list:
     '''Sort folders or files by the selected rail sort method, preserving their controls.'''
@@ -72,27 +75,25 @@ def load_folder_ctrls(
         else:
             print("Unknown child type:", child)
 
-    
 
     # Go through our sub folders first
     for sub_folder in folders:
         
-
-        # Desktop
+        # Desktop Folder item
         if not is_mobile:
-            
             folder_view = RailFolder(
                 sub_folder,
                 story,
                 load_folder_ctrls,
                 settings,
+                should_indent,
                 sort_method,
                 key=f"rail_folder_{sub_folder.id}",
             )
             sort_data = {'color': sub_folder.color, 'created_at': sub_folder.created_at, 'title': sub_folder.name}
-            folder_view.data = sort_data
+            folder_view.data = sort_data    # Tags the sort data onto the component, which is separate from its rendered controls data
             
-        # Mobile
+        # Mobile Folder item
         else:
             folder_view = MobileRailFolder(
                 sub_folder,
@@ -103,40 +104,29 @@ def load_folder_ctrls(
                 key=f"mobile_rail_folder_{sub_folder.id}",
             )
             sort_data = {'color': folder.color, 'created_at': folder.created_at, 'title': folder.name}
-            folder_view.data = sort_data
+            folder_view.data = sort_data    # Tags the sort data onto the component, which is separate from its rendered controls data
 
-        # Indent if not in base folder
-        if should_indent:
-            folder_view = ft.Row(
-                data=sort_data,   # Set data for sorting
-                spacing=0, 
-                vertical_alignment=ft.CrossAxisAlignment.START,
-                controls=[
-                    ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                    folder_view
-                ]
-            )
-
+        # Append the folder view to the list of folder views
         folder_views.append(folder_view)
 
     # Now go through our files
     for widget in widgets:
-        
-        if not is_mobile:
 
-            # Create the file item
+        # Desktop rail files
+        if not is_mobile:
             file = RailFile(
                 widget,
                 story.show_widget,
                 story.rename_widget,
                 story.delete_widget,
+                should_indent,
                 key=f"rail_file_{widget.id}",
             )
 
             sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
-            file.data = sort_data
+            file.data = sort_data    # Tags the sort data onto the component, which is separate from its rendered controls data
 
-            
+        # Mobile rail files
         else:
             file = MobileRailFile(
                 widget,
@@ -146,20 +136,10 @@ def load_folder_ctrls(
                 key=f"rail_file_{widget.id}",
             )
             sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}
-            file.data = sort_data
+            file.data = sort_data    # Tags the sort data onto the component, which is separate from its rendered controls data
 
-        if should_indent:
-            file.expand = True
-            file = ft.Row(
-                spacing=0,
-                data=sort_data,
-                controls=[
-                    ft.Container(bgcolor=ft.Colors.OUTLINE_VARIANT, width=2, height=29, clip_behavior=ft.ClipBehavior.NONE),
-                    file
-                ], 
-            )
-
-        widget_views.append(file)
+        # Add the file to the views list
+        widget_views.append(file)   
     
     folder_views = sort_entries(sort_method, folder_views)
     widget_views = sort_entries(sort_method, widget_views)

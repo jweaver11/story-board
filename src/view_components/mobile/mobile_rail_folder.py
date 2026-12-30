@@ -26,7 +26,7 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
             ),
             ft.CupertinoContextMenuAction(
                 trailing_icon=ft.Icons.EDIT_NOTE_OUTLINED, 
-                content="Open Notes", 
+                content="Open Notes",  
                 on_click=toggle_notes,
             ),
             ft.CupertinoContextMenuAction(
@@ -223,9 +223,8 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
                     color=ft.Colors.ON_SURFACE,
                     weight=ft.FontWeight.BOLD,
                 ), 
-                
             )
-        ], expand=True)
+        ], expand=True, tight=True)
     )
     
     

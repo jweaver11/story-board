@@ -5,11 +5,11 @@ import flet_shadcn_ui as shad
 from styles.highlight_button import HighlightButton
 from styles.icons import all_icons
 from styles.text_styles import context_menu_text
-from contexts.contexts import AppContext
+from contexts.constants import DESKTOP_FILE_ITEM_HEIGHT
 
 # Class for items within a tree view on the rail
 @ft.component
-def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, delete_widget: callable):
+def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, delete_widget: callable, should_indent: bool=False):
 
     #print("RailFile")
 
@@ -71,7 +71,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
     async def rename(e=None):
         new_title = e.control.value if e else edit_title_tf_ref.current.value
         if await rename_widget(widget.id, new_title):
-            set_renaming(False)
+            set_renaming(False) 
         else:
             set_title(widget.title)
 
@@ -90,7 +90,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
         overflow=ft.TextOverflow.ELLIPSIS,
     )
    
-    leading_control = ft.Icon(icon, color=widget.color, margin=ft.Margin.only(left=6))
+    leading_control = ft.Icon(icon, color=widget.color, margin=ft.Margin.only(left=6, right=6))
 
     edit_title_tf_ref = ft.use_ref(ft.Ref(ft.TextField()))
 
@@ -115,7 +115,7 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
         dense=True, capitalization=ft.TextCapitalization.SENTENCES,
     )
 
-    title_text = ft.Text(widget.title, style=text_style, expand=True, overflow=ft.TextOverflow.ELLIPSIS, visible=not renaming)
+    title_text = ft.Text(widget.title, style=text_style, expand=True, overflow=ft.TextOverflow.ELLIPSIS, visible=not renaming, margin=ft.Margin.only(right=6))
 
     context_menu = shad.ContextMenu(   # CM for opening menu when right clicking title of expansion tile
         HighlightButton(ft.Icon(ft.Icons.MORE_HORIZ, ft.Colors.ON_SURFACE_VARIANT)),
@@ -125,12 +125,20 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
         margin=ft.Margin.only(right=6)
     )
 
+    indent_ctrl = ft.Container(
+        bgcolor=ft.Colors.OUTLINE_VARIANT, 
+        width=2, 
+        height=DESKTOP_FILE_ITEM_HEIGHT, 
+        clip_behavior=ft.ClipBehavior.NONE,
+        visible=should_indent
+    )
+
     return ft.GestureDetector(
         on_enter=lambda: set_highlighting(True),
         on_exit=lambda: set_highlighting(False),
         on_tap=show_widget,
         data=widget.id,
-        mouse_cursor = ft.MouseCursor.CLICK,
+        mouse_cursor=ft.MouseCursor.CLICK,
         expand=True,
         content=ft.Draggable( 
             group="widgets",
@@ -144,19 +152,20 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
             content=shad.ContextMenu(
                 ft.Container(
                     ft.Row([
+                        indent_ctrl,
                         leading_control, 
                         title_text,
                         edit_title_tf,
                         context_menu
-                    ], spacing=6),
-                    border_radius=4,
+                    ], spacing=0),
+                    border_radius=4 if not should_indent else ft.BorderRadius(top_left=0, bottom_left=0, top_right=4, bottom_right=4),
                     on_click=show_widget,
                     data=widget.id,
-                    padding=ft.Padding(0, 2, 0, 2),
-                    bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting else None
+                    bgcolor=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE) if highlighting else None,
+                    height=DESKTOP_FILE_ITEM_HEIGHT,
+                    alignment=ft.Alignment.CENTER_LEFT,
                 ),
-                items=get_menu_options(),
-                #open_on_long_press=True if ft.context.page.platform.is_mobile() else False, 
+                items=get_menu_options(),  
             ),
             
         )

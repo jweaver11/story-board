@@ -61,7 +61,7 @@ def HomeView() -> ft.View:
         controls=[      # Desktop view controls
             MenuBar(),
             background_container,
-        ] if ft.context.page.platform.is_desktop() else [    # Mobile view controls
+        ] if not app.is_mobile else [    # Mobile view controls
             ft.SafeArea(   
                 expand=True,
                 content=ft.Column(

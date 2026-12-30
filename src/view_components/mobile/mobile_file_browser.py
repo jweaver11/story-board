@@ -15,6 +15,7 @@ def tree_view_drawer(story):
     return ft.NavigationDrawer(
         tile_padding=0,
         adaptive=True,
+        bgcolor=ft.Colors.SURFACE,
         controls=[FileBrowser(story)] 
     )
 
@@ -106,7 +107,7 @@ def FileBrowser(story):
             ft.IconButton(ft.Icons.CLOSE_OUTLINED, opacity=0, disabled=True),   # Spacer
             new_items_button, 
             sort_button, 
-            ft.IconButton(ft.Icons.CLOSE_OUTLINED, ft.Colors.OUTLINE, on_click=lambda: ft.context.page.close_drawer())
+            ft.IconButton(ft.Icons.CLOSE_OUTLINED, ft.Colors.OUTLINE, scale=0.7, on_click=lambda: ft.context.page.close_drawer())
         ]
     )
 

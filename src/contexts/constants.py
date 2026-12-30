@@ -21,6 +21,10 @@ MAX_CONTEXT_MENU_HEIGHT = 400
 CONTEXT_MENU_PADDING = 4
 CONTEXT_MENU_MAX_HEIGHT = 745   # Max height of a context menu when its expanded and showing all items for new items on the rail.
 
+# Heights of items in the ra
+DESKTOP_FILE_ITEM_HEIGHT = 29
+MOBILE_FILE_ITEM_HEIGHT = 50
+
 # Minimum width a mobile device must have for certain layouts. Mostly for the sidebars to be included in widget views
 MIN_MOBILE_WIDTH = 900
 

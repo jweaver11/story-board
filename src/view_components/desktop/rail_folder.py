@@ -1,20 +1,13 @@
 import flet as ft
 from models.views.story import Story, Folder
-import os
-import json
-from styles.colors import colors
 from styles.popovers import ColorPopover
-from utils.new_canvas import new_canvas_alert_dlg
 import asyncio
 import flet_shadcn_ui as shad
-from styles.text_fields import TextField
 from styles.highlight_button import HighlightButton
 from styles.tooltip import Tooltip
-from styles.buttons import PopupMenuButton, PopupMenuItem
 from styles.icons import all_icons
-from utils.sanitize import sanitize
 from styles.text_styles import context_menu_text
-from contexts.contexts import SettingsContext
+from contexts.constants import DESKTOP_FILE_ITEM_HEIGHT
 
 
 @ft.component
@@ -98,7 +91,7 @@ def NewItemPopover(new_item_clicked: callable, settings, color: str="primary"):
 
 # Expansion tile for all sub directories (folders) in a directory
 @ft.component
-def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settings, sort_method: str="alphabetical"):
+def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settings, should_indent: bool=False, sort_method: str="alphabetical", ):
 
     #print("RailFolder: ", folder.name)
 
@@ -301,7 +294,7 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
     name_ref = ft.use_ref(folder.name)
     rename_tf = ft.TextField(     
         autofocus=True, dense=True,    
-        ref=rename_tf_ref,           
+        ref=rename_tf_ref,            
         value=name_ref.current,  
         capitalization=ft.TextCapitalization.SENTENCES,     # Capitalize sentences for names
         bgcolor=ft.Colors.TRANSPARENT,
@@ -349,14 +342,41 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         visible=not renaming,   # Hide completely when renaming
     )
 
+    indent_ctrl = ft.Container(
+        bgcolor=ft.Colors.OUTLINE_VARIANT, 
+        width=2, 
+        height=DESKTOP_FILE_ITEM_HEIGHT, 
+        #clip_behavior=ft.ClipBehavior.NONE,
+        visible=should_indent
+    )
+
     # The expansiontile that will hold everything
     expansion_tile = ft.ExpansionTile(
+        dense=True, 
+        min_tile_height=0,
+        collapsed_shape=ft.RoundedRectangleBorder(radius=4),
+        shape=ft.RoundedRectangleBorder(radius=4),
+        visual_density=ft.VisualDensity.COMPACT,
+        expanded=folder.expanded,
+        tile_padding=ft.Padding(6, 0, 6, 0),
+        icon_color=folder.color, 
+        adaptive=True,
+        expand=True,
+        controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented
+        expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
+        on_change=lambda e: folder.__setattr__('expanded', e.control.expanded),
+        controls=[new_item_tf, *sub_folder_controls],
+        animation_style=ft.AnimationStyle(
+            ft.Duration(milliseconds=100), ft.Duration(milliseconds=100), 
+            ft.AnimationCurve.DECELERATE, ft.AnimationCurve.DECELERATE
+        ),
         title=ft.GestureDetector(
             on_enter=lambda _: set_show_cm(True),
             on_exit=lambda: set_show_cm(False),
             content=shad.ContextMenu(
                 content=ft.Container(
                     on_click=lambda: folder.__setattr__('expanded', not folder.expanded),
+                    height=DESKTOP_FILE_ITEM_HEIGHT,
                     content=ft.Row(
                         [
                             ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, margin=ft.Margin(right=6)),  # icon
@@ -373,25 +393,6 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
                 items=menu_items(),
             )
         ),
-        #show_trailing_icon=False,
-        #affinity=ft.TileAffinity.LEADING,
-        dense=True, 
-        min_tile_height=0,
-        collapsed_shape=ft.RoundedRectangleBorder(radius=4),
-        visual_density=ft.VisualDensity.COMPACT,
-        expanded=folder.expanded,
-        tile_padding=ft.Padding(6, 2, 6, 2),
-        icon_color=folder.color, 
-        adaptive=True,
-        controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented
-        expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
-        shape=ft.RoundedRectangleBorder(radius=4),
-        on_change=lambda e: folder.__setattr__('expanded', e.control.expanded),
-        controls=[new_item_tf, *sub_folder_controls],
-        animation_style=ft.AnimationStyle(
-            ft.Duration(milliseconds=100), ft.Duration(milliseconds=100), 
-            ft.AnimationCurve.DECELERATE, ft.AnimationCurve.DECELERATE
-        ),
     )    
 
     # Wrap in all in a drag target so we can drag to move widgets into different folders
@@ -399,19 +400,14 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         group="widgets",
         on_accept=accept_drag,
         expand=True,
-        content=ft.Container(
+        content=ft.Row(
+            spacing=0,
             expand=True,
-            content=expansion_tile,
-            theme=ft.Theme(
-                hover_color=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
-                focus_color=ft.Colors.TRANSPARENT,
-                list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
-            ),
-            dark_theme=ft.Theme(
-                hover_color=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
-                focus_color=ft.Colors.TRANSPARENT,
-                list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
-            ),
+            vertical_alignment=ft.CrossAxisAlignment.START,
+            controls=[
+                indent_ctrl,
+                expansion_tile
+            ], 
         ), 
     )
 
@@ -438,6 +434,16 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
     
     # Draggable needs a wrapper for some reason
     return ft.Container(
-        content=draggable,
+        content=draggable,  # Draggable must wrap the whole expansion tile, or its title events wont be picked up
         expand=True,
+        theme=ft.Theme(
+            hover_color=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+            focus_color=ft.Colors.TRANSPARENT,
+            list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
+        ),
+        dark_theme=ft.Theme(
+            hover_color=ft.Colors.with_opacity(0.1, ft.Colors.ON_SURFACE),
+            focus_color=ft.Colors.TRANSPARENT,
+            list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
+        ),
     )

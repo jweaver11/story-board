@@ -98,7 +98,7 @@ def MobileRailFile(widget: Widget, show_widget: callable, rename_widget: callabl
         group="widgets",
         data=widget.id,
         content_feedback=ft.Row(
-            controls=[ft.Icon(icon, widget.color, expand=True), ft.Text(widget.title, style=text_style, expand=True)], 
+            controls=[ft.Icon(icon, widget.color, expand=True), ft.Text(widget.title, style=text_style)], 
             expand=True,
             width=200
         ),

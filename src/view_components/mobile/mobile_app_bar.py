@@ -1,7 +1,6 @@
 import flet as ft
 from models.views.story import Story
 from contexts.contexts import AppContext, SettingsContext
-from view_components.mobile.mobile_cloud_button import MobileCloudButton
 import flet_shadcn_ui as shad
 from contexts.settings import settings_dlg
 from styles.buttons import PopupMenuButton, PopupMenuItem
@@ -66,38 +65,22 @@ def MobileMenuBar(story: Story=None):
             return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
         set_show_settings_dlg(True)
 
-    file_options = PopupMenuButton(
-        icon=ft.Icon(ft.Icons.MENU_OUTLINED, ft.Colors.ON_SURFACE),
-        items=[      # The options shown inside of our button
-            PopupMenuItem(
-                "New Story",
-                ft.Icon(ft.Icons.ADD_CIRCLE_OUTLINE_ROUNDED, ft.Colors.PRIMARY,),
-                on_click=lambda: ft.context.page.show_dialog(new_story_dlg(ft.context.page, app)),
-            ),
-            PopupMenuItem(
-                "Open Story",
-                ft.Icon(ft.Icons.FOLDER_OPEN_OUTLINED, ft.Colors.PRIMARY),
-                on_click=lambda: set_show_open_dlg(True),
-            ),
-            PopupMenuItem(
-                "Rename Story",
-                ft.Icon(ft.Icons.EDIT_OUTLINED, ft.Colors.PRIMARY),
-                disabled=story is None,
-                on_click=lambda: ft.context.page.show_dialog(rename_story_dlg(ft.context.page, app, story)) if story is not None else lambda: None,
-            ),
-            PopupMenuItem(
-                "Settings",
-                ft.Icon(ft.Icons.SETTINGS_OUTLINED, ft.Colors.PRIMARY),
-                on_click=handle_settings_clicked,
-            ),
-            PopupMenuItem(
-                "Delete Story", 
-                ft.Icon(ft.Icons.DELETE_OUTLINED, ft.Colors.ERROR),
-                disabled=story is None,
-                on_click=lambda: ft.context.page.show_dialog(delete_story_dlg(ft.context.page, app, story)) if story is not None else lambda: None,
-            ),
-        ],
+    # Sheet to open when the file button is clicked
+    file_actions_sheet = ft.CupertinoBottomSheet(
+        ft.CupertinoActionSheet(
+            cancel=ft.CupertinoActionSheetAction("Cancel", on_click=lambda: ft.context.page.pop_dialog()),
+            actions=[
+                ft.CupertinoActionSheetAction("Create Story", on_click=lambda: ft.context.page.show_dialog(new_story_dlg(ft.context.page, app))),
+                ft.CupertinoActionSheetAction("Open Story", on_click=lambda: set_show_open_dlg(True)),
+                ft.CupertinoActionSheetAction("Rename Story", on_click=lambda: ft.context.page.show_dialog(rename_story_dlg(ft.context.page, app, story)), visible=story is not None),
+                ft.CupertinoActionSheetAction("Settings", on_click=handle_settings_clicked),
+                ft.CupertinoActionSheetAction("Delete Story", destructive=True, on_click=lambda: ft.context.page.show_dialog(delete_story_dlg(ft.context.page, app, story)), visible=story is not None),
+            ]
+        )
     )
+
+    # Button that opens the file options
+    file_options = ft.IconButton(ft.Icons.MENU_OUTLINED, ft.Colors.ON_SURFACE, on_click=lambda: ft.context.page.show_dialog(file_actions_sheet))
 
     # Button to file browse our items
     items_button = ft.IconButton(
@@ -113,12 +96,9 @@ def MobileMenuBar(story: Story=None):
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         alignment=ft.MainAxisAlignment.SPACE_EVENLY,
         controls=[
-            #file_options,
             items_button,
             NewItemButton(story),
             file_options,
-            #MobileCloudButton(app),
-            #settings_button
         ]
     )
     
