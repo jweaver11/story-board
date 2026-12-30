@@ -6,16 +6,25 @@ from models.widget import Widget, WidgetView
 import flet_webview as fwv
 from dataclasses import dataclass
 from utils.google_drive import widget_open_url
+from contexts.contexts import SettingsContext
 
 
 INVERT_COLORS_JS = '''
 (function() {
-    if (document.getElementById('flet-dark')); return;
+    if (document.getElementById('flet-dark')) return;
+
     var s = document.createElement('style');
     s.id = 'flet-dark';
-    s.textContent = 
-    html { filter: invert(100%) hue-rotate(180deg) !important; }
-    document.head.appendChild(s);
+    s.textContent = `
+        html {
+            background: #fff !important;
+            filter: invert(100%) hue-rotate(180deg) !important;
+        }
+        img, video, picture {
+            filter: invert(100%) hue-rotate(180deg) !important;
+        }
+    `;
+    (document.head || document.documentElement).appendChild(s);
 })();
 '''
 
@@ -63,7 +72,13 @@ def WebViewView(web_view: WebView, story: Story):
     async def page_loaded(e=None):
         set_is_loading(False)
         await update_state()
-        await wv_ref.current.run_javascript(INVERT_COLORS_JS)
+
+        # For docs, add a dark mode to the google doc view
+        if ft.context.page.theme_mode == "dark" and web_view.tag == "google_doc":
+            await wv_ref.current.run_javascript(INVERT_COLORS_JS)
+        else:
+            print("Not applying dark mode to web view")
+        
 
     # Set the states of the control buttons after an action
     async def update_state(e=None):
@@ -99,7 +114,6 @@ def WebViewView(web_view: WebView, story: Story):
 
     async def go_home(e=None):
         await wv_ref.current.load_request(widget_open_url(web_view) if web_view.tag == "google_doc" else "https://www.google.com")
-
 
     # State
     is_loading, set_is_loading = ft.use_state(False)

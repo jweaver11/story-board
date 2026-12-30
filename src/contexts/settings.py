@@ -44,6 +44,8 @@ class Settings:
     rail_sort_method: str = "alphabetical"
     dlg_category: int = 0   # Which category the settings dlg has open
 
+    
+
     # Our widgets dict used for creating new widgets and templates. Stores their data for preferences.
     # Order matters since this is the order they show up when creating new widgets and templates.
     widgets: dict = field(default_factory=lambda: {
