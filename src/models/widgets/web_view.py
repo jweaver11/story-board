@@ -8,6 +8,18 @@ from dataclasses import dataclass
 from utils.google_drive import widget_open_url
 
 
+INVERT_COLORS_JS = '''
+(function() {
+    if (document.getElementById('flet-dark')); return;
+    var s = document.createElement('style');
+    s.id = 'flet-dark';
+    s.textContent = 
+    html { filter: invert(100%) hue-rotate(180deg) !important; }
+    document.head.appendChild(s);
+})();
+'''
+
+
 @ft.observable
 @dataclass
 class WebView(Widget):
@@ -28,13 +40,9 @@ def WebViewView(web_view: WebView, story: Story):
         if url and not url.lower().startswith(("http://", "https://")):
             return f"https://{url}"
         return url
-
-
     
-
     def handle_focus(e: ft.Event[ft.TextField]):
         set_selection(ft.TextSelection(base_offset=0, extent_offset=len(e.control.value)))
-
 
     # Go to last visited page in the web view
     async def go_back():
@@ -55,6 +63,7 @@ def WebViewView(web_view: WebView, story: Story):
     async def page_loaded(e=None):
         set_is_loading(False)
         await update_state()
+        await wv_ref.current.run_javascript(INVERT_COLORS_JS)
 
     # Set the states of the control buttons after an action
     async def update_state(e=None):
@@ -99,7 +108,6 @@ def WebViewView(web_view: WebView, story: Story):
     can_go_forward, set_can_go_forward = ft.use_state(False)
     wv_ref = ft.use_ref(ft.Ref(fwv.WebView()))
     progress, set_progress = ft.use_state(0)
-
     selection, set_selection = ft.use_state(None)
     
 
