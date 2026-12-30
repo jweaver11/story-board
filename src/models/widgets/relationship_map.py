@@ -854,7 +854,7 @@ def RelationshipMapView(connection_map: RelationshipMap, story: Story):
             Sidebar(connection_map, story, sidebar_width)
         ], expand=True, alignment=ft.Alignment.CENTER_RIGHT),
         padding=0,
-        on_size_change=lambda e: set_sidebar_width(e.width/4),
+        on_size_change=lambda e: set_sidebar_width(e.width / int(4 if not story.app.is_mobile else 3)),
         size_change_interval=50,
     )
     

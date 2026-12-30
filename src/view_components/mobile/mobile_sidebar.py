@@ -18,6 +18,7 @@ def sidebar_end_drawer(story):
     return ft.NavigationDrawer(
         tile_padding=0,
         adaptive=True,
+        elevation=0,
         controls=[content]
     )
 

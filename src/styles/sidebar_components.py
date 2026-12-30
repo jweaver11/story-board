@@ -154,7 +154,7 @@ def TiesSearchBar(obj: dataclass, story: Story) -> ft.Column:
                 tooltip=Tooltip("Tie this widget to other widgets in your story, such as characters to items."),
                 controls=[
                     ft.Text(f"Ties", style=ft.TextStyle(weight=ft.FontWeight.W_600, size=16)), 
-                    ft.Icon(ft.Icons.INFO_OUTLINE, ft.Colors.OUTLINE, 16)
+                    ft.Icon(ft.Icons.INFO_OUTLINE, ft.Colors.OUTLINE, 16, visible=not story.app.is_mobile)
                 ]
             ),
             ties_row,

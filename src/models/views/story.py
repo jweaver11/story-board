@@ -650,7 +650,6 @@ def StoryView(story: Story) -> ft.View:
     from view_components.mobile.mobile_app_bar import MobileMenuBar
     from view_components.mobile.mobile_workspace import MobileWorkspace
     from view_components.mobile.mobile_file_browser import tree_view_drawer
-    from view_components.mobile.mobile_sidebar import sidebar_end_drawer
 
     app = ft.use_context(AppContext)
 
@@ -661,21 +660,12 @@ def StoryView(story: Story) -> ft.View:
     ft.on_mounted(lambda: story.start_periodic_worker(ft.context.page))
     ft.on_unmounted(story.on_view_unmount)
 
-    print("Width: ", ft.context.page.width)
-
     return ft.View(
         route=ft.use_view_path(),
         disabled=app.cloud_syncing,
         padding=0,
         spacing=0,
-        drawer=tree_view_drawer(story) if story.app.is_mobile else None,   # Drawer on mobile 
-        end_drawer=sidebar_end_drawer(story) if story.app.is_mobile and ft.context.page.width < constants.MIN_MOBILE_WIDTH else None,
-        floating_action_button_location=ft.FloatingActionButtonLocation.MINI_END_FLOAT,
-        floating_action_button=ft.FloatingActionButton(
-            icon=ft.Icons.KEYBOARD_DOUBLE_ARROW_LEFT_ROUNDED,
-            mini=True,
-            on_click=ft.context.page.show_end_drawer,
-        ) if story.app.is_mobile and (ft.context.page.width < constants.MIN_MOBILE_WIDTH) else None,
+        drawer=tree_view_drawer(story) if story.app.is_mobile else None,   # Drawer on mobile to view story file structure
         controls=[      # Desktop controls
             MenuBar(),
             ft.Container(
