@@ -158,14 +158,15 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
         dense=True, 
         min_tile_height=0,
         collapsed_shape=ft.RoundedRectangleBorder(radius=4),
+        shape=ft.RoundedRectangleBorder(radius=4),
         visual_density=ft.VisualDensity.COMPACT,
         expanded=folder.expanded,
         tile_padding=ft.Padding(6, 0, 6, 0),
         icon_color=folder.color, 
         adaptive=True,
+        expand=True,
         controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented
         expanded_cross_axis_alignment=ft.CrossAxisAlignment.START,
-        shape=ft.RoundedRectangleBorder(radius=4),
         on_change=lambda e: folder.__setattr__('expanded', e.control.expanded),
         controls=[*sub_folder_controls],
         animation_style=ft.AnimationStyle(
@@ -177,14 +178,14 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
                 on_click=lambda: folder.__setattr__('expanded', not folder.expanded),
                 height=MOBILE_FILE_ITEM_HEIGHT,
                 border=ft.Border.all(width=1, color="red"),
+                expand=True,
                 content=ft.Row(
-                    [
-                        
+                    expand=True, 
+                    spacing=0, 
+                    controls=[         
                         ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, margin=ft.Margin(right=6)),  # icon
                         ft.Text(value=folder.name, weight=ft.FontWeight.BOLD, text_align="left", expand=True, overflow=ft.TextOverflow.ELLIPSIS),
                     ], 
-                    expand=True, 
-                    spacing=0, 
                 ),
             ),
             actions=menu_items(),
@@ -196,20 +197,15 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
         group="widgets",
         on_accept=accept_drag,
         expand=True,
-        content=ft.Container(
+        content=ft.Row(
+            spacing=0,
             expand=True,
-            content=ft.Row([expansion_tile]),
-            theme=ft.Theme(
-                hover_color=ft.Colors.TRANSPARENT,
-                focus_color=ft.Colors.TRANSPARENT,
-                list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
-            ),
-            dark_theme=ft.Theme(
-                hover_color=ft.Colors.TRANSPARENT,
-                focus_color=ft.Colors.TRANSPARENT,
-                list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
-            ),
-        ), 
+            vertical_alignment=ft.CrossAxisAlignment.START,
+            controls=[
+                indent_ctrl,
+                expansion_tile
+            ], 
+        )
     )
     
     draggable = ft.Draggable(
@@ -236,4 +232,15 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
     return ft.Container(
         content=draggable,
         expand=True,
+        theme=ft.Theme(
+            hover_color=ft.Colors.TRANSPARENT,
+            focus_color=ft.Colors.TRANSPARENT,
+            list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
+        ),
+        dark_theme=ft.Theme(
+            expansion_tile_theme=ft.ExpansionTileTheme(tile_padding=0),
+            hover_color=ft.Colors.TRANSPARENT,
+            focus_color=ft.Colors.TRANSPARENT,
+            list_tile_theme=ft.ListTileTheme(min_vertical_padding=0),   # Clamp the padding on the tile down
+        ),
     )
