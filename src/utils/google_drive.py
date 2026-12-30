@@ -27,7 +27,6 @@ from googleapiclient.http import MediaFileUpload, MediaIoBaseUpload
 import keyring.errors
 from contexts.constants import APP_DATA_PATH, STORIES_DIRECTORY_PATH
 from models.data.templates import TEMPLATE_DEFAULTS, get_template
-from utils.sanitize import sanitize
 
 if sys.platform == "win32":
     from win32ctypes.pywin32.pywintypes import error as NativeStorageError
@@ -544,8 +543,7 @@ def _story_folder(
                 fields="id",
             ).execute()
         return drive_file_id
-    children = {stories_id: _list_children(service, stories_id)}
-    return _ensure_folder(service, children, stories_id, name)
+    return _create_folder(service, name, stories_id)
 
 
 def _push_metadata(service, story_id: str, metadata: str, existing: list[dict]) -> None:
@@ -609,7 +607,7 @@ def _push_story(
     files = _local_widgets(story_dir)
     service = _service()
     _, stories_id = _story_ids(service)
-    folder_name = sanitize(metadata.get("title", "")) or os.path.basename(
+    folder_name = metadata.get("title", "") or os.path.basename(
         os.path.normpath(story_dir)
     )
     story_id = _story_folder(service, stories_id, folder_name, drive_file_id)
@@ -663,7 +661,7 @@ def create_doc(story, title: str) -> dict:
     folder_id = _story_folder(
         service,
         stories_id,
-        sanitize(story.title),
+        story.title,
         story.drive_file_id,
     )
     story.drive_file_id = folder_id
@@ -779,10 +777,15 @@ def _pull_story(
     if len(stories) != 1:
         raise ValueError("The cloud Stories folder is missing or duplicated.")
     stories_id = stories[0]["id"]
-    story_name = os.path.basename(os.path.normpath(story_dir))
     if drive_file_id:
         story_id = _story_folder_id(service, stories_id, drive_file_id)
     else:
+        story_name = os.path.basename(os.path.normpath(story_dir))
+        metadata_path = _story_metadata(story_dir)
+        with open(metadata_path, encoding="utf-8") as metadata_file:
+            local_metadata = json.load(metadata_file)
+        if isinstance(local_metadata, dict):
+            story_name = local_metadata.get("title", "") or story_name
         matches = [
             item for item in _list_children(service, stories_id)
             if item["name"] == story_name and item["mimeType"] == FOLDER_MIME
@@ -811,15 +814,7 @@ def _pull_story(
         raise ValueError("The cloud story's identity does not match the open story.")
     metadata["drive_file_id"] = story_id
     files = _collect_remote_widgets(service, widget_folders[0]["id"])
-    folder_name = sanitize(metadata.get("title", ""))
-    if not folder_name:
-        raise ValueError("The cloud story metadata has no valid title.")
-    target_dir = os.path.join(os.path.dirname(os.path.abspath(story_dir)), folder_name)
-    if os.path.normcase(target_dir) != os.path.normcase(os.path.abspath(story_dir)):
-        if os.path.exists(target_dir):
-            raise FileExistsError(f"A local story already exists at: {target_dir}")
-        if os.path.exists(story_dir):
-            os.replace(story_dir, target_dir)
+    target_dir = story_dir
     count = _write_story_files(target_dir, metadata, files)
     return count, metadata, target_dir
 

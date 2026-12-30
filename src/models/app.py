@@ -21,10 +21,8 @@ from utils.configure_page import configure_page
 from models.views.story import StoryView
 from models.views.welcome import WelcomeView
 from models.views.tutorial import TutorialView
-from utils.sanitize import sanitize
 from contexts.contexts import AppContext, SettingsContext, StoryContext
 from contexts.settings import Settings
-from utils.check_unique import check_story_unique
 
 
 
@@ -90,36 +88,14 @@ class App:
         if not story:
             return False
         new_title = (new_title or "").strip()
-        old_title = story.title
 
         # Catch error where new title is empty
         if not new_title:
             ft.context.page.show_dialog(shad.Toast("Story title cannot be empty", variant=shad.ToastVariant.DESTRUCTIVE))
             return False
 
-        # Catch existing story with that title
-        if not check_story_unique(self, new_title, story_id):
-            ft.context.page.show_dialog(shad.Toast(f"A story named '{new_title}' already exists", variant=shad.ToastVariant.DESTRUCTIVE))
-            return False
-
-        # Set old and dir
-        old_dir = story.get_directory_path()
-        new_dir = story.get_directory_path(new_title)
-
-        # Rename the directory folder containing this story
-        if os.path.normpath(old_dir) != os.path.normpath(new_dir):
-            try:
-                os.rename(old_dir, new_dir)
-                story.title = new_title
-                widgets_dir = story.get_widgets_directory_path()
-                for widget in story.widgets.values():
-                    widget.directory_path = widgets_dir
-                await story.save_widgets()
-                await story.save()
-            except OSError as ex:
-                ft.context.page.show_dialog(shad.Toast(f"Story with new title already exists!", variant=shad.ToastVariant.DESTRUCTIVE))
-                story.title = old_title  # Revert the title on failure
-                return False
+        story.title = new_title
+        await story.save()
 
         # Update our page title to the new story title
         ft.context.page.title = f"StoryBoard (alpha) - {new_title}"

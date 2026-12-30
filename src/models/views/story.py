@@ -10,7 +10,6 @@ import os
 import shutil
 import json
 import contexts.constants as constants
-from utils.sanitize import sanitize
 import asyncio
 import uuid
 from concurrent.futures import ThreadPoolExecutor
@@ -90,8 +89,8 @@ class Story:
         self.load_widgets()
         
     # Path to story's main directory folder
-    def get_directory_path(self, title: str="") -> str:
-        return os.path.join(constants.STORIES_DIRECTORY_PATH, sanitize(f"{self.title if not title else title}"))
+    def get_directory_path(self) -> str:
+        return os.path.join(constants.STORIES_DIRECTORY_PATH, str(self.id))
 
     # Path to widgets directory within the story's main directory
     def get_widgets_directory_path(self) -> str:

@@ -2,14 +2,12 @@
 
 import flet as ft
 import flet_shadcn_ui as shad
-from utils.check_unique import check_story_unique
 import asyncio
 from utils import google_drive
-import os
 
 # Called when file -> new is clicked
 def new_story_dlg(page: ft.Page, app) -> ft.DialogControl:
-    ''' Opens a dialog to create a new story. Checks story is unique or not '''
+    ''' Opens a dialog to create a new story. '''
 
     if page.route == "/tutorial":
         return shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE)
@@ -19,9 +17,9 @@ def new_story_dlg(page: ft.Page, app) -> ft.DialogControl:
 
         title = story_title_field.value.strip()
         
-        if not title or not check_story_unique(app, title, None):
+        if not title:
             page.show_dialog(shad.Toast(
-                "Story title cannot be empty" if not title else f"A story named '{title}' already exists",
+                "Story title cannot be empty",
                 variant=shad.ToastVariant.DESTRUCTIVE,
             ))
             return None
@@ -284,11 +282,10 @@ def rename_story_dlg(page: ft.Page, app, story) -> ft.DialogControl:
         if app.is_cloud_authed() == True:
             try:
                 if story.drive_file_id:
-                    new_name = os.path.basename(os.path.normpath(story.get_directory_path()))
                     await asyncio.to_thread(
                         google_drive.rename_story_folder,
                         story.drive_file_id,
-                        new_name,
+                        story.title,
                     )
                     await asyncio.to_thread(
                         google_drive.push_story,
