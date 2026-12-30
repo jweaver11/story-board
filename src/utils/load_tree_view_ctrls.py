@@ -120,6 +120,7 @@ def load_folder_ctrls(
                 story.show_widget,
                 story.rename_widget,
                 story.delete_widget,
+                story.run_google_doc_cloud_action,
                 should_indent,
                 key=f"rail_file_{widget.id}",
             )

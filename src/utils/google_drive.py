@@ -148,6 +148,12 @@ async def run_google_doc_action(
                     widget.drive_file_id,
                 )
 
+            case "open_in_browser":
+                await ft.UrlLauncher().launch_url(
+                    widget_open_url(widget),
+                    mode=ft.LaunchMode.EXTERNAL_APPLICATION,
+                )
+
             case _:
                 return (False, "Invalid action")
     except GoogleDocActionTimeoutError as error:
@@ -160,6 +166,7 @@ async def run_google_doc_action(
         TransportError,
         HttpError,
         httplib2.HttpLib2Error,
+        ft.FletException,
     ) as error:
         return (False, describe_error(error))
     return (True, "")

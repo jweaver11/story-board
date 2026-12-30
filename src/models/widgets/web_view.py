@@ -76,9 +76,6 @@ def WebViewView(web_view: WebView, story: Story):
         # For docs, add a dark mode to the google doc view
         if ft.context.page.theme_mode == "dark" and web_view.tag == "google_doc":
             await wv_ref.current.run_javascript(INVERT_COLORS_JS)
-        else:
-            print("Not applying dark mode to web view")
-        
 
     # Set the states of the control buttons after an action
     async def update_state(e=None):

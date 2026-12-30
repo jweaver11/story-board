@@ -9,7 +9,7 @@ from contexts.constants import DESKTOP_FILE_ITEM_HEIGHT
 
 # Class for items within a tree view on the rail
 @ft.component
-def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, delete_widget: callable, should_indent: bool=False):
+def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, delete_widget: callable, run_google_doc_cloud_action: callable, should_indent: bool=False):
 
     #print("RailFile")
 
@@ -39,6 +39,11 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
 
             ft.context.page.show_dialog(dlg)
 
+        async def open_in_browser(e=None):
+            if ft.context.page.route == "/tutorial":
+                return ft.context.page.show_dialog(shad.Toast("Action not possible during tutorial", variant=shad.ToastVariant.DESTRUCTIVE))
+            await run_google_doc_cloud_action(widget, 'open_in_browser')
+
         return [
             context_menu_text(f"{widget.title}"),
             ColorPopover(widget),
@@ -48,12 +53,19 @@ def RailFile(widget: Widget, show_widget: callable, rename_widget: callable, del
                 content="Rename", 
                 on_click=rename_clicked, 
             ),   
-            shad.MenuItem(
+            shad.MenuItem(  # Export option for manuscripts
                 "Export",
                 leading=ft.Icon(ft.Icons.FILE_DOWNLOAD_OUTLINED, widget.color, size=20),
                 tooltip="Export Manuscripts as other file formats",
                 on_click=handle_export,
                 visible=widget.tag == "manuscript"
+            ),
+            shad.MenuItem(  # Export option for manuscripts
+                "Open in Browser",
+                leading=ft.Icon(ft.Icons.OPEN_IN_BROWSER_OUTLINED, widget.color, size=20),
+                tooltip="Export Manuscripts as other file formats",
+                on_click=open_in_browser,
+                visible=widget.tag == "google_doc"
             ),
             shad.Separator(margin=ft.Margin.symmetric(vertical=4)),
             shad.MenuItem(
