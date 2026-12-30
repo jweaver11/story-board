@@ -150,10 +150,10 @@ def FileBrowser(story):
     return ft.Column(
         expand=True,
         spacing=0,
+        margin=ft.Margin.symmetric(horizontal=8),
         controls=[
             header,
             ft.Divider(thickness=2),
             highlight_container,
-            
         ]
     )

@@ -100,6 +100,7 @@ def load_folder_ctrls(
                 story,
                 load_folder_ctrls,
                 settings,
+                should_indent,
                 sort_method,
                 key=f"mobile_rail_folder_{sub_folder.id}",
             )
@@ -133,6 +134,7 @@ def load_folder_ctrls(
                 story.show_widget,
                 story.rename_widget,
                 story.delete_widget,
+                should_indent,
                 key=f"rail_file_{widget.id}",
             )
             sort_data = {'color': widget.color, 'created_at': widget.created_at, 'title': widget.title}

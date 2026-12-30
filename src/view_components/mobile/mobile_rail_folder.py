@@ -5,9 +5,10 @@ import flet_shadcn_ui as shad
 from utils.sanitize import sanitize
 import os
 from styles.dialog_actions import color_action, new_items_action
+from contexts.constants import MOBILE_FILE_ITEM_HEIGHT
 
 @ft.component
-def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settings, sort_method: str="alphabetical"):
+def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settings, should_indent: bool=False, sort_method: str="alphabetical"):
 
     # Called when right clicking over our expansion tile
     def menu_items() -> list[ft.Control]:
@@ -41,31 +42,24 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
     def rename_clicked(e=None):
 
         async def submit_rename(e=None):
-            new_name = sanitize(new_title_tf.value or "")
-            if not new_name or new_name in (".", ".."):
-                ft.context.page.show_dialog(shad.Toast("Folder name cannot be empty or invalid", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
-
-            new_path = os.path.join(os.path.dirname(os.path.normpath(folder.id)), new_name)
-            if os.path.normpath(folder.id) == os.path.normpath(new_path):
-                ft.context.page.pop_dialog()
-                return
-            if os.path.normcase(os.path.normpath(folder.id)) != os.path.normcase(os.path.normpath(new_path)) and os.path.lexists(new_path):
-                ft.context.page.show_dialog(shad.Toast("Folder already exists", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
-            try:
-                await story.rename_folder(folder.id, new_path)
-            except OSError as ex:
-                ft.context.page.show_dialog(shad.Toast(f"Could not rename folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
+            new_name = rename_tf_ref.current.value
+            folder.__setattr__('name', new_name)
             ft.context.page.pop_dialog()
-                
-        new_title_tf = ft.CupertinoTextField(value=folder.name, autofocus=True, on_submit=submit_rename, autocorrect=False, capitalization=ft.TextCapitalization.SENTENCES)
+
+        rename_tf_ref = ft.Ref(ft.TextField())
+        new_name_tf = ft.CupertinoTextField(
+            value=folder.name, 
+            autofocus=True, 
+            on_submit=submit_rename,
+            autocorrect=False, 
+            capitalization=ft.TextCapitalization.SENTENCES,
+            ref=rename_tf_ref,
+        )
     
         ft.context.page.show_dialog(
             ft.CupertinoAlertDialog(
                 title=f"Rename {folder.name}",
-                content=new_title_tf,
+                content=new_name_tf,
                 actions=[
                     ft.CupertinoDialogAction("Cancel", destructive=True, on_click=lambda: ft.context.page.pop_dialog()),
                     ft.CupertinoDialogAction("Rename", default=True, on_click=submit_rename)
@@ -106,7 +100,7 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
         # Otherwise it must be a folder
         if identifier in story.folders:
             try:
-                await story.move_folder(identifier, folder.id)
+                story.move_folder(identifier, folder.id)
             except (OSError, ValueError) as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Could not move folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
     
@@ -150,30 +144,23 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
         ),
         dependencies=[folder.children, sort_method]
     )
+
+    indent_ctrl = ft.Container(
+        bgcolor=ft.Colors.OUTLINE_VARIANT, 
+        width=2, 
+        height=MOBILE_FILE_ITEM_HEIGHT, 
+        clip_behavior=ft.ClipBehavior.NONE,
+        visible=should_indent
+    )
     
     # The expansiontile that will hold everything
-    expansion_tile = ft.ExpansionTile(
-        title=ft.CupertinoContextMenu(
-            content=ft.Container(
-                on_click=lambda: folder.__setattr__('expanded', not folder.expanded),
-                content=ft.Row(
-                    [
-                        ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, margin=ft.Margin(right=6)),  # icon
-                        ft.Text(value=folder.name, weight=ft.FontWeight.BOLD, text_align="left", expand=True, overflow=ft.TextOverflow.ELLIPSIS),
-                    ], 
-                    expand=True, 
-                    spacing=0, 
-                ),
-            ),
-            actions=menu_items(),
-        ),
-        
+    expansion_tile = ft.ExpansionTile(    
         dense=True, 
         min_tile_height=0,
         collapsed_shape=ft.RoundedRectangleBorder(radius=4),
         visual_density=ft.VisualDensity.COMPACT,
         expanded=folder.expanded,
-        tile_padding=ft.Padding(6, 2, 6, 2),
+        tile_padding=ft.Padding(6, 0, 6, 0),
         icon_color=folder.color, 
         adaptive=True,
         controls_padding=ft.Padding(16, 0, 0, 0),       # Keeps all sub children indented
@@ -185,6 +172,23 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
             ft.Duration(milliseconds=100), ft.Duration(milliseconds=100), 
             ft.AnimationCurve.DECELERATE, ft.AnimationCurve.DECELERATE
         ),
+        title=ft.CupertinoContextMenu(
+            content=ft.Container(
+                on_click=lambda: folder.__setattr__('expanded', not folder.expanded),
+                height=MOBILE_FILE_ITEM_HEIGHT,
+                border=ft.Border.all(width=1, color="red"),
+                content=ft.Row(
+                    [
+                        
+                        ft.Icon(ft.Icons.FOLDER_OUTLINED, folder.color, margin=ft.Margin(right=6)),  # icon
+                        ft.Text(value=folder.name, weight=ft.FontWeight.BOLD, text_align="left", expand=True, overflow=ft.TextOverflow.ELLIPSIS),
+                    ], 
+                    expand=True, 
+                    spacing=0, 
+                ),
+            ),
+            actions=menu_items(),
+        ),
     )    
     
     # Wrap in all in a drag target so we can drag to move widgets into different folders
@@ -194,7 +198,7 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
         expand=True,
         content=ft.Container(
             expand=True,
-            content=expansion_tile,
+            content=ft.Row([expansion_tile]),
             theme=ft.Theme(
                 hover_color=ft.Colors.TRANSPARENT,
                 focus_color=ft.Colors.TRANSPARENT,

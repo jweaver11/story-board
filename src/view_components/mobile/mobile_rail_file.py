@@ -5,10 +5,11 @@ import flet_shadcn_ui as shad
 from styles.text_styles import context_menu_text
 from styles.popovers import ColorPopover
 from styles.dialog_actions import color_action
+from contexts.constants import MOBILE_FILE_ITEM_HEIGHT
 
 
 @ft.component
-def MobileRailFile(widget: Widget, show_widget: callable, rename_widget: callable, delete_widget: callable):
+def MobileRailFile(widget: Widget, show_widget: callable, rename_widget: callable, delete_widget: callable, should_indent: bool = False):
 
     # Called when this item is right clicked
     def get_menu_options() -> list[ft.Control]:
@@ -91,9 +92,15 @@ def MobileRailFile(widget: Widget, show_widget: callable, rename_widget: callabl
         overflow=ft.TextOverflow.ELLIPSIS,
     )
 
-    leading_control = ft.Icon(icon, color=widget.color, margin=ft.Margin.only(left=6))
+    leading_control = ft.Icon(icon, color=widget.color, margin=ft.Margin.only(left=6, right=6))
     title_text = ft.Text(widget.title, style=text_style, expand=True, overflow=ft.TextOverflow.ELLIPSIS)
-    
+    indent_ctrl = ft.Container(
+        bgcolor=ft.Colors.OUTLINE_VARIANT, 
+        width=2, 
+        height=MOBILE_FILE_ITEM_HEIGHT, 
+        clip_behavior=ft.ClipBehavior.NONE,
+        visible=should_indent
+    )
     return ft.Draggable( 
         group="widgets",
         data=widget.id,
@@ -105,12 +112,14 @@ def MobileRailFile(widget: Widget, show_widget: callable, rename_widget: callabl
         content=ft.CupertinoContextMenu(
             ft.Container(
                 ft.Row([
+                    indent_ctrl,
                     leading_control, 
                     title_text,
-                ], spacing=6),
+                ], spacing=0),
                 on_click=show_widget,
                 data=widget.id,
-                padding=ft.Padding(0, 2, 0, 2),
+                height=MOBILE_FILE_ITEM_HEIGHT,
+                #border=ft.Border.all(width=1, color="red"),
             ),
             actions=get_menu_options(),
         ),

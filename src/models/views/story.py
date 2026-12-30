@@ -283,6 +283,7 @@ class Story:
         # Mobile only shows one widget at a time.
         if self.app.is_mobile:
             self.visible_mobile_widget = widget_id
+            await ft.context.page.close_drawer()
             return
 
         if widget_id in self.visible_widgets:

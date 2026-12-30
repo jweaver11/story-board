@@ -176,9 +176,6 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         else:
             await story.create_widget(title, tag, folder.id)
 
-        
-        
-
     # Called when rename button is clicked
     async def rename_clicked(e=None):
         set_renaming(True)
@@ -192,13 +189,11 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
 
         async def delete_confirmed(e=None):
             ''' Deletes the folder after confirmation '''
-
+            ft.context.page.pop_dialog()
             try:
                 await story.delete_folder(folder.id)
             except OSError as ex:
                 ft.context.page.show_dialog(shad.Toast(f"Could not delete folder: {ex}", variant=shad.ToastVariant.DESTRUCTIVE))
-                return
-            ft.context.page.pop_dialog()
 
         # Append an overlay to confirm the deletion
         dlg = shad.Dialog(
@@ -346,7 +341,7 @@ def RailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settin
         bgcolor=ft.Colors.OUTLINE_VARIANT, 
         width=2, 
         height=DESKTOP_FILE_ITEM_HEIGHT, 
-        #clip_behavior=ft.ClipBehavior.NONE,
+        clip_behavior=ft.ClipBehavior.NONE,
         visible=should_indent
     )
 
