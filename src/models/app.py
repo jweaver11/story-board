@@ -206,7 +206,7 @@ def AppView() -> list[ft.Control]:
     
     # Load our stories into the app dict, and configure the page
     def _initialize():
-        app.is_mobile = ft.context.page.platform.is_mobile()
+        app.is_mobile = not ft.context.page.platform.is_mobile()
         app.is_mac = ft.context.page.platform.is_apple() and ft.context.page.platform.is_desktop()
         load_stories(app)  # Load all stories based on the current settings
         configure_page(app, settings, ft.context.page)  # Will load last route based on settings

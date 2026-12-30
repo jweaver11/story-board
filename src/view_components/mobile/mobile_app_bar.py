@@ -113,11 +113,12 @@ def MobileMenuBar(story: Story=None):
         vertical_alignment=ft.CrossAxisAlignment.CENTER,
         alignment=ft.MainAxisAlignment.SPACE_EVENLY,
         controls=[
-            file_options,
+            #file_options,
             items_button,
             NewItemButton(story),
-            MobileCloudButton(app),
-            settings_button
+            file_options,
+            #MobileCloudButton(app),
+            #settings_button
         ]
     )
     

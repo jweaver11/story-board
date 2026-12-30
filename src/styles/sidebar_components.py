@@ -134,7 +134,7 @@ def TiesSearchBar(obj: dataclass, story: Story) -> ft.Column:
         bar_padding=ft.Padding.only(left=6, right=6),
         divider_color=ft.Colors.PRIMARY,
         bar_bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH,
-        bar_hint_text="Search Widget or Folder names here",
+        bar_hint_text="Search Story elements...",
         bar_shape=ft.RoundedRectangleBorder(radius=4),
         view_shape=ft.RoundedRectangleBorder(radius=4),
         bar_size_constraints=ft.BoxConstraints(min_height=40, max_height=50, max_width=400),

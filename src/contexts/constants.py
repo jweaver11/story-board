@@ -21,6 +21,9 @@ MAX_CONTEXT_MENU_HEIGHT = 400
 CONTEXT_MENU_PADDING = 4
 CONTEXT_MENU_MAX_HEIGHT = 745   # Max height of a context menu when its expanded and showing all items for new items on the rail.
 
+# Minimum width a mobile device must have for certain layouts. Mostly for the sidebars to be included in widget views
+MIN_MOBILE_WIDTH = 900
+
 # Paint of edges drawn on canvas for plot chart and connection maps
 EDGE_PAINT: dict[str, ft.Paint] = {
     'line': ft.Paint(ft.Colors.ON_SURFACE, stroke_width=3, style="stroke", anti_alias=True, stroke_cap=ft.StrokeCap.ROUND),    # main line

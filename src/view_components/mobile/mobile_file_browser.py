@@ -10,7 +10,8 @@ import math
 from utils.load_tree_view_ctrls import load_folder_ctrls
 import flet_shadcn_ui as shad
 
-def TreeViewDrawer(story):
+def tree_view_drawer(story):
+
     return ft.NavigationDrawer(
         tile_padding=0,
         adaptive=True,

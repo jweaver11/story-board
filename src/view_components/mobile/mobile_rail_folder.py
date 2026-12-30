@@ -4,7 +4,7 @@ from models.views.story import Story
 import flet_shadcn_ui as shad
 from utils.sanitize import sanitize
 import os
-from styles.dialog_actions import color_action
+from styles.dialog_actions import color_action, new_items_action
 
 @ft.component
 def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, settings, sort_method: str="alphabetical"):
@@ -15,8 +15,7 @@ def MobileRailFolder(folder: Folder, story: Story, load_folder_ctrls: callable, 
             
         # Add our remaining built in options: rename, color change, delete
         return [
-            #NewItemPopover(new_item_clicked, settings, story.app),
-            #ColorPopover(folder),
+            new_items_action(folder),
             color_action(folder),
 
             # Rename the folder

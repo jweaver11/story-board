@@ -45,11 +45,13 @@ def get_widget_view(widget: Widget, story: Story):
 @ft.component
 def MobileWorkspace(story):
 
-    widget = story.widgets.get(story.visible_mobile_widget)
+    widget = story.get_widget_by_id(story.visible_mobile_widget)
     if not widget:
         return ft.Container(
             ft.Text("Select or create a widget to get started", theme_style=ft.TextThemeStyle.TITLE_LARGE, color=ft.Colors.ON_SURFACE_VARIANT), 
-            expand=True, alignment=ft.Alignment.CENTER, padding=20,
+            expand=True, 
+            alignment=ft.Alignment.CENTER, 
+            padding=20,
             gradient=dark_gradient,
         )
 

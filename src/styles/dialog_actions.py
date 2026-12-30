@@ -47,5 +47,17 @@ def color_action(obj: dataclass, set_color: callable=None):
 
 
 # Cupertino dialog action for adding new items from folders or widgets
-def new_items_action():
-    return
+def new_items_action(folder: dataclass):
+
+    def open_new_items_dlg(e=None):
+        ft.context.page.show_dialog(
+            ft.CupertinoAlertDialog(
+                title="New Item",
+                content=ft.Text("Select the type of new item to add."),
+            )
+        )
+    return ft.CupertinoContextMenuAction(
+        "New", 
+        on_click=open_new_items_dlg,
+        trailing_icon=ft.Icons.ADD_CIRCLE_OUTLINE_OUTLINED
+    )
